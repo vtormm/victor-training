@@ -298,7 +298,7 @@ const RPEBAR = '<div class="rpebar"></div><div class="rpel"><span>1 · muy fáci
 const TUTORIAL = `<div class="card tutcard"><div class="tuthead"><svg viewBox="0 0 24 24" aria-hidden="true">${TIC.book}</svg>Aprende a usar la app</div><p class="muted">Toca una sección para ver cómo funciona</p>
  <details class="tut2"><summary>${tIc('home')}Inicio<i class="chev"></i></summary><div><h4>Tu semana</h4><p>Tira L M X J V S D: borde = día con sesión, relleno = hecha. Desliza las tarjetas de cada día; las flechas ‹ › cambian de semana.</p><h4>Pasos de una sesión</h4><ol class="steps"><li>Pulsa <b>EMPEZAR SESIÓN</b> en la tarjeta.</li><li>Cada ejercicio muestra <b>series</b>, <b>repeticiones</b> y <b>RIR</b> objetivo (si dudas, mira Definiciones). Lee también las notas de tu entrenador.</li><li>Tras cada serie anota <b>peso (kg)</b> y <b>repeticiones</b>. La serie 1 rellena las demás; cámbialas si hiciste otra cosa. Con <b>+ Serie</b> y <b>− Serie</b> añades o quitas series.</li><li>Ejercicio por <b>tiempo</b>: pulsa ▶ para la cuenta atrás; si paras antes, pulsa de nuevo y se guarda el tiempo real.</li><li><b>ℹ️</b> explica el ejercicio, <b>▶️</b> abre el vídeo y <b>🕘</b> muestra lo que hiciste la última vez.</li><li>Al acabar, elige cómo te has sentido (<b>RPE</b> 1–10), escribe una observación si quieres y pulsa <b>FINALIZAR SESIÓN</b>.</li></ol><div class="tip">Hasta que pulses FINALIZAR, tu entrenador no ve la sesión.</div><p class="small muted">Si sales a mitad, lo escrito se guarda en tu móvil. Puedes editar una sesión hasta 3 días después de terminarla.</p></div></details>
  <details class="tut2"><summary>${tIc('clock')}Historial<i class="chev"></i></summary><div><p>Tus sesiones completadas, agrupadas por semana.</p><p>El círculo de color junto a la fecha es tu <b>RPE</b> de esa sesión:</p>${RPEBAR}<p>Toca una sesión para ver los pesos y repeticiones que apuntaste; puedes editarla durante 3 días.</p></div></details>
- <details class="tut2"><summary>${tIc('dumb')}Ejercicios<i class="chev"></i></summary><div><p>Cada ejercicio que has hecho, con tu <b>último peso</b>, tu <b>mejor peso</b> y la diferencia desde la primera vez.</p><p>Si lo has hecho con distinto material, filtra la gráfica tocando sus etiquetas. Toca un ejercicio para ver su progresión y el historial.</p><p class="small muted">Los ejercicios por tiempo, como planchas o sprints, todavía no aparecen aquí.</p></div></details>
+ <details class="tut2"><summary>${tIc('dumb')}Ejercicios<i class="chev"></i></summary><div><p>Cada ejercicio que has hecho, con tu <b>último peso</b>, tu <b>mejor peso</b> y la diferencia desde la primera vez. Los ejercicios a <b>peso corporal</b> muestran tu progresión en repeticiones.</p><p>Si lo has hecho con distinto material, filtra la gráfica tocando sus etiquetas. Toca un ejercicio para ver su progresión y el historial.</p><p class="small muted">Los ejercicios por tiempo, como planchas o sprints, todavía no aparecen aquí.</p></div></details>
  <details class="tut2"><summary>${tIc('book')}Definiciones<i class="chev"></i></summary><div class="defs">
    <div class="defit"><div class="dh"><b>RIR</b><span>Repeticiones en reserva</span></div><p>Cuántas repeticiones te quedaban antes de fallar. RIR 2 = podías hacer 2 más.</p></div>
    <div class="defit"><div class="dh"><b>RPE</b><span>Esfuerzo percibido</span></div><p>De 1 (muy fácil) a 10 (máximo esfuerzo posible).</p>${RPEBAR}</div>
@@ -360,16 +360,24 @@ async function exView(cid, back) {
     const src = variant ? (byVariant[variant] || {}) : Object.assign({}, ...Object.values(byVariant).map(bv => bv));
     return Object.keys(src).sort().map(d => ({ d, ...src[d] }));
   };
-  const chart = pts => {
+  const chart = (pts, unit = 'kg') => {
     const W = 300, H = 140, l = 34, r = 10, t = 16, b = 24, v = pts.map(p => p.w), hi = Math.max(...v), lo = Math.min(...v), pad = hi === lo ? 5 : (hi - lo) * .15, mx = hi + pad, mn = Math.max(0, lo - pad);
     const X = i => l + (pts.length > 1 ? i * (W - l - r) / (pts.length - 1) : (W - l - r) / 2), Y = w => t + (mx - w) / (mx - mn) * (H - t - b);
     const grid = [mn, (mn + mx) / 2, mx].map(w => `<line x1="${l}" x2="${W - r}" y1="${Y(w)}" y2="${Y(w)}" stroke="#e5eaf3"/><text x="${l - 4}" y="${Y(w) + 3}" text-anchor="end" font-size="9" fill="#6b7280">${Math.round(w * 10) / 10}</text>`).join('');
-    const dots = pts.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p.w)}" r="4" style="fill:var(--b)"><title>${fd(p.d)}: ${p.w} kg × ${p.r}</title></circle>${pts.length <= 8 ? `<text x="${X(i)}" y="${Y(p.w) - 8}" text-anchor="middle" font-size="9" fill="#1f2937">${p.w}</text>` : ''}`).join('');
+    const dots = pts.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p.w)}" r="4" style="fill:var(--b)"><title>${fd(p.d)}: ${unit === 'kg' ? p.w + ' kg × ' + p.r : p.w + ' reps'}</title></circle>${pts.length <= 8 ? `<text x="${X(i)}" y="${Y(p.w) - 8}" text-anchor="middle" font-size="9" fill="#1f2937">${p.w}</text>` : ''}`).join('');
     const xl = pts.map((p, i) => pts.length <= 6 || i === 0 || i === pts.length - 1 ? `<text x="${X(i)}" y="${H - 6}" text-anchor="middle" font-size="9" fill="#6b7280">${fdShort(p.d)}</text>` : '').join('');
     return `<svg viewBox="0 0 ${W} ${H}" class="chart">${grid}<polyline fill="none" style="stroke:var(--b)" stroke-width="2.5" points="${pts.map((p, i) => X(i) + ',' + Y(p.w)).join(' ')}"/>${dots}${xl}</svg>`;
   };
   const bodyHtml = pts => {
     if (!pts.length) return '<p class="muted"><small>Sin registros con este filtro.</small></p>';
+    /* 0 kg = peso corporal: si hay sesiones con carga, la progresión en kg usa solo esas;
+       si todas son a peso corporal, se muestra la progresión en repeticiones */
+    const wp = pts.filter(p => p.w > 0);
+    if (!wp.length) {
+      const rp = pts.map(p => ({ d: p.d, w: p.r, r: p.r })), last = rp[rp.length - 1], best = Math.max(...rp.map(p => p.w)), dl = last.w - rp[0].w;
+      return `<p class="muted"><small>${rp.length > 1 ? `<span class="tag ${dl < 0 ? 'neg' : ''}">${dl > 0 ? '+' : ''}${dl} reps</span> · ` : ''}Peso corporal · Última: ${last.w} reps · Mejor: ${best} reps · ${fd(last.d)}</small></p>${chart(rp, 'reps')}${rp.slice().reverse().map(p => `<div class="set">${fd(p.d)} — <b>${p.w} reps</b></div>`).join('')}`;
+    }
+    pts = wp;
     const last = pts[pts.length - 1], best = Math.max(...pts.map(p => p.w)), dl = Math.round((last.w - pts[0].w) * 10) / 10, rm = Math.max(...pts.map(p => p.w * (1 + p.r / 30)));
     return `<p class="muted"><small>${pts.length > 1 ? `<span class="tag ${dl < 0 ? 'neg' : ''}">${dl > 0 ? '+' : ''}${dl} kg</span> · ` : ''}Último: ${last.w} kg · Mejor: ${best} kg · 1RM est.: ${Math.round(rm)} kg · ${fd(last.d)}</small></p>${chart(pts)}${pts.slice().reverse().map(p => `<div class="set">${fd(p.d)} — <b>${p.w} kg</b> × ${p.r}</div>`).join('')}`;
   };
@@ -382,7 +390,7 @@ async function exView(cid, back) {
    <p class="muted c silhint">Pulsa el músculo que quieres ver. Las zonas en color tienen ejercicios registrados.</p>
    <div class="bodywrap"><div id="bodyFront">${bodySvg('front', hasData, null, sil)}</div><div id="bodyBack" style="display:none">${bodySvg('back', hasData, null, sil)}</div></div>
    <p class="muted c" id="mgLabel"></p></div>`;
-  html(`${back ? `<a href="${back}">← Volver</a>` : ''}<h2>Progresión por ejercicio</h2>${silhouette}<p class="muted">Cada punto es el mejor peso de una sesión.</p><div id="exList">${items.join('') || '<p class="muted">Todavía no hay registros.</p>'}</div>`);
+  html(`${back ? `<a href="${back}">← Volver</a>` : ''}<h2>Progresión por ejercicio</h2>${silhouette}<p class="muted">Cada punto es tu mejor serie de la sesión.</p><div id="exList">${items.join('') || '<p class="muted">Todavía no hay registros.</p>'}</div>`);
   let activeMg = null;
   const redrawBody = () => { document.getElementById('bodyFront').innerHTML = bodySvg('front', hasData, activeMg, sil); document.getElementById('bodyBack').innerHTML = bodySvg('back', hasData, activeMg, sil); };
   $app.querySelector('.segtab').addEventListener('click', e => {
