@@ -12,6 +12,37 @@ const ok = async p => { const r = await p; if (r.error) throw r.error; return r.
 const fail = e => { console.error(e); html('<div class="card"><p>No se han podido cargar los datos. Comprueba tu conexión e inténtalo de nuevo.</p><button onclick="route()">Reintentar</button></div>'); };
 const toast = m => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 3500); };
 const aerr = e => ({ 'Invalid login credentials': 'Email o contraseña incorrectos.', 'User already registered': 'Ya existe una cuenta con ese email.' }[e.message] || (/password/i.test(e.message) ? 'La contraseña debe tener al menos 8 caracteres.' : 'No se ha podido completar la acción. Inténtalo de nuevo.'));
+
+// ---------- GUARDADO DE SESIÓN: RPC atómica, fallback y cola sin cobertura ----------
+const isNetErr = e => !navigator.onLine || /failed to fetch|network|load failed/i.test(e?.message || '');
+const queueKey = () => 'vm_queue_' + (me?.id || 'anon');
+const readQueue = () => { try { return JSON.parse(localStorage.getItem(queueKey()) || '[]'); } catch (er) { return []; } };
+const writeQueue = q => { try { q.length ? localStorage.setItem(queueKey(), JSON.stringify(q)) : localStorage.removeItem(queueKey()); } catch (er) { console.error(er); } };
+async function saveSessionLegacy(p) { /* camino antiguo, solo si la RPC aún no existe en Supabase */
+  const se = await ok(sb.from('workout_sessions').upsert({ client_id: p.client_id, workout_day_id: p.workout_day_id, started_at: p.started_at, completed: false }, { onConflict: 'client_id,workout_day_id' }).select().single());
+  await ok(sb.from('set_logs').upsert(p.rows.map(r => ({ ...r, session_id: se.id })), { onConflict: 'session_id,workout_exercise_id,set_number' }));
+  if (p.gone_ids?.length) await ok(sb.from('set_logs').delete().in('id', p.gone_ids));
+  await ok(sb.from('workout_sessions').update({ completed: true, completed_at: p.completed_at, rpe: p.rpe, observations: p.observations }).eq('id', se.id));
+  return se.id;
+}
+async function saveSession(p) { /* devuelve el id de sesión; lanza si no se pudo guardar */
+  if (!navigator.onLine) throw new Error('Failed to fetch (sin conexión)');
+  const r = await sb.rpc('save_session', { p_day: p.workout_day_id, p_rpe: p.rpe, p_obs: p.observations, p_rows: p.rows, p_started_at: p.started_at, p_completed_at: p.completed_at });
+  if (!r.error) return r.data;
+  if (r.error.code === 'PGRST202' || /could not find.*save_session|schema cache/i.test(r.error.message || '')) return saveSessionLegacy(p);
+  throw r.error;
+}
+let flushing = false;
+async function flushQueue() {
+  if (flushing || !me || !navigator.onLine) return;
+  const q = readQueue(); if (!q.length) return;
+  flushing = true; const left = [];
+  for (const p of q) { try { await saveSession(p); } catch (er) { console.error(er); left.push(p); } }
+  writeQueue(left); flushing = false;
+  if (!left.length) toast('Sesión sincronizada ✓');
+  else if (left.length < q.length) toast('Parte de lo pendiente se ha sincronizado');
+}
+window.addEventListener('online', () => flushQueue());
 function modal(h, cls = '') {
   const o = document.createElement('div'); o.className = ('ov ' + cls).trim();
   o.innerHTML = `<div class="card mod">${h}<button class="ghost" data-x>Cerrar</button></div>`;
@@ -22,8 +53,15 @@ const curWeek = ws => { const t = today(), s = [...ws].sort((a, b) => a.week_sta
 const dOf = ts => new Date(ts).toLocaleDateString('sv-SE', { timeZone: tz });
 const fdShort = ts => new Date(ts).toLocaleDateString('es-ES', { timeZone: tz, day: 'numeric', month: 'numeric' });
 const adherence = (ws, ses) => {
-  const t0 = today(), days = [];
-  [...ws].sort((a, b) => a.week_number - b.week_number).forEach(w => { if (w.week_start <= t0) [...w.workout_days].sort((a, b) => a.day_order - b.day_order).forEach(d => days.push(d.id)); });
+  const t0 = today(), days = [], doneIds = new Set(ses.map(s => s.workout_day_id));
+  [...ws].sort((a, b) => a.week_number - b.week_number).forEach(w => {
+    if (w.week_start > t0) return;
+    const wsIdx = (new Date(w.week_start + 'T12:00:00').getDay() + 6) % 7;
+    [...w.workout_days].sort((a, b) => a.day_order - b.day_order).forEach(d => {
+      const k = wdIdx(d.day_name), fecha = k < 0 ? w.week_start : dAdd(w.week_start, (k - wsIdx + 7) % 7);
+      if (fecha < t0 || (fecha === t0 && doneIds.has(d.id))) days.push(d.id); /* futuro no cuenta; hoy solo si ya está hecha */
+    });
+  });
   const done = new Set(ses.map(s => s.workout_day_id)), total = days.length, hecho = days.filter(id => done.has(id)).length;
   let streak = 0; for (let i = days.length - 1; i >= 0; i--) { if (done.has(days[i])) streak++; else break; }
   let best = 0, cur = 0; days.forEach(id => { if (done.has(id)) { cur++; best = Math.max(best, cur); } else cur = 0; });
@@ -267,6 +305,7 @@ async function boot() {
       else { console.error(r.error); localStorage.setItem('inv', inv); toast('No se ha podido usar la invitación. Comprueba tu conexión e inténtalo de nuevo.'); }
     }
     applyTheme(me.theme);
+    flushQueue();
     route();
   } catch (e) { fail(e); }
 }
@@ -296,7 +335,7 @@ const TIC = { home: '<path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 
 const tIc = k => `<span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">${TIC[k]}</svg></span>`;
 const RPEBAR = '<div class="rpebar"></div><div class="rpel"><span>1 · muy fácil</span><span>10 · máximo</span></div>';
 const TUTORIAL = `<div class="card tutcard"><div class="tuthead"><svg viewBox="0 0 24 24" aria-hidden="true">${TIC.book}</svg>Aprende a usar la app</div><p class="muted">Toca una sección para ver cómo funciona</p>
- <details class="tut2"><summary>${tIc('home')}Inicio<i class="chev"></i></summary><div><h4>Tu semana</h4><p>Tira L M X J V S D: borde = día con sesión, relleno = hecha. Desliza las tarjetas de cada día; las flechas ‹ › cambian de semana.</p><h4>Pasos de una sesión</h4><ol class="steps"><li>Pulsa <b>EMPEZAR SESIÓN</b> en la tarjeta.</li><li>Cada ejercicio muestra <b>series</b>, <b>repeticiones</b> y <b>RIR</b> objetivo (si dudas, mira Definiciones). Lee también las notas de tu entrenador.</li><li>Tras cada serie anota <b>peso (kg)</b> y <b>repeticiones</b>. La serie 1 rellena las demás; cámbialas si hiciste otra cosa. Con <b>+ Serie</b> y <b>− Serie</b> añades o quitas series.</li><li>Ejercicio por <b>tiempo</b>: pulsa ▶ para la cuenta atrás; si paras antes, pulsa de nuevo y se guarda el tiempo real.</li><li><b>ℹ️</b> explica el ejercicio, <b>▶️</b> abre el vídeo y <b>🕘</b> muestra lo que hiciste la última vez.</li><li>Al acabar, elige cómo te has sentido (<b>RPE</b> 1–10), escribe una observación si quieres y pulsa <b>FINALIZAR SESIÓN</b>.</li></ol><div class="tip">Hasta que pulses FINALIZAR, tu entrenador no ve la sesión.</div><p class="small muted">Si sales a mitad, lo escrito se guarda en tu móvil. Puedes editar una sesión hasta 3 días después de terminarla.</p></div></details>
+ <details class="tut2"><summary>${tIc('home')}Inicio<i class="chev"></i></summary><div><h4>Tu semana</h4><p>Tira L M X J V S D: borde = día con sesión, relleno = hecha. Desliza las tarjetas de cada día; las flechas ‹ › cambian de semana.</p><h4>Pasos de una sesión</h4><ol class="steps"><li>Pulsa <b>EMPEZAR SESIÓN</b> en la tarjeta.</li><li>Cada ejercicio muestra <b>series</b>, <b>repeticiones</b> y <b>RIR</b> objetivo (si dudas, mira Definiciones). Lee también las notas de tu entrenador.</li><li>Tras cada serie anota <b>peso (kg)</b> y <b>repeticiones</b>: en gris ves lo que hiciste la <b>última vez</b> y con <b>− / +</b> ajustas sin teclear. La serie 1 rellena las demás; cámbialas si hiciste otra cosa. Con <b>+ Serie</b> y <b>− Serie</b> añades o quitas series.</li><li>Pulsa <b>✓ Hecha</b> al terminar cada serie y empieza tu <b>descanso</b> (60–180 s, te avisa al acabar).</li><li>Ejercicio por <b>tiempo</b>: pulsa ▶ para la cuenta atrás; si paras antes, pulsa de nuevo y se guarda el tiempo real.</li><li><b>ℹ️</b> explica el ejercicio, <b>▶️</b> abre el vídeo y <b>🕘</b> muestra lo que hiciste la última vez.</li><li>Al acabar, elige cómo te has sentido (<b>RPE</b> 1–10), escribe una observación si quieres y pulsa <b>FINALIZAR SESIÓN</b>.</li></ol><div class="tip">Hasta que pulses FINALIZAR, tu entrenador no ve la sesión.</div><p class="small muted">Si sales a mitad, lo escrito se guarda en tu móvil. Y si en el gimnasio no hay cobertura, finaliza igual: la sesión queda guardada en tu móvil y se envía sola al recuperar conexión. Puedes editar una sesión hasta 3 días después de terminarla.</p></div></details>
  <details class="tut2"><summary>${tIc('clock')}Historial<i class="chev"></i></summary><div><p>Tus sesiones completadas, agrupadas por semana.</p><p>El círculo de color junto a la fecha es tu <b>RPE</b> de esa sesión:</p>${RPEBAR}<p>Toca una sesión para ver los pesos y repeticiones que apuntaste; puedes editarla durante 3 días.</p></div></details>
  <details class="tut2"><summary>${tIc('dumb')}Ejercicios<i class="chev"></i></summary><div><p>Cada ejercicio que has hecho, con tu <b>último peso</b>, tu <b>mejor peso</b> y la diferencia desde la primera vez. Los ejercicios a <b>peso corporal</b> muestran tu progresión en repeticiones.</p><p>Si lo has hecho con distinto material, filtra la gráfica tocando sus etiquetas. Toca un ejercicio para ver su progresión y el historial.</p><p class="small muted">Los ejercicios por tiempo, como planchas o sprints, todavía no aparecen aquí.</p></div></details>
  <details class="tut2"><summary>${tIc('book')}Definiciones<i class="chev"></i></summary><div class="defs">
@@ -805,15 +844,24 @@ const C = {
     const s = await ok(sb.from('workout_sessions').select('*,set_logs(*)').eq('workout_day_id', d.id).eq('client_id', me.id).maybeSingle());
     if (s?.completed && Date.now() - new Date(s.completed_at) > 3 * 864e5) { location.hash = '#/ver/' + s.id; return; }
     const ex = d.workout_exercises.sort((a, b) => a.exercise_order - b.exercise_order);
+    const prev = {}; /* última vez por ejercicio y nº de serie (sesión completada más reciente, sin contar este día) */
+    try {
+      const ids = [...new Set(ex.map(x => x.exercise_id))];
+      const H = await ok(sb.from('set_logs').select('weight,reps,duration_seconds,set_number,workout_exercises!inner(exercise_id),workout_sessions!inner(client_id,completed,completed_at,workout_day_id)').in('workout_exercises.exercise_id', ids).eq('workout_sessions.client_id', me.id).eq('workout_sessions.completed', true).neq('workout_sessions.workout_day_id', d.id).limit(800));
+      H.sort((a, b) => new Date(b.workout_sessions.completed_at) - new Date(a.workout_sessions.completed_at))
+        .forEach(l => { const k = l.workout_exercises.exercise_id + '_' + l.set_number; if (!(k in prev)) prev[k] = l; });
+    } catch (er) { console.error(er); }
+    const prevTxt = (x, n) => { const l = prev[x.exercise_id + '_' + n]; if (!l) return ''; return x.track_mode === 'time' ? (l.duration_seconds ? 'Última: ' + fmtClock(l.duration_seconds) : '') : (l.weight != null && l.reps != null ? `Última: ${+l.weight} kg × ${l.reps}` : ''); };
     const lg = (x, n) => s?.set_logs.find(l => l.workout_exercise_id === x.id && l.set_number === n);
     const lgT = (x, n) => lg(x, n)?.duration_seconds;
     const lgV = x2 => s?.set_logs.find(l => l.workout_exercise_id === x2.id)?.variant;
     const nr = x => Math.max(x.sets, ...(s?.set_logs || []).filter(l => l.workout_exercise_id === x.id).map(l => l.set_number));
-    const repRow = (x, n) => `<div class="setrow"><span>Serie ${n}</span><input name="w_${x.id}_${n}" inputmode="decimal" placeholder="kg" value="${lg(x, n)?.weight ?? ''}"><input name="r_${x.id}_${n}" inputmode="numeric" placeholder="reps" value="${lg(x, n)?.reps ?? ''}"></div>`;
+    const step = (name, val, ph, delta, lab) => `<div class="step"><button type="button" class="stepb" data-step="${-delta}" data-for="${name}" aria-label="Quitar ${lab}">−</button><input name="${name}" inputmode="${delta === 1 ? 'numeric' : 'decimal'}" placeholder="${ph}" value="${val}" aria-label="${lab}"><button type="button" class="stepb" data-step="${delta}" data-for="${name}" aria-label="Añadir ${lab}">+</button></div>`;
+    const repRow = (x, n) => `<div class="setrow"><div class="setlab"><span>Serie ${n}${prevTxt(x, n) ? ` <small class="prev">${prevTxt(x, n)}</small>` : ''}</span><button type="button" class="doneb" data-doneset="${x.id}_${n}" aria-label="Serie hecha, empezar descanso">✓ Hecha</button></div>${step(`w_${x.id}_${n}`, lg(x, n)?.weight ?? '', 'kg', 2.5, 'peso')}${step(`r_${x.id}_${n}`, lg(x, n)?.reps ?? '', 'reps', 1, 'repeticiones')}</div>`;
     const timeRow = (x, n) => { const key = `${x.id}_${n}`, done = lgT(x, n); return `<div class="timerow"><span>Serie ${n}</span><span class="tcount" id="tc_${key}">${done ? fmtClock(done) + ' ✓' : fmtClock(x.duration_target)}</span><button type="button" class="sm ${done ? '' : 'start'}" data-start="${key}" data-target="${x.duration_target}" ${done ? 'disabled' : ''}>${done ? '✓' : '▶'}</button><input type="hidden" name="t_${key}" value="${done ?? ''}"></div>`; };
     const setBtns = x => `<div class="setbtns"><button type="button" class="ghost sm" data-addset="${x.id}">+ Serie</button><button type="button" class="ghost sm" data-rmset="${x.id}">− Serie</button></div>`;
     const vPicker = x2 => `<div class="vpick">${Object.entries(VARIANTS).map(([k, l]) => `<button type="button" class="vbtn ${(lgV(x2) ?? x2.variant) === k ? 'on' : ''}" data-vset="${x2.id}" data-v="${k}">${l}</button>`).join('')}<input type="hidden" name="v_${x2.id}" value="${(lgV(x2) ?? x2.variant) || ''}"></div>`;
-    html(`<a href="#/">← Inicio</a><h2>${esc(d.day_name)} — ${esc(d.title)}</h2>${s?.completed ? '<div class="card">✏️ Estás editando una sesión ya completada (se puede hasta 3 días después).</div>' : ''}<form id="sf">
+    html(`<a href="#/">← Inicio</a><h2>${esc(d.day_name)} — ${esc(d.title)}</h2><div id="restbar" class="restbar" hidden><div class="resttop"><span>⏱ Descanso</span><b id="resttime">1:30</b><button type="button" class="restx" data-restcancel aria-label="Cancelar descanso">✕</button></div><div class="restchips">${[60, 90, 120, 180].map(s2 => `<button type="button" data-restsec="${s2}">${fmtClock(s2)}</button>`).join('')}</div></div>${s?.completed ? '<div class="card">✏️ Estás editando una sesión ya completada (se puede hasta 3 días después).</div>' : ''}<form id="sf">
      ${ex.map(x => x.track_mode === 'time' ? `<div class="card"><b>${esc(x.exercises.name)}</b>${iconRow(x.exercises.description, x.exercises.video_url, x.exercise_id, s?.id)}<br><small>${x.sets} × ${fmtTime(x.duration_target)}</small>
       ${x.trainer_notes ? `<p class="quote">${esc(x.trainer_notes)}</p>` : ''}${vPicker(x)}
       <div class="sets" data-x="${x.id}">${Array.from({ length: nr(x) }, (_, i) => timeRow(x, i + 1)).join('')}</div>${setBtns(x)}</div>`
@@ -831,11 +879,30 @@ const C = {
     sf.addEventListener('change', e => { if (e.target.name === 'rpe') document.getElementById('rl').textContent = RPE[e.target.value - 1].join(' ') + ' (' + e.target.value + '/10)'; });
     const key = `draft:${me.id}:${d.id}`, save = () => { try { const o = {}; new FormData(sf).forEach((v, k) => { if (v !== '') o[k] = v; }); localStorage.setItem(key, JSON.stringify(o)); } catch (er) { console.error(er); } };
     const timers = {};
+    let restInt = null;
+    const beep = () => { try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const ac = new AC(), o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = .12; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + .35); } catch (er) { } };
+    function stopRest() { if (restInt) clearInterval(restInt); restInt = null; const bar = document.getElementById('restbar'); if (bar) bar.hidden = true; }
+    function startRest(sec) {
+      const bar = document.getElementById('restbar'), tEl = document.getElementById('resttime'); if (!bar || !tEl) return;
+      const dur = sec || +(localStorage.getItem('vm_rest') || 90);
+      try { localStorage.setItem('vm_rest', dur); } catch (er) { }
+      bar.hidden = false; bar.classList.remove('fin');
+      bar.querySelectorAll('[data-restsec]').forEach(b => b.classList.toggle('on', +b.dataset.restsec === dur));
+      const end = Date.now() + dur * 1000;
+      const tick = () => {
+        if (!document.body.contains(bar)) { stopRest(); return; }
+        const left = Math.ceil((end - Date.now()) / 1000);
+        tEl.textContent = fmtClock(Math.max(0, left));
+        if (left <= 0) { clearInterval(restInt); restInt = null; bar.classList.add('fin'); tEl.textContent = '¡A por la siguiente!'; try { navigator.vibrate?.([200, 100, 200]); } catch (er) { } beep(); setTimeout(stopRest, 6000); }
+      };
+      if (restInt) clearInterval(restInt);
+      tick(); restInt = setInterval(tick, 250);
+    }
     function finishTimer(tkey, secs, btn) {
       const inp = sf.elements['t_' + tkey]; if (inp) inp.value = secs;
       const tc = document.getElementById('tc_' + tkey); if (tc) tc.textContent = fmtClock(secs) + ' ✓';
       btn.textContent = '✓'; btn.disabled = true; btn.classList.remove('start');
-      save();
+      save(); startRest();
     }
     const rowsOf = x => sf.querySelector(`.sets[data-x="${x.id}"]`).children.length;
     function addRow(x, n) {
@@ -843,6 +910,12 @@ const C = {
       if (x.track_mode !== 'time' && n > 1) ['w', 'r'].forEach(k => { const p = sf.elements[`${k}_${x.id}_${n - 1}`], o = sf.elements[`${k}_${x.id}_${n}`]; if (p && o && p.value && !o.value) { o.value = p.value; o.dataset.auto = '1'; } });
     }
     sf.addEventListener('click', e => {
+      const st = e.target.closest('[data-step]');
+      if (st) { const inp = sf.elements[st.dataset.for]; if (inp) { const v = Math.max(0, Math.round(((parseFloat(String(inp.value).replace(',', '.')) || 0) + (+st.dataset.step)) * 10) / 10); inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); } return; }
+      const dn = e.target.closest('[data-doneset]');
+      if (dn) { const [xid, nn] = dn.dataset.doneset.split('_'), w = sf.elements[`w_${xid}_${nn}`], r = sf.elements[`r_${xid}_${nn}`]; if (!w?.value || !r?.value) { toast('Anota peso y repeticiones de la serie'); return; } dn.classList.toggle('on'); if (dn.classList.contains('on')) startRest(); return; }
+      if (e.target.closest('[data-restcancel]')) { stopRest(); return; }
+      const rs = e.target.closest('[data-restsec]'); if (rs) { startRest(+rs.dataset.restsec); return; }
       const as = e.target.closest('[data-addset]'), rm = e.target.closest('[data-rmset]');
       if (as || rm) {
         const xid = (as || rm).dataset.addset || (as || rm).dataset.rmset, x = ex.find(q => q.id === xid), cnt = rowsOf(x);
@@ -909,15 +982,21 @@ const C = {
       const rpe = +f.get('rpe'); if (!rows.length) bad = 'Registra al menos una serie.'; else if (!bad && !rpe) bad = 'Indica tu RPE (1–10).';
       if (bad) { E.textContent = bad; return; } E.textContent = '';
       const btn = ev.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Guardando...';
+      const payload = { client_id: me.id, workout_day_id: d.id, started_at: s?.started_at || new Date().toISOString(), completed_at: s?.completed_at || new Date().toISOString(), rpe, observations: f.get('obs').trim() || null, rows, gone_ids: (s?.set_logs || []).filter(l => !rows.some(r => r.workout_exercise_id === l.workout_exercise_id && r.set_number === l.set_number)).map(l => l.id), queued_at: new Date().toISOString() };
       try {
-        const se = s || await ok(sb.from('workout_sessions').upsert({ client_id: me.id, workout_day_id: d.id, started_at: s?.started_at || new Date().toISOString(), completed: false }, { onConflict: 'client_id,workout_day_id' }).select().single());
-        await ok(sb.from('set_logs').upsert(rows.map(r => ({ ...r, session_id: se.id })), { onConflict: 'session_id,workout_exercise_id,set_number' }));
-        const gone = (s?.set_logs || []).filter(l => !rows.some(r => r.workout_exercise_id === l.workout_exercise_id && r.set_number === l.set_number)).map(l => l.id);
-        if (gone.length) await ok(sb.from('set_logs').delete().in('id', gone));
-        await ok(sb.from('workout_sessions').update({ completed: true, completed_at: s?.completed_at || new Date().toISOString(), rpe, observations: f.get('obs').trim() || null }).eq('id', se.id));
+        const sid = await saveSession(payload);
         try { localStorage.removeItem(key); } catch (er) { console.error(er); }
-        if (!s?.completed) await finishScreen(rows, ex, se.id); else { toast('Sesión guardada'); location.hash = '#/hist'; }
-      } catch (er) { console.error(er); E.textContent = 'No se ha podido guardar la sesión. Comprueba tu conexión e inténtalo de nuevo.'; btn.disabled = false; btn.textContent = 'FINALIZAR SESIÓN'; }
+        if (!s?.completed) await finishScreen(rows, ex, sid); else { toast('Sesión guardada'); location.hash = '#/hist'; }
+      } catch (er) {
+        console.error(er);
+        if (isNetErr(er)) { /* sin cobertura: queda en cola en el móvil y se sincroniza al volver la red */
+          const q = readQueue().filter(p => p.workout_day_id !== d.id); q.push(payload); writeQueue(q);
+          try { localStorage.removeItem(key); } catch (e2) { console.error(e2); }
+          toast('Sin cobertura: sesión guardada en tu móvil. Se enviará sola al recuperar conexión.');
+          location.hash = '#/'; return;
+        }
+        E.textContent = 'No se ha podido guardar la sesión. Comprueba tu conexión e inténtalo de nuevo.'; btn.disabled = false; btn.textContent = 'FINALIZAR SESIÓN';
+      }
     };
   }
 };

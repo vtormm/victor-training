@@ -503,3 +503,25 @@ body[data-role=TRAINER] .card.dcard.done{border-left-color:#4caf7a}
 .lvlist .hl{color:var(--b);font-weight:700}
 :root[data-mode="dark"] .lvlist .hl{color:var(--p3)}
 
+
+/* v45 · sesión: última vez, +/-, hecha y descanso entre series */
+.setrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 0;border-top:1px solid var(--border)}
+.setlab{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600}
+.setlab .prev{color:var(--m);font-weight:400;font-size:13px}
+.step{display:flex;align-items:stretch;gap:6px}
+.step input{margin:0;text-align:center;font-weight:700;min-height:48px}
+.stepb{width:44px;min-width:44px;min-height:48px;margin:0;padding:0;font-size:22px;border-radius:12px;background:#e5eaf3;color:var(--d);box-shadow:none}
+.doneb{width:auto;min-height:44px;margin:0;padding:8px 16px;font-size:15px;background:#e5eaf3;color:var(--d);box-shadow:none}
+.doneb.on{background:#15803d;color:#fff}
+.setbtns button{min-height:44px}
+.restbar{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:8;background:var(--card);color:var(--d);border-radius:18px;padding:12px 14px;box-shadow:0 10px 30px #0004;border:2px solid var(--b)}
+.restbar.fin{border-color:#15803d}
+.resttop{display:flex;align-items:center;gap:10px;font-weight:700}
+.resttop b{font-size:30px;margin-left:auto;font-variant-numeric:tabular-nums}
+.restx{width:44px;min-width:44px;min-height:44px;margin:0;padding:0;background:#e5eaf3;color:var(--d);box-shadow:none}
+.restchips{display:flex;gap:8px;margin-top:10px}
+.restchips button{flex:1;min-height:44px;margin:0;padding:8px 0;background:#e5eaf3;color:var(--d);box-shadow:none;font-size:15px}
+.restchips button.on{background:var(--b);color:#fff}
+:root[data-mode="dark"] .stepb,:root[data-mode="dark"] .doneb,:root[data-mode="dark"] .restx,:root[data-mode="dark"] .restchips button{background:var(--sf);border:1px solid #3f3f46;color:var(--d)}
+:root[data-mode="dark"] .doneb.on{background:#15803d;color:#fff}
+:root[data-mode="dark"] .restchips button.on{background:var(--b);color:#fff}

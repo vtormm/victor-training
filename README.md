@@ -1,16 +1,16 @@
 # Víctor Martínez — Entrenamiento
 
-App estática (HTML + JS, sin build) + Supabase (Auth, PostgreSQL, RLS). Hosting gratuito en Vercel.
+App estática (HTML + JS, sin build) + Supabase (Auth, PostgreSQL, RLS). Hosting gratuito en GitHub Pages (https://vtormm.github.io/victor-training/). El cliente de Supabase va vendorizado en `supabase.js` para que la app arranque sin cobertura.
 
 ## Puesta en marcha
 
 1. **Supabase**: crea un proyecto en supabase.com (plan gratuito).
-2. **SQL**: SQL Editor → pega todo `supabase.sql` → Run.
+2. **SQL**: en un proyecto nuevo, SQL Editor → pega todo `supabase.sql` → Run. En el proyecto existente es idempotente (completa tablas/columnas/funciones sin borrar datos), pero haz copia antes, verifica lo marcado `[INFERIDO]` contra tu base y repite la prueba de seguridad después. La función `save_session` hace el guardado atómico; sin ella la app guarda por el camino antiguo.
 3. **Auth**: Authentication → Providers → Email activado. Contraseña mínima 8 (Auth → Policies).
 4. **Claves**: Project Settings → API. Copia la *Project URL* y la clave *anon/publishable* en `config.js`. **Nunca** la `service_role`.
 5. **Local**: en la carpeta ejecuta `npx serve .` (o `python3 -m http.server 8000`) y abre la URL.
-6. **Vercel**: sube la carpeta a un repositorio de GitHub → vercel.com → Add New Project → importa el repo → Framework "Other" → Deploy. No hacen falta variables de entorno (la clave pública va en `config.js`).
-7. **URLs de Auth**: Supabase → Authentication → URL Configuration: *Site URL* = tu URL de Vercel y añade la misma en *Redirect URLs* (necesario para recuperar contraseña y confirmar email).
+6. **GitHub Pages**: publica la rama `main` del repo (Settings → Pages). No hacen falta variables de entorno (la clave pública va en `config.js`). Al publicar cambios, sube a la vez la versión de caché de `service-worker.js` y los `?v=` de `index.html` (app.js, style.css, supabase.js).
+7. **URLs de Auth**: Supabase → Authentication → URL Configuration: *Site URL* = tu URL de GitHub Pages y añade la misma en *Redirect URLs* (necesario para recuperar contraseña y confirmar email).
 8. **Primer entrenador**: regístrate en la app con tu email y, en SQL Editor, ejecuta:
    ```sql
    update public.profiles set role='TRAINER' where email='TU_EMAIL';
@@ -34,3 +34,4 @@ Si algún resultado contiene datos de B o el cambio de rol funciona, no la uses 
 - Cambios respecto a tu spec: `target_rir` se divide en `rir_min`/`rir_max`; hay una sesión por día programado (evita duplicados); la asignación es por invitación (opción B) vía función `accept_invitation`.
 - Fechas en `Europe/Madrid`. Los datos de salud/entrenamiento de clientes reales están sujetos al RGPD: añade política de privacidad y consentimiento.
 - Para poner la app en otra URL, revisa el paso 7.
+- Sin cobertura: la app arranca desde caché y finalizar una sesión la deja en cola en el móvil; se sincroniza sola al volver la red.

@@ -1,25 +1,49 @@
--- VÍCTOR MARTÍNEZ — ENTRENAMIENTO · Esquema Supabase (ejecutar entero en SQL Editor)
+-- VÍCTOR MARTÍNEZ — ENTRENAMIENTO · Esquema Supabase
+-- Reconstruido el 18-12-2026 desde el uso real en app.js (primera tanda).
+--
+-- ⚠ ANTES DE EJECUTARLO SOBRE LA BASE REAL:
+--   · Este archivo es IDEMPOTENTE (create if not exists / add column if not
+--     exists / create or replace): sirve para crear un proyecto nuevo entero
+--     y para completar el existente sin borrar datos.
+--   · Lo marcado [INFERIDO] se ha deducido del código de la app, no de la
+--     base real: tipos, valores por defecto y políticas de las tablas y
+--     columnas que faltaban en el repo. Verifícalo contra tu proyecto
+--     (Table Editor / Database → Policies) antes de ejecutarlo en producción.
+--   · Haz copia/exportación antes. Repite la prueba de seguridad del README
+--     (dos clientes) después de ejecutarlo.
+--   · La función nueva save_session es lo único que el cliente v45 necesita
+--     de este archivo; sin ella, la app sigue guardando por el camino antiguo.
+
 create extension if not exists pgcrypto;
 
-create table public.profiles(
+-- ============ TABLAS ============
+create table if not exists public.profiles(
   id uuid primary key references auth.users(id) on delete cascade,
   nombre text not null default '', apellidos text not null default '', email text not null,
   role text not null default 'CLIENT' check (role in ('TRAINER','CLIENT')),
   trainer_id uuid references public.profiles(id) on delete set null,
+  theme text, silueta text check (silueta in ('chico','chica')),
+  client_color text, client_emoji text,
   created_at timestamptz not null default now(),
   check (trainer_id is null or trainer_id <> id));
-create index on public.profiles(trainer_id);
+-- [INFERIDO] columnas añadidas por migraciones que no estaban en el repo:
+alter table public.profiles add column if not exists theme text;
+alter table public.profiles add column if not exists silueta text;
+alter table public.profiles add column if not exists client_color text;
+alter table public.profiles add column if not exists client_emoji text;
+create index if not exists profiles_trainer_idx on public.profiles(trainer_id);
 
 -- Todo usuario nuevo es CLIENT. El primer TRAINER se asigna a mano (ver README).
-create function public.handle_new_user() returns trigger language plpgsql security definer set search_path=public as $$
+create or replace function public.handle_new_user() returns trigger language plpgsql security definer set search_path=public as $$
 begin
   insert into public.profiles(id,email,nombre,apellidos)
   values(new.id,new.email,left(coalesce(new.raw_user_meta_data->>'nombre',''),80),left(coalesce(new.raw_user_meta_data->>'apellidos',''),120));
   return new;
 end $$;
+drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
 
-create table public.invitations(
+create table if not exists public.invitations(
   id uuid primary key default gen_random_uuid(),
   trainer_id uuid not null references public.profiles(id) on delete cascade,
   code text not null unique default encode(gen_random_bytes(12),'hex'),
@@ -27,26 +51,28 @@ create table public.invitations(
   expires_at timestamptz not null default now() + interval '7 days',
   created_at timestamptz not null default now());
 
-create table public.exercises(
+create table if not exists public.exercises(
   id uuid primary key default gen_random_uuid(),
   trainer_id uuid not null references public.profiles(id) on delete cascade,
-  name text not null check (length(trim(name))>0), muscle_group text, description text, video_url text,
+  name text not null check (length(trim(name))>0), category text, muscle_group text,
+  description text, video_url text,
   created_at timestamptz not null default now(), unique(trainer_id,name));
+alter table public.exercises add column if not exists category text; -- [INFERIDO]
 
-create table public.workout_weeks(
+create table if not exists public.workout_weeks(
   id uuid primary key default gen_random_uuid(),
   client_id uuid not null references public.profiles(id) on delete cascade,
   week_number int not null check (week_number>0), week_start date not null,
   created_at timestamptz not null default now(), unique(client_id,week_number));
-create index on public.workout_weeks(client_id);
+create index if not exists workout_weeks_client_idx on public.workout_weeks(client_id);
 
-create table public.workout_days(
+create table if not exists public.workout_days(
   id uuid primary key default gen_random_uuid(),
   week_id uuid not null references public.workout_weeks(id) on delete cascade,
   day_name text not null, title text not null default '', day_order int not null check (day_order>0));
-create index on public.workout_days(week_id);
+create index if not exists workout_days_week_idx on public.workout_days(week_id);
 
-create table public.workout_exercises(
+create table if not exists public.workout_exercises(
   id uuid primary key default gen_random_uuid(),
   workout_day_id uuid not null references public.workout_days(id) on delete cascade,
   exercise_id uuid not null references public.exercises(id) on delete restrict,
@@ -57,11 +83,17 @@ create table public.workout_exercises(
   rir_min int not null check (rir_min between 0 and 10),
   rir_max int not null check (rir_max between 0 and 10),
   trainer_notes text,
+  track_mode text not null default 'reps' check (track_mode in ('reps','time')),
+  duration_target int check (duration_target between 1 and 3600),
+  variant text,
   check (reps_max>=reps_min), check (rir_max>=rir_min));
-create index on public.workout_exercises(workout_day_id);
-create index on public.workout_exercises(exercise_id);
+alter table public.workout_exercises add column if not exists track_mode text not null default 'reps'; -- [INFERIDO]
+alter table public.workout_exercises add column if not exists duration_target int; -- [INFERIDO]
+alter table public.workout_exercises add column if not exists variant text; -- [INFERIDO]
+create index if not exists workout_exercises_day_idx on public.workout_exercises(workout_day_id);
+create index if not exists workout_exercises_exercise_idx on public.workout_exercises(exercise_id);
 
-create table public.workout_sessions(
+create table if not exists public.workout_sessions(
   id uuid primary key default gen_random_uuid(),
   client_id uuid not null references public.profiles(id) on delete cascade,
   workout_day_id uuid not null references public.workout_days(id) on delete cascade,
@@ -70,37 +102,78 @@ create table public.workout_sessions(
   completed boolean not null default false,
   unique(client_id,workout_day_id),
   check (not completed or (rpe is not null and completed_at is not null)));
-create index on public.workout_sessions(client_id,completed_at desc);
+create index if not exists workout_sessions_client_idx on public.workout_sessions(client_id,completed_at desc);
 
-create table public.set_logs(
+-- weight/reps son NULL en series por tiempo (duration_seconds); por eso no son NOT NULL.
+create table if not exists public.set_logs(
   id uuid primary key default gen_random_uuid(),
   session_id uuid not null references public.workout_sessions(id) on delete cascade,
   workout_exercise_id uuid not null references public.workout_exercises(id) on delete cascade,
   set_number int not null check (set_number between 1 and 20),
-  weight numeric(6,2) not null check (weight between 0 and 1000),
-  reps int not null check (reps between 0 and 200),
+  weight numeric(6,2) check (weight between 0 and 1000),
+  reps int check (reps between 0 and 200),
+  duration_seconds int check (duration_seconds between 1 and 3600),
+  variant text,
   created_at timestamptz not null default now(),
   unique(session_id,workout_exercise_id,set_number));
-create index on public.set_logs(session_id);
-create index on public.set_logs(workout_exercise_id);
+alter table public.set_logs add column if not exists duration_seconds int; -- [INFERIDO]
+alter table public.set_logs add column if not exists variant text; -- [INFERIDO]
+alter table public.set_logs alter column weight drop not null; -- series por tiempo
+alter table public.set_logs alter column reps drop not null;
+create index if not exists set_logs_session_idx on public.set_logs(session_id);
+create index if not exists set_logs_wex_idx on public.set_logs(workout_exercise_id);
 
--- Funciones auxiliares (security definer para evitar recursión de RLS)
-create function public.is_trainer() returns boolean language sql stable security definer set search_path=public as $$
+-- [INFERIDO] Descansos marcados en Inicio (movilidad / caminar / estiramientos)
+create table if not exists public.rest_checks(
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.profiles(id) on delete cascade,
+  check_date date not null, activity text not null,
+  created_at timestamptz not null default now(),
+  unique(client_id,check_date,activity));
+create index if not exists rest_checks_client_idx on public.rest_checks(client_id,check_date);
+
+-- [INFERIDO] Sesiones base del entrenador
+create table if not exists public.session_templates(
+  id uuid primary key default gen_random_uuid(),
+  trainer_id uuid not null references public.profiles(id) on delete cascade,
+  name text not null check (length(trim(name))>0),
+  created_at timestamptz not null default now(), unique(trainer_id,name));
+create table if not exists public.template_exercises(
+  id uuid primary key default gen_random_uuid(),
+  template_id uuid not null references public.session_templates(id) on delete cascade,
+  exercise_id uuid not null references public.exercises(id) on delete restrict,
+  exercise_order int not null check (exercise_order>0),
+  sets int not null check (sets between 1 and 20),
+  reps_min int not null check (reps_min between 1 and 100),
+  reps_max int not null check (reps_max between 1 and 100),
+  rir_min int not null check (rir_min between 0 and 10),
+  rir_max int not null check (rir_max between 0 and 10),
+  trainer_notes text,
+  track_mode text not null default 'reps' check (track_mode in ('reps','time')),
+  duration_target int check (duration_target between 1 and 3600),
+  variant text,
+  check (reps_max>=reps_min), check (rir_max>=rir_min));
+create index if not exists template_exercises_template_idx on public.template_exercises(template_id);
+
+-- ============ FUNCIONES AUXILIARES (security definer, sin recursión RLS) ============
+create or replace function public.is_trainer() returns boolean language sql stable security definer set search_path=public as $$
   select exists(select 1 from profiles where id=auth.uid() and role='TRAINER') $$;
-create function public.is_trainer_of(c uuid) returns boolean language sql stable security definer set search_path=public as $$
+create or replace function public.is_trainer_of(c uuid) returns boolean language sql stable security definer set search_path=public as $$
   select exists(select 1 from profiles where id=c and trainer_id=auth.uid()) and public.is_trainer() $$;
-create function public.my_trainer() returns uuid language sql stable security definer set search_path=public as $$
+create or replace function public.my_trainer() returns uuid language sql stable security definer set search_path=public as $$
   select trainer_id from profiles where id=auth.uid() $$;
-create function public.client_of_week(w uuid) returns uuid language sql stable security definer set search_path=public as $$
+create or replace function public.client_of_week(w uuid) returns uuid language sql stable security definer set search_path=public as $$
   select client_id from workout_weeks where id=w $$;
-create function public.client_of_day(d uuid) returns uuid language sql stable security definer set search_path=public as $$
+create or replace function public.client_of_day(d uuid) returns uuid language sql stable security definer set search_path=public as $$
   select ww.client_id from workout_days wd join workout_weeks ww on ww.id=wd.week_id where wd.id=d $$;
-create function public.client_of_session(s uuid) returns uuid language sql stable security definer set search_path=public as $$
+create or replace function public.client_of_session(s uuid) returns uuid language sql stable security definer set search_path=public as $$
   select client_id from workout_sessions where id=s $$;
-create function public.client_of_wex(x uuid) returns uuid language sql stable security definer set search_path=public as $$
+create or replace function public.client_of_wex(x uuid) returns uuid language sql stable security definer set search_path=public as $$
   select ww.client_id from workout_exercises we join workout_days wd on wd.id=we.workout_day_id join workout_weeks ww on ww.id=wd.week_id where we.id=x $$;
+create or replace function public.trainer_of_template(t uuid) returns uuid language sql stable security definer set search_path=public as $$
+  select trainer_id from session_templates where id=t $$;
 
--- RLS
+-- ============ RLS ============
 alter table public.profiles enable row level security;
 alter table public.invitations enable row level security;
 alter table public.exercises enable row level security;
@@ -109,43 +182,88 @@ alter table public.workout_days enable row level security;
 alter table public.workout_exercises enable row level security;
 alter table public.workout_sessions enable row level security;
 alter table public.set_logs enable row level security;
+alter table public.rest_checks enable row level security;
+alter table public.session_templates enable row level security;
+alter table public.template_exercises enable row level security;
 
--- profiles: leer el propio y los de mis clientes. Solo se puede editar nombre/apellidos (role y trainer_id bloqueados).
+-- profiles: leer el propio y los de mis clientes. Columnas editables limitadas
+-- por grant (role y trainer_id bloqueados siempre).
+drop policy if exists p_sel on public.profiles;
 create policy p_sel on public.profiles for select to authenticated using (id=auth.uid() or trainer_id=auth.uid());
+drop policy if exists p_upd on public.profiles;
 create policy p_upd on public.profiles for update to authenticated using (id=auth.uid()) with check (id=auth.uid());
+-- [INFERIDO] el entrenador etiqueta a sus clientes (client_color/client_emoji)
+drop policy if exists p_upd_tr on public.profiles;
+create policy p_upd_tr on public.profiles for update to authenticated
+  using (trainer_id=auth.uid() and public.is_trainer())
+  with check (trainer_id=auth.uid() and public.is_trainer());
 revoke insert, update, delete on public.profiles from anon, authenticated;
-grant update(nombre,apellidos) on public.profiles to authenticated;
+grant update(nombre,apellidos,theme,silueta,client_color,client_emoji) on public.profiles to authenticated;
 
 -- invitations
+drop policy if exists i_sel on public.invitations;
 create policy i_sel on public.invitations for select to authenticated using (trainer_id=auth.uid());
+drop policy if exists i_ins on public.invitations;
 create policy i_ins on public.invitations for insert to authenticated with check (trainer_id=auth.uid() and public.is_trainer());
 revoke insert, update, delete on public.invitations from anon, authenticated;
 grant insert(trainer_id) on public.invitations to authenticated;
 
 -- exercises
+drop policy if exists e_tr on public.exercises;
 create policy e_tr on public.exercises for all to authenticated using (trainer_id=auth.uid() and public.is_trainer()) with check (trainer_id=auth.uid() and public.is_trainer());
+drop policy if exists e_cl on public.exercises;
 create policy e_cl on public.exercises for select to authenticated using (trainer_id=public.my_trainer());
 
 -- programación: entrenador todo; cliente solo lectura
+drop policy if exists w_tr on public.workout_weeks;
 create policy w_tr on public.workout_weeks for all to authenticated using (public.is_trainer_of(client_id)) with check (public.is_trainer_of(client_id));
+drop policy if exists w_cl on public.workout_weeks;
 create policy w_cl on public.workout_weeks for select to authenticated using (client_id=auth.uid());
+drop policy if exists d_tr on public.workout_days;
 create policy d_tr on public.workout_days for all to authenticated using (public.is_trainer_of(public.client_of_week(week_id))) with check (public.is_trainer_of(public.client_of_week(week_id)));
+drop policy if exists d_cl on public.workout_days;
 create policy d_cl on public.workout_days for select to authenticated using (public.client_of_week(week_id)=auth.uid());
+drop policy if exists x_tr on public.workout_exercises;
 create policy x_tr on public.workout_exercises for all to authenticated using (public.is_trainer_of(public.client_of_day(workout_day_id)))
   with check (public.is_trainer_of(public.client_of_day(workout_day_id)) and exists(select 1 from public.exercises e where e.id=exercise_id and e.trainer_id=auth.uid()));
+drop policy if exists x_cl on public.workout_exercises;
 create policy x_cl on public.workout_exercises for select to authenticated using (public.client_of_day(workout_day_id)=auth.uid());
 
 -- registros: el cliente escribe los suyos; el entrenador solo lee
+drop policy if exists s_cl_sel on public.workout_sessions;
 create policy s_cl_sel on public.workout_sessions for select to authenticated using (client_id=auth.uid());
+drop policy if exists s_cl_ins on public.workout_sessions;
 create policy s_cl_ins on public.workout_sessions for insert to authenticated with check (client_id=auth.uid() and public.client_of_day(workout_day_id)=auth.uid());
+drop policy if exists s_cl_upd on public.workout_sessions;
 create policy s_cl_upd on public.workout_sessions for update to authenticated using (client_id=auth.uid()) with check (client_id=auth.uid() and public.client_of_day(workout_day_id)=auth.uid());
+drop policy if exists s_tr on public.workout_sessions;
 create policy s_tr on public.workout_sessions for select to authenticated using (public.is_trainer_of(client_id));
+drop policy if exists l_cl on public.set_logs;
 create policy l_cl on public.set_logs for all to authenticated using (public.client_of_session(session_id)=auth.uid())
   with check (public.client_of_session(session_id)=auth.uid() and public.client_of_wex(workout_exercise_id)=auth.uid());
+drop policy if exists l_tr on public.set_logs;
 create policy l_tr on public.set_logs for select to authenticated using (public.is_trainer_of(public.client_of_session(session_id)));
 
+-- [INFERIDO] rest_checks: el cliente marca los suyos; el entrenador los lee
+drop policy if exists rc_cl on public.rest_checks;
+create policy rc_cl on public.rest_checks for all to authenticated using (client_id=auth.uid()) with check (client_id=auth.uid());
+drop policy if exists rc_tr on public.rest_checks;
+create policy rc_tr on public.rest_checks for select to authenticated using (public.is_trainer_of(client_id));
+
+-- [INFERIDO] sesiones base: solo el entrenador dueño
+drop policy if exists st_tr on public.session_templates;
+create policy st_tr on public.session_templates for all to authenticated
+  using (trainer_id=auth.uid() and public.is_trainer())
+  with check (trainer_id=auth.uid() and public.is_trainer());
+drop policy if exists te_tr on public.template_exercises;
+create policy te_tr on public.template_exercises for all to authenticated
+  using (public.trainer_of_template(template_id)=auth.uid() and public.is_trainer())
+  with check (public.trainer_of_template(template_id)=auth.uid() and public.is_trainer()
+    and exists(select 1 from public.exercises e where e.id=exercise_id and e.trainer_id=auth.uid()));
+
+-- ============ RPC ============
 -- Invitaciones: el cliente canjea un código y queda asignado (no puede elegir trainer_id)
-create function public.accept_invitation(p_code text) returns void language plpgsql security definer set search_path=public as $$
+create or replace function public.accept_invitation(p_code text) returns void language plpgsql security definer set search_path=public as $$
 declare i invitations;
 begin
   select * into i from invitations where code=p_code and used_at is null and expires_at>now() for update;
@@ -155,8 +273,8 @@ begin
   update invitations set used_by=auth.uid(), used_at=now() where id=i.id;
 end $$;
 
--- Copiar semana → nueva semana (mismos días y ejercicios)
-create function public.copy_week(p_week uuid) returns uuid language plpgsql security definer set search_path=public as $$
+-- Copiar semana → nueva semana (incluye ejercicios por tiempo y variante)
+create or replace function public.copy_week(p_week uuid) returns uuid language plpgsql security definer set search_path=public as $$
 declare w workout_weeks; nw uuid; d record; nd uuid;
 begin
   select * into w from workout_weeks where id=p_week;
@@ -165,14 +283,81 @@ begin
   values(w.client_id,(select max(week_number)+1 from workout_weeks where client_id=w.client_id),w.week_start+7) returning id into nw;
   for d in select * from workout_days where week_id=p_week order by day_order loop
     insert into workout_days(week_id,day_name,title,day_order) values(nw,d.day_name,d.title,d.day_order) returning id into nd;
-    insert into workout_exercises(workout_day_id,exercise_id,exercise_order,sets,reps_min,reps_max,rir_min,rir_max,trainer_notes)
-      select nd,exercise_id,exercise_order,sets,reps_min,reps_max,rir_min,rir_max,trainer_notes from workout_exercises where workout_day_id=d.id;
+    insert into workout_exercises(workout_day_id,exercise_id,exercise_order,sets,reps_min,reps_max,rir_min,rir_max,trainer_notes,track_mode,duration_target,variant)
+      select nd,exercise_id,exercise_order,sets,reps_min,reps_max,rir_min,rir_max,trainer_notes,track_mode,duration_target,variant
+      from workout_exercises where workout_day_id=d.id;
   end loop;
   return nw;
 end $$;
 
+-- [INFERIDO] Guardar un día como sesión base
+create or replace function public.save_day_as_template(p_day uuid, p_name text) returns uuid language plpgsql security definer set search_path=public as $$
+declare t uuid;
+begin
+  if not public.is_trainer_of(public.client_of_day(p_day)) then raise exception 'No permitido'; end if;
+  insert into session_templates(trainer_id,name) values(auth.uid(),trim(p_name)) returning id into t;
+  insert into template_exercises(template_id,exercise_id,exercise_order,sets,reps_min,reps_max,rir_min,rir_max,trainer_notes,track_mode,duration_target,variant)
+    select t,exercise_id,exercise_order,sets,reps_min,reps_max,rir_min,rir_max,trainer_notes,track_mode,duration_target,variant
+    from workout_exercises where workout_day_id=p_day;
+  return t;
+end $$;
+
+-- [INFERIDO] Crear un día desde una sesión base (título = nombre de la base)
+create or replace function public.add_day_from_template(p_week uuid, p_template uuid, p_day_name text) returns uuid language plpgsql security definer set search_path=public as $$
+declare t session_templates; nd uuid;
+begin
+  select * into t from session_templates where id=p_template;
+  if not found or t.trainer_id<>auth.uid() or not public.is_trainer_of(public.client_of_week(p_week)) then raise exception 'No permitido'; end if;
+  insert into workout_days(week_id,day_name,title,day_order)
+  values(p_week,p_day_name,t.name,(select coalesce(max(day_order),0)+1 from workout_days where week_id=p_week)) returning id into nd;
+  insert into workout_exercises(workout_day_id,exercise_id,exercise_order,sets,reps_min,reps_max,rir_min,rir_max,trainer_notes,track_mode,duration_target,variant)
+    select nd,exercise_id,exercise_order,sets,reps_min,reps_max,rir_min,rir_max,trainer_notes,track_mode,duration_target,variant
+    from template_exercises where template_id=p_template;
+  return nd;
+end $$;
+
+-- NUEVO v45 · Guardar sesión ATÓMICO: sesión + series + borrado de series
+-- quitadas + completada, todo o nada. p_rows: [{workout_exercise_id,
+-- set_number, weight?, reps?, duration_seconds?, variant?}]
+create or replace function public.save_session(
+  p_day uuid, p_rpe int, p_obs text, p_rows jsonb,
+  p_started_at timestamptz default now(), p_completed_at timestamptz default now()
+) returns uuid language plpgsql security definer set search_path=public as $$
+declare sid uuid; r jsonb;
+begin
+  if auth.uid() is null or public.client_of_day(p_day) is distinct from auth.uid() then
+    raise exception 'No permitido';
+  end if;
+  if p_rpe is null or p_rpe not between 1 and 10 then raise exception 'RPE no válido'; end if;
+  if p_rows is null or jsonb_typeof(p_rows)<>'array' or jsonb_array_length(p_rows)=0 then
+    raise exception 'Sin series';
+  end if;
+  insert into workout_sessions(client_id,workout_day_id,started_at,completed_at,rpe,observations,completed)
+  values(auth.uid(),p_day,coalesce(p_started_at,now()),coalesce(p_completed_at,now()),p_rpe,left(p_obs,2000),true)
+  on conflict (client_id,workout_day_id) do update
+    set completed_at=excluded.completed_at, rpe=excluded.rpe,
+        observations=excluded.observations, completed=true
+  returning id into sid;
+  for r in select * from jsonb_array_elements(p_rows) loop
+    if public.client_of_wex((r->>'workout_exercise_id')::uuid) is distinct from auth.uid() then
+      raise exception 'Ejercicio no permitido';
+    end if;
+    insert into set_logs(session_id,workout_exercise_id,set_number,weight,reps,duration_seconds,variant)
+    values(sid,(r->>'workout_exercise_id')::uuid,(r->>'set_number')::int,
+           (r->>'weight')::numeric,(r->>'reps')::int,(r->>'duration_seconds')::int,r->>'variant')
+    on conflict (session_id,workout_exercise_id,set_number) do update
+      set weight=excluded.weight, reps=excluded.reps,
+          duration_seconds=excluded.duration_seconds, variant=excluded.variant;
+  end loop;
+  delete from set_logs l where l.session_id=sid and not exists(
+    select 1 from jsonb_array_elements(p_rows) x
+    where (x->>'workout_exercise_id')::uuid=l.workout_exercise_id
+      and (x->>'set_number')::int=l.set_number);
+  return sid;
+end $$;
+
 -- Biblioteca inicial de ejercicios
-create function public.seed_default_exercises() returns void language plpgsql security definer set search_path=public as $$
+create or replace function public.seed_default_exercises() returns void language plpgsql security definer set search_path=public as $$
 begin
   if not public.is_trainer() then raise exception 'No permitido'; end if;
   insert into exercises(trainer_id,name,muscle_group)
@@ -182,5 +367,11 @@ begin
    ('Fondos','Brazo')) v(n,g) on conflict do nothing;
 end $$;
 
-revoke execute on function public.accept_invitation, public.copy_week, public.seed_default_exercises from public, anon;
-grant execute on function public.accept_invitation, public.copy_week, public.seed_default_exercises to authenticated;
+revoke execute on function public.accept_invitation(text), public.copy_week(uuid),
+  public.save_day_as_template(uuid,text), public.add_day_from_template(uuid,uuid,text),
+  public.save_session(uuid,int,text,jsonb,timestamptz,timestamptz),
+  public.seed_default_exercises() from public, anon;
+grant execute on function public.accept_invitation(text), public.copy_week(uuid),
+  public.save_day_as_template(uuid,text), public.add_day_from_template(uuid,uuid,text),
+  public.save_session(uuid,int,text,jsonb,timestamptz,timestamptz),
+  public.seed_default_exercises() to authenticated;
