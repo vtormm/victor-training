@@ -663,3 +663,9 @@ details[open]>.exsum::after{transform:rotate(90deg)}
 .exsum b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .exsum small{white-space:nowrap}
 .doneb{white-space:nowrap}
+
+/* v49 · práctico entrenando: estado final verde de un vistazo, botón de serie estable */
+.restbar.restdone{background:#e8f7ee}
+:root[data-mode="dark"] .restbar.restdone{background:#0d2417}
+.restbar.restdone .restlab{color:#15803d;font-weight:800}
+.doneb{min-width:136px;text-align:center}
