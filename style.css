@@ -669,3 +669,7 @@ details[open]>.exsum::after{transform:rotate(90deg)}
 :root[data-mode="dark"] .restbar.restdone{background:#0d2417}
 .restbar.restdone .restlab{color:#15803d;font-weight:800}
 .doneb{min-width:136px;text-align:center}
+
+/* v50 · descanso terminado legible de un vistazo en móvil estrecho */
+.restbar.restdone .restlab,.restbar.restdone .restpause{display:none}
+.restbar.restdone .resttop b{flex:1;min-width:0;overflow:visible;text-overflow:clip;white-space:nowrap;text-align:left;font-size:clamp(15px,5.2vw,20px);letter-spacing:-.01em}

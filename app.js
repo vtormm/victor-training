@@ -913,7 +913,7 @@ const C = {
       const left = Math.ceil((restEnd - Date.now()) / 1000); restLeft = left; paintRest(left);
       if (left <= 0) {
         if (restInt) clearInterval(restInt); restInt = null;
-        bar.classList.add('restdone'); const tEl = document.getElementById('resttime'); if (tEl) tEl.textContent = '¡A por la siguiente!';
+        bar.classList.add('restdone'); const tEl = document.getElementById('resttime'); if (tEl) tEl.textContent = '¡Siguiente serie!';
         const pr = document.getElementById('restprog'); if (pr) pr.style.width = '100%';
         try { navigator.vibrate?.([200, 100, 200]); } catch (er) { } beep();
         if (restHideT) clearTimeout(restHideT); restHideT = setTimeout(stopRest, 10000);
