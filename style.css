@@ -81,10 +81,10 @@ nav a{font-size:13px;padding:10px 4px}
 .catTile small{color:var(--m)}
 /* v11 · vídeo embebido, modo tiempo con cronómetro */
 .linklike{width:auto;background:none;color:var(--b);box-shadow:none;padding:4px 0;margin:4px 0;font:inherit;text-decoration:underline}
-.vwrap{position:relative;width:min(92vw,480px);height:min(78vh,720px);background:#000;border-radius:12px;overflow:hidden}
-.vwrap.gifwrap{height:auto;max-height:78vh}
-.vwrap.gifwrap img{display:block;width:100%;height:auto;max-height:78vh;object-fit:contain;border-radius:12px}
-.vwrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.ov.vmodal .vwrap{position:relative;width:100%;height:min(70dvh,640px);background:#000;border-radius:12px;overflow:hidden}
+.ov.vmodal .vwrap.gifwrap{height:auto;max-height:70dvh}
+.ov.vmodal .vwrap.gifwrap img{display:block;width:100%;height:auto;max-height:78vh;object-fit:contain;border-radius:12px}
+.ov.vmodal .vwrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .seg2{display:flex;gap:10px;margin:8px 0;font-size:14px}.seg2 label{display:flex;align-items:center;gap:4px;background:#eef1f6;padding:6px 10px;border-radius:10px}
 .timerow{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:8px 0}
 .timerow .tcount{font-weight:700;min-width:56px;text-align:right}
@@ -690,7 +690,7 @@ details[open]>.exsum::after{transform:rotate(90deg)}
 .seswrap .extitle small{font-size:13px}
 .seswrap .iconrow .ibtn{background:transparent;border:0;min-width:44px;min-height:44px;color:var(--m)}
 .seswrap .excard .quote{margin:12px 0 0;border-left:4px solid var(--b);background:var(--ses-soft)}
-.vwrap{margin-top:10px}
+.matwrap{margin-top:10px}
 .vtoggle{width:auto;min-height:44px;margin:0;padding:8px 14px;border-radius:999px;background:var(--ses-soft);color:var(--d);border:1px solid var(--ses-line);box-shadow:none;font-size:14px;font-weight:600;display:inline-flex;gap:8px;align-items:center}
 .vtoggle b{color:var(--b)}
 :root[data-mode="dark"] .vtoggle b{color:var(--p3)}
@@ -794,8 +794,19 @@ details[open]>.exsum::after{transform:rotate(90deg)}
 .seswrap.list .timerow .setedit button.start,.seswrap.list .timerow .setedit button.redo{flex:1 1 100%;min-height:64px;font-size:19px;border-radius:18px}
 .seswrap.list .timerow .setactions{flex:1 1 100%}
 /* material y +/− serie solo con el ejercicio desplegado */
-.seswrap.list .excard>.vwrap,.seswrap.list .excard .setbtns{display:none}
-.seswrap.list .excard.open>.vwrap{display:block}
+.seswrap.list .excard>.matwrap,.seswrap.list .excard .setbtns{display:none}
+.seswrap.list .excard.open>.matwrap{display:block}
 .seswrap.list .excard.open .setbtns{display:flex}
 @media (max-width:360px){.seswrap.list .setrow.open .setedit{grid-template-columns:1fr}.seswrap.list .setedit .step input{font-size:28px}.seswrap.list .sumval{font-size:14.5px}}
 @media (prefers-reduced-motion:reduce){.seswrap.list .sumchev{transition:none}}
+
+/* ===== v56 · correcciones visuales verificadas en app real ===== */
+/* modal de vídeo/GIF: columna centrada de ancho fijo, Cerrar dentro de la columna */
+.ov.vmodal{padding:16px}
+.ov.vmodal .mod{width:min(92vw,480px);max-width:480px;margin:0 auto;max-height:calc(100dvh - 32px)}
+.ov.vmodal .vwrap{margin:0}
+.ov.vmodal .mod button[data-x]{width:100%;min-height:48px}
+/* Hecha nunca bajo la barra fija de finalizar: margen de scroll y aire al final */
+.seswrap.list{padding-bottom:190px}
+.seswrap.list .setrow,.seswrap.list .timerow{scroll-margin-top:14px;scroll-margin-bottom:176px}
+html{scroll-padding-bottom:176px}
