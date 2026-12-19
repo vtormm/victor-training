@@ -1118,4 +1118,19 @@ const C = {
   }
 };
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js').catch(console.error);
+if ('serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    if (Date.now() - (+sessionStorage.getItem('vm_sw_reloaded') || 0) < 10000) return;
+    reloading = true;
+    try { sessionStorage.setItem('vm_sw_reloaded', String(Date.now())); } catch (e) {}
+    location.reload();
+  });
+  navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).then(reg => {
+    const check = () => reg.update().catch(() => {});
+    check();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  }).catch(console.error);
+}
