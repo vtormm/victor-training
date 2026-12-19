@@ -951,3 +951,21 @@ html{scroll-padding-bottom:216px}
 :root[data-mode="dark"] .pfcard .segtabbtn.on{background:var(--p1);color:#fff;border-color:#fff}
 .wbar{padding-inline:2px}.wnav{min-width:28px}.whoy{font-size:9px;letter-spacing:.02em;padding:2px 4px}
 @media (max-width:360px){.wnav{min-width:24px}.whoy{font-size:8.5px;padding:2px 3px}}
+
+/* ===== v61 · HOY inconfundible: distintivo flotante, no pastilla en el flujo ===== */
+/* Causa v60: HOY iba dentro de <small> en columna, sumando altura al botón;
+   con justify-content:center y alturas igualadas por la fila quedaba apretado/
+   recortado bajo el círculo y el anillo blanco de seleccionado se leía como hoy. */
+.wbar{overflow:visible}
+.wrow{overflow:visible;padding-top:12px}
+.wdays{overflow:visible;align-items:stretch}
+.wdi{position:relative;overflow:visible}
+.wdi .whoy{position:absolute;top:-11px;left:50%;transform:translateX(-50%);z-index:3;background:#f59e0b;color:#111827;border:2px solid #fff;box-shadow:0 2px 7px #0005;font-size:10px;font-weight:900;letter-spacing:.07em;line-height:1;padding:4px 7px;border-radius:999px;white-space:nowrap;pointer-events:none}
+:root[data-mode="dark"] .wdi .whoy{background:#fbbf24;color:#111827;border-color:#111827;box-shadow:0 0 0 2px #fbbf24,0 3px 8px #0009}
+/* Hoy además: borde ámbar grueso. Seleccionado sigue siendo anillo interior
+   blanco/oscuro, distinto del ámbar de hoy aunque coincidan. */
+.wdi.td{border-color:#f59e0b;box-shadow:0 0 0 2px #f59e0b}
+.wdi.td.sel{box-shadow:0 0 0 2px #f59e0b,inset 0 0 0 3px var(--d)}
+:root[data-mode="dark"] .wdi.td{border-color:#fbbf24;box-shadow:0 0 0 2px #fbbf24}
+:root[data-mode="dark"] .wdi.td.sel{box-shadow:0 0 0 2px #fbbf24,inset 0 0 0 3px #fff}
+@media (max-width:360px){.wdi .whoy{font-size:9px;padding:3px 5px;top:-10px}}
