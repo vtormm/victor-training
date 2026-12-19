@@ -1,4 +1,4 @@
-const CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 62, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fd = d => new Date(d).toLocaleDateString('es-ES', { timeZone: tz });
@@ -367,7 +367,7 @@ async function perfil() {
    ${t ? '' : `<div class="card pfcard"><h3 class="pftitle">Figura de Ejercicios</h3><p class="muted pfdesc">La figura que se ve en la pestaña Ejercicios para mostrar los músculos que trabajas.</p><div class="segtab" role="group" aria-label="Figura"><button type="button" class="segtabbtn ${me.silueta === 'chica' ? '' : 'on'}" data-s="chico" aria-pressed="${me.silueta !== 'chica'}">Hombre</button><button type="button" class="segtabbtn ${me.silueta === 'chica' ? 'on' : ''}" data-s="chica" aria-pressed="${me.silueta === 'chica'}">Mujer</button></div></div>`}
    ${t ? '' : TUTORIAL}
    ${t ? '' : `<div class="card pfcard"><h3 class="pftitle">Habla con tu entrenador</h3><p class="muted pfdesc">¿Dudas con tu entrenamiento o con la app? Escríbele a <b>Víctor Martínez</b> por WhatsApp o llámale.</p><a class="btn pfbtn" href="https://wa.me/34${PHONE}" target="_blank" rel="noopener">💬 Escribir por WhatsApp</a><a class="btn ghost pfbtn" href="tel:+34${PHONE}">📞 Llamar · ${PHONE}</a></div>`}
-   <div class="card pfcard"><h3 class="pftitle">Salir</h3><p class="muted pfdesc">Cierra tu cuenta en este móvil. Tus entrenamientos quedan guardados.</p><button type="button" id="lo" class="ghost pfbtn">Cerrar sesión</button></div>`);
+   <div class="card pfcard"><h3 class="pftitle">Salir</h3><p class="muted pfdesc">Cierra tu cuenta en este móvil. Tus entrenamientos quedan guardados.</p><button type="button" id="lo" class="ghost pfbtn">Cerrar sesión</button></div><p class="muted" style="text-align:center;font-size:13px;margin:14px 0 4px">Versión ${APP_VERSION} de la app</p>`);
   $app.onclick = async e => {
     const sv = e.target.dataset.s;
     if (sv) {
