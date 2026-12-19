@@ -899,3 +899,55 @@ html{scroll-padding-bottom:216px}
 .defit .dh span{font-size:14px}
 .defit p{font-size:15.5px;line-height:1.55;color:var(--d)}
 @media (max-width:360px){.pfcard{padding:16px}.hero.pf{padding:16px}.pfcard .swb{width:48px;height:48px}}
+
+
+/* ===== v60 · claridad para todos: semana azul/verde entera + Perfil inequívoco ===== */
+/* El día entero se lee: pastilla azul entreno, verde flojito descanso, verde fuerte hecho */
+.wdays{gap:4px}
+.wdi{border-radius:16px;padding:7px 1px 6px;border:2px solid transparent;min-height:66px}
+.wdi.has{background:#dbeafe;border-color:#2563eb;color:#1e3a8a}
+.wdi.has small{color:#1e40af;font-weight:700}
+.wdi.has .wc{background:#2563eb;color:#fff;border-color:#1d4ed8}
+.wdi.rest{background:#dcfce7;border-color:#4ade80;color:#166534}
+.wdi.rest small{color:#166534;font-weight:700}
+.wdi.rest .wc{background:#bbf7d0;color:#14532d;border-color:#22c55e}
+.wdi.dn{background:#bbf7d0;border-color:#15803d;color:#14532d}
+.wdi.dn small{color:#14532d;font-weight:800}
+.wdi.dn .wc{background:#15803d;color:#fff;border-color:#14532d}
+:root[data-mode="dark"] .wdi.has{background:#172554;border-color:#60a5fa;color:#dbeafe}
+:root[data-mode="dark"] .wdi.has small{color:#bfdbfe}
+:root[data-mode="dark"] .wdi.has .wc{background:#2563eb;color:#fff;border-color:#93c5fd}
+:root[data-mode="dark"] .wdi.rest{background:#052e16;border-color:#22c55e;color:#bbf7d0}
+:root[data-mode="dark"] .wdi.rest small{color:#bbf7d0}
+:root[data-mode="dark"] .wdi.rest .wc{background:#14532d;color:#dcfce7;border-color:#4ade80}
+:root[data-mode="dark"] .wdi.dn{background:#14532d;border-color:#4ade80;color:#dcfce7}
+:root[data-mode="dark"] .wdi.dn small{color:#dcfce7}
+:root[data-mode="dark"] .wdi.dn .wc{background:#16a34a;color:#fff;border-color:#bbf7d0}
+/* Seleccionado: anillo grueso además del color */
+.wdi.sel{box-shadow:inset 0 0 0 3px var(--d)}
+.wdi.sel.has .wc{background:#1d4ed8;color:#fff;border-color:#1e3a8a}
+.wdi.sel.rest .wc{box-shadow:none}
+.wdi.sel.dn .wc{box-shadow:none}
+/* HOY legible: etiqueta, no solo rayita */
+.wdi small{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12.5px;line-height:1.15}
+.wdi.td small::after{display:none}
+.whoy{display:inline-block;background:var(--d);color:var(--card);font-size:10px;font-weight:900;letter-spacing:.06em;line-height:1;padding:3px 6px;border-radius:999px}
+:root[data-mode="dark"] .whoy{background:#fff;color:#111}
+/* Leyenda grande y legible */
+.wleg{margin-top:10px;font-size:15px;font-weight:800;color:var(--d);gap:8px 20px}
+.wleg i{width:19px;height:19px;font-size:12px;border-width:2.5px}
+.wleg .lg-has{background:#dbeafe;border-color:#2563eb}
+.wleg .lg-rest{background:#dcfce7;border-color:#22c55e}
+:root[data-mode="dark"] .wleg .lg-has{background:#172554;border-color:#60a5fa}
+:root[data-mode="dark"] .wleg .lg-rest{background:#052e16;border-color:#22c55e}
+@media (max-width:360px){.wdays{gap:3px}.wdi{min-height:62px;padding-inline:0}.wdi small{font-size:11.5px}.whoy{font-size:9px;padding:2px 5px}.wleg{font-size:13.5px;gap:6px 14px}.wleg i{width:17px;height:17px}}
+/* Perfil: elegida inequívoca en claro y oscuro (✓ + borde + fondo oscuro) */
+.pfcard .segtab{background:var(--sf,#eef1f6);border:2px solid var(--border,#cbd5e1);gap:6px}
+.pfcard .segtabbtn{border:3px solid transparent;color:var(--m);background:transparent;box-shadow:none}
+.pfcard .segtabbtn.on{background:var(--p1);color:#fff;border-color:var(--p3);box-shadow:0 2px 8px #0004;font-weight:900}
+.pfcard .segtabbtn.on::before{content:'✓ ';font-weight:900}
+:root[data-mode="dark"] .pfcard .segtab{background:#1c1c1c;border-color:#525252}
+:root[data-mode="dark"] .pfcard .segtabbtn{color:#d4d4d4}
+:root[data-mode="dark"] .pfcard .segtabbtn.on{background:var(--p1);color:#fff;border-color:#fff}
+.wbar{padding-inline:2px}.wnav{min-width:28px}.whoy{font-size:9px;letter-spacing:.02em;padding:2px 4px}
+@media (max-width:360px){.wnav{min-width:24px}.whoy{font-size:8.5px;padding:2px 3px}}
