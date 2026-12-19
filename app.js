@@ -347,7 +347,7 @@ const TIC = { home: '<path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 
 const tIc = k => `<span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">${TIC[k]}</svg></span>`;
 const RPEBAR = '<div class="rpebar"></div><div class="rpel"><span>1 · muy fácil</span><span>10 · máximo</span></div>';
 const TUTORIAL = `<div class="card tutcard"><div class="tuthead"><svg viewBox="0 0 24 24" aria-hidden="true">${TIC.book}</svg>Aprende a usar la app</div><p class="muted">Toca una sección para ver cómo funciona</p>
- <details class="tut2"><summary>${tIc('home')}Inicio<i class="chev"></i></summary><div><h4>Tu semana</h4><p>Tira L M X J V S D: borde = día con sesión, relleno = hecha. Desliza las tarjetas de cada día; las flechas ‹ › cambian de semana.</p><h4>Pasos de una sesión</h4><ol class="steps"><li>Pulsa <b>EMPEZAR SESIÓN</b> en la tarjeta.</li><li>Cada ejercicio muestra <b>series</b>, <b>repeticiones</b> y <b>RIR</b> objetivo (si dudas, mira Definiciones). Lee también las notas de tu entrenador.</li><li>Tras cada serie anota <b>peso (kg)</b> y <b>repeticiones</b>: en gris ves lo que hiciste la <b>última vez</b> y con <b>− / +</b> ajustas sin teclear. La serie 1 rellena las demás; cámbialas si hiciste otra cosa. Con <b>+ Serie</b> y <b>− Serie</b> añades o quitas series.</li><li>Pulsa <b>Marcar hecha</b> al terminar cada serie (pasará a <b>✓ Hecha</b>) y empieza tu <b>descanso</b> (60–180 s, te avisa al acabar; puedes pausarlo, añadir 30 s o cerrarlo con la ✕).</li><li>Ejercicio por <b>tiempo</b>: pulsa ▶ Empezar para la cuenta atrás; si paras antes, pulsa de nuevo y se guarda el tiempo real. Si te equivocas, ↺ Repetir pone la serie a cero.</li><li>Los iconos de cada ejercicio explican la técnica, abren el vídeo y muestran lo que hiciste la última vez.</li><li>Al acabar, elige cómo te has sentido (<b>RPE</b> 1–10), escribe una observación si quieres y pulsa <b>FINALIZAR SESIÓN</b>.</li></ol><div class="tip">Hasta que pulses FINALIZAR, tu entrenador no ve la sesión.</div><p class="small muted">Si sales a mitad, lo escrito se guarda en tu móvil. Y si en el gimnasio no hay cobertura, finaliza igual: la sesión queda guardada en tu móvil y se envía sola al recuperar conexión. Puedes editar una sesión hasta 3 días después de terminarla.</p></div></details>
+ <details class="tut2"><summary>${tIc('home')}Inicio<i class="chev"></i></summary><div><h4>Tu semana</h4><p>Tira L M X J V S D: borde = día con sesión, relleno = hecha. Desliza las tarjetas de cada día; las flechas ‹ › cambian de semana.</p><h4>Pasos de una sesión</h4><ol class="steps"><li>Pulsa <b>EMPEZAR SESIÓN</b> en la tarjeta.</li><li>Ves la <b>sesión completa</b> de un vistazo: todos los ejercicios y series. Toca una serie y se despliega grande para anotarla; dentro tienes <b>Información</b>, <b>Vídeo</b> y <b>Última serie</b>. Cada ejercicio muestra <b>series</b>, <b>repeticiones</b> y <b>RIR</b> objetivo (si dudas, mira Definiciones). Lee también las notas de tu entrenador.</li><li>Tras cada serie anota <b>peso (kg)</b> y <b>repeticiones</b>: en gris ves lo que hiciste la <b>última vez</b> y toca el número para escribirlo o usa <b>− / +</b> para ajustar sin teclear. La serie 1 rellena las demás; cámbialas si hiciste otra cosa. Con <b>+ Serie</b> y <b>− Serie</b> añades o quitas series.</li><li>Pulsa <b>Hecha</b> al terminar cada serie (pasará a <b>✓ Hecha</b>) y empieza tu <b>descanso</b> (60–180 s, te avisa al acabar; puedes pausarlo, añadir 30 s o cerrarlo con la ✕).</li><li>Ejercicio por <b>tiempo</b>: pulsa ▶ Empezar para la cuenta atrás; si paras antes, pulsa de nuevo y se guarda el tiempo real. Si te equivocas, ↺ Repetir pone la serie a cero.</li><li>El material se cambia tocando «Material» en cada ejercicio. Dentro de cada serie desplegada, los botones explican la técnica, abren el vídeo y muestran lo que hiciste la última vez.</li><li>Al acabar, elige cómo te has sentido (<b>RPE</b> 1–10), escribe una observación si quieres y pulsa <b>FINALIZAR SESIÓN</b>.</li></ol><div class="tip">Hasta que pulses FINALIZAR, tu entrenador no ve la sesión.</div><p class="small muted">Si sales a mitad, lo escrito se guarda en tu móvil. Y si en el gimnasio no hay cobertura, finaliza igual: la sesión queda guardada en tu móvil y se envía sola al recuperar conexión. Puedes editar una sesión hasta 3 días después de terminarla.</p></div></details>
  <details class="tut2"><summary>${tIc('clock')}Historial<i class="chev"></i></summary><div><p>Tus sesiones completadas, agrupadas por semana.</p><p>El círculo de color junto a la fecha es tu <b>RPE</b> de esa sesión:</p>${RPEBAR}<p>Toca una sesión para ver los pesos y repeticiones que apuntaste; puedes editarla durante 3 días.</p></div></details>
  <details class="tut2"><summary>${tIc('dumb')}Ejercicios<i class="chev"></i></summary><div><p>Cada ejercicio que has hecho, con tu <b>último peso</b>, tu <b>mejor peso</b> y la diferencia desde la primera vez. Los ejercicios a <b>peso corporal</b> muestran tu progresión en repeticiones.</p><p>Si lo has hecho con distinto material, filtra la gráfica tocando sus etiquetas. Toca un ejercicio para ver su progresión y el historial.</p><p class="small muted">Los ejercicios por tiempo, como planchas o sprints, todavía no aparecen aquí.</p></div></details>
  <details class="tut2"><summary>${tIc('book')}Definiciones<i class="chev"></i></summary><div class="defs">
@@ -873,26 +873,81 @@ const C = {
     const lgT = (x, n) => lg(x, n)?.duration_seconds;
     const lgV = x2 => s?.set_logs.find(l => l.workout_exercise_id === x2.id)?.variant;
     const nr = x => Math.max(x.sets, ...(s?.set_logs || []).filter(l => l.workout_exercise_id === x.id).map(l => l.set_number));
-    const step = (name, val, ph, delta, lab) => `<div class="step"><button type="button" class="stepb" data-step="${-delta}" data-for="${name}" aria-label="Quitar ${lab}">−</button><input name="${name}" inputmode="${delta === 1 ? 'numeric' : 'decimal'}" placeholder="${ph}" value="${val}" aria-label="${lab}"><button type="button" class="stepb" data-step="${delta}" data-for="${name}" aria-label="Añadir ${lab}">+</button></div>`;
-    const repRow = (x, n) => { const l0 = lg(x, n), dn = !!(l0 && l0.weight != null && l0.reps != null); return `<div class="setrow${dn ? ' done' : ''}"><div class="setlab"><span class="setn">Serie ${n}</span>${prevTxt(x, n) ? `<small class="prev">${prevTxt(x, n)}</small>` : ''}<button type="button" class="doneb${dn ? ' on' : ''}" data-doneset="${x.id}_${n}" aria-pressed="${dn}" aria-label="${dn ? 'Serie hecha; pulsa para desmarcar' : 'Marcar serie hecha y empezar descanso'}">${dn ? '✓ Hecha' : '○ Marcar hecha'}</button></div>${step(`w_${x.id}_${n}`, l0?.weight ?? '', 'kg', 2.5, 'peso')}${step(`r_${x.id}_${n}`, l0?.reps ?? '', 'reps', 1, 'repeticiones')}</div>`; };
-    const timeRow = (x, n) => { const key = `${x.id}_${n}`, done = lgT(x, n); return `<div class="timerow${done ? ' done' : ''}"><span class="setn">Serie ${n}${prevTxt(x, n) ? ` <small class="prev">${prevTxt(x, n)}</small>` : ''}</span><span class="tcount" id="tc_${key}">${done ? fmtClock(done) + ' ✓' : fmtClock(x.duration_target)}</span><button type="button" class="sm ${done ? 'redo' : 'start'}" data-start="${key}" data-target="${x.duration_target}" aria-label="${done ? 'Repetir serie por tiempo' : 'Empezar serie por tiempo'}">${done ? '↺ Repetir' : '▶ Empezar'}</button><input type="hidden" name="t_${key}" value="${done ?? ''}"></div>`; };
+    const step = (name, val, ph, delta, lab) => `<div class="step"><span class="steplab">${ph === 'kg' ? 'KG' : 'REPS'}</span><div class="stepin"><button type="button" class="stepb" data-step="${-delta}" data-for="${name}" aria-label="Quitar ${lab}">−</button><input name="${name}" inputmode="${delta === 1 ? 'numeric' : 'decimal'}" placeholder="${ph}" value="${val}" aria-label="${lab}"><button type="button" class="stepb" data-step="${delta}" data-for="${name}" aria-label="Añadir ${lab}">+</button></div></div>`;
+    const exActions = x => `<div class="setactions">${x.exercises.description ? `<button type="button" class="actbtn" data-info="${esc(x.exercises.description)}">Información</button>` : ''}${videoBtn(x.exercises.video_url)}<button type="button" class="actbtn" data-last="${esc(x.exercise_id)}" data-sid="${esc(s?.id || '')}">Última serie</button></div>`;
+    const sumBtn = (n, dn, val) => `<button type="button" class="setsummary" data-expand aria-expanded="false" aria-label="Serie ${n}${dn ? ', hecha' : ''}. Pulsa para desplegar"><span class="sumstate" aria-hidden="true">${dn ? '✓' : '○'}</span><span class="sumname">Serie ${n}</span><span class="sumval">${val}</span><span class="sumchev" aria-hidden="true">▾</span></button>`;
+    const repRow = (x, n) => { const l0 = lg(x, n), dn = !!(l0 && l0.weight != null && l0.reps != null); return `<div data-setn="${n}" class="setrow${dn ? ' done' : ''}">${sumBtn(n, dn, `${l0?.weight ?? '—'} kg × ${l0?.reps ?? '—'}`)}<div class="setedit"><div class="setlab">${prevTxt(x, n) ? `<small class="prev">${prevTxt(x, n)}</small>` : '<small class="prev prevnone">Sin registro anterior</small>'}</div>${step(`w_${x.id}_${n}`, l0?.weight ?? '', 'kg', 2.5, 'peso')}${step(`r_${x.id}_${n}`, l0?.reps ?? '', 'reps', 1, 'repeticiones')}${exActions(x)}<button type="button" class="doneb${dn ? ' on' : ''}" data-doneset="${x.id}_${n}" aria-pressed="${dn}" aria-label="${dn ? 'Serie hecha; pulsa para desmarcar' : 'Serie pendiente; pulsa para completarla y empezar descanso'}">${dn ? '✓ Hecha' : '○ Hecha'}</button></div></div>`; };
+    const timeRow = (x, n) => { const key = `${x.id}_${n}`, done = lgT(x, n); return `<div data-setn="${n}" class="timerow${done ? ' done' : ''}">${sumBtn(n, !!done, fmtClock(done || x.duration_target))}<div class="setedit timeedit"><div class="setlab">${prevTxt(x, n) ? `<small class="prev">${prevTxt(x, n)}</small>` : '<small class="prev prevnone">Sin registro anterior</small>'}</div><span class="tcount" id="tc_${key}">${done ? fmtClock(done) + ' ✓' : fmtClock(x.duration_target)}</span><button type="button" class="sm ${done ? 'redo' : 'start'}" data-start="${key}" data-target="${x.duration_target}" aria-label="${done ? 'Repetir serie por tiempo' : 'Empezar serie por tiempo'}">${done ? '↺ Repetir' : '▶ Empezar'}</button>${exActions(x)}<input type="hidden" name="t_${key}" value="${done ?? ''}"></div></div>`; };
     const setBtns = x => `<div class="setbtns"><button type="button" class="ghost sm" data-addset="${x.id}">+ Serie</button><button type="button" class="ghost sm" data-rmset="${x.id}">− Serie</button></div>`;
-    const vPicker = x2 => `<div class="vpick">${Object.entries(VARIANTS).map(([k, l]) => `<button type="button" class="vbtn ${(lgV(x2) ?? x2.variant) === k ? 'on' : ''}" data-vset="${x2.id}" data-v="${k}">${l}</button>`).join('')}<input type="hidden" name="v_${x2.id}" value="${(lgV(x2) ?? x2.variant) || ''}"></div>`;
+    const vPicker = x2 => { const cur = lgV(x2) ?? x2.variant; return `<div class="vwrap"><button type="button" class="vtoggle" data-vtoggle="${x2.id}" aria-expanded="false">Material · <b>${cur && VARIANTS[cur] ? VARIANTS[cur] : 'Sin especificar'}</b><span aria-hidden="true">▾</span></button><div class="vpick" hidden>${Object.entries(VARIANTS).map(([k, l]) => `<button type="button" class="vbtn ${cur === k ? 'on' : ''}" data-vset="${x2.id}" data-v="${k}">${l}</button>`).join('')}</div><input type="hidden" name="v_${x2.id}" value="${cur || ''}"></div>`; };
     const totSets = ex.reduce((a, x) => a + nr(x), 0);
-    html(`<div class="seswrap"><a class="backlink" href="#/">← Inicio</a><div class="seshead"><small>${esc(d.day_name)}</small><h2>${esc(d.title)}</h2><div class="seschips"><span>${ex.length} ejercicios</span><span>${totSets} series</span>${s?.completed ? '<span>Editando sesión hecha</span>' : ''}</div></div><div id="restbar" class="restbar" hidden role="timer" aria-label="Temporizador de descanso"><div class="resttop"><span class="restlab">${CLOCK_SVG} Descanso</span><b id="resttime">1:30</b><button type="button" class="restpause" data-restpause aria-label="Pausar descanso">${PAUSE_SVG}</button><button type="button" class="restx" data-restcancel aria-label="Cerrar descanso">✕</button></div><div class="restprog"><i id="restprog"></i></div><div class="restchips">${[60, 90, 120, 180].map(s2 => `<button type="button" data-restsec="${s2}">${fmtClock(s2)}</button>`).join('')}<button type="button" data-restplus aria-label="Añadir 30 segundos">+30s</button></div></div>${s?.completed ? '<div class="card editnote">✏️ Estás editando una sesión ya completada (se puede hasta 3 días después).</div>' : ''}<form id="sf">
-     ${ex.map((x, xi) => x.track_mode === 'time' ? `<div class="card excard"><div class="exhead"><span class="exnum">${xi + 1}</span><div class="extitle"><b>${esc(x.exercises.name)}</b><small>${x.sets} × ${fmtTime(x.duration_target)}${x.exercises.muscle_group ? ' · ' + esc(x.exercises.muscle_group) : ''}</small></div>${iconRow(x.exercises.description, x.exercises.video_url, x.exercise_id, s?.id)}</div>
+    html(`<div class="seswrap list"><a class="backlink" href="#/">← Inicio</a><div class="seshead"><small>${esc(d.day_name)}</small><h2>${esc(d.title)}</h2><div class="sesprogrow"><span id="sesprogtext">0/${totSets} series</span><span>${ex.length} ejercicios</span>${s?.completed ? '<span>Editando sesión hecha</span>' : ''}</div><div class="sesprog" role="progressbar" aria-label="Series hechas" aria-valuemin="0" aria-valuemax="${totSets}" aria-valuenow="0" id="sesprogbar"><i id="sesprogfill"></i></div></div><div id="restbar" class="restbar" hidden role="timer" aria-label="Temporizador de descanso"><div class="resttop"><span class="restlab">${CLOCK_SVG} Descanso</span><b id="resttime">1:30</b><button type="button" class="restpause" data-restpause aria-label="Pausar descanso">${PAUSE_SVG}</button><button type="button" class="restx" data-restcancel aria-label="Cerrar descanso">✕</button></div><div class="restprog"><i id="restprog"></i></div><div class="restchips">${[60, 90, 120, 180].map(s2 => `<button type="button" data-restsec="${s2}">${fmtClock(s2)}</button>`).join('')}<button type="button" data-restplus aria-label="Añadir 30 segundos">+30s</button></div></div>${s?.completed ? '<div class="card editnote">✏️ Estás editando una sesión ya completada (se puede hasta 3 días después).</div>' : ''}<form id="sf">
+     ${ex.map((x, xi) => x.track_mode === 'time' ? `<div class="card excard" data-excard="${xi}"><div class="exhead"><span class="exnum">${xi + 1}</span><div class="extitle"><b>${esc(x.exercises.name)}</b><small>${x.sets} × ${fmtTime(x.duration_target)}${x.exercises.muscle_group ? ' · ' + esc(x.exercises.muscle_group) : ''}</small></div></div>
       ${x.trainer_notes ? `<p class="quote">${esc(x.trainer_notes)}</p>` : ''}${vPicker(x)}
       <div class="sets" data-x="${x.id}">${Array.from({ length: nr(x) }, (_, i) => timeRow(x, i + 1)).join('')}</div>${setBtns(x)}</div>`
-       : `<div class="card excard"><div class="exhead"><span class="exnum">${xi + 1}</span><div class="extitle"><b>${esc(x.exercises.name)}</b><small>${x.sets} × ${x.reps_min}–${x.reps_max} reps · RIR ${x.rir_min}–${x.rir_max}${x.exercises.muscle_group ? ' · ' + esc(x.exercises.muscle_group) : ''}</small></div>${iconRow(x.exercises.description, x.exercises.video_url, x.exercise_id, s?.id)}</div>
+       : `<div class="card excard" data-excard="${xi}"><div class="exhead"><span class="exnum">${xi + 1}</span><div class="extitle"><b>${esc(x.exercises.name)}</b><small>${x.sets} × ${x.reps_min}–${x.reps_max} reps · RIR ${x.rir_min}–${x.rir_max}${x.exercises.muscle_group ? ' · ' + esc(x.exercises.muscle_group) : ''}</small></div></div>
       ${x.trainer_notes ? `<p class="quote">${esc(x.trainer_notes)}</p>` : ''}${vPicker(x)}
       <div class="sets" data-x="${x.id}">${Array.from({ length: nr(x) }, (_, i) => repRow(x, i + 1)).join('')}</div>${setBtns(x)}</div>`).join('')}
-     <div class="card"><b>¿Cómo te has sentido?</b><div class="rpe">${Array.from({ length: 10 }, (_, i) => `<label><input type="radio" name="rpe" value="${i + 1}" ${s?.rpe === i + 1 ? 'checked' : ''}><span style="--h:${130 - i * 13}">${RPE[i][0]}<small>${i + 1}</small></span></label>`).join('')}</div><p id="rl" class="rl muted">${s?.rpe ? RPE[s.rpe - 1].join(' ') + ' (' + s.rpe + '/10)' : 'Toca cómo ha sido de duro'}</p></div>
-     <div class="card"><b>Observaciones</b><textarea name="obs" maxlength="2000" placeholder="¿Cómo ha ido?">${esc(s?.observations || '')}</textarea></div>
-     <p class="err" id="se" role="alert"></p><div class="finishbar"><button>FINALIZAR SESIÓN</button></div></form></div>`);
+     <div class="card endcard"><b>¿Cómo te has sentido?</b><div class="rpe">${Array.from({ length: 10 }, (_, i) => `<label><input type="radio" name="rpe" value="${i + 1}" ${s?.rpe === i + 1 ? 'checked' : ''}><span style="--h:${130 - i * 13}">${RPE[i][0]}<small>${i + 1}</small></span></label>`).join('')}</div><p id="rl" class="rl muted">${s?.rpe ? RPE[s.rpe - 1].join(' ') + ' (' + s.rpe + '/10)' : 'Toca cómo ha sido de duro'}</p></div>
+     <div class="card endcard"><b>Observaciones</b><textarea name="obs" maxlength="2000" placeholder="¿Cómo ha ido?">${esc(s?.observations || '')}</textarea></div>
+     <p class="err" id="se" role="alert"></p><div class="finishbar"><span id="finishcount"></span><button>FINALIZAR SESIÓN</button></div></form></div>`);
     const sf = document.getElementById('sf');
+    const updateSesProgress = () => { const total = sf.querySelectorAll('.setrow,.timerow').length, done = sf.querySelectorAll('.setrow.done,.timerow.done').length, fill = document.getElementById('sesprogfill'), txt = document.getElementById('sesprogtext'), bar = document.getElementById('sesprogbar'), fc = document.getElementById('finishcount'); if (fill) fill.style.width = (total ? done / total * 100 : 0) + '%'; if (txt) txt.textContent = `${done}/${total} series`; if (bar) { bar.setAttribute('aria-valuemax', total); bar.setAttribute('aria-valuenow', done); } if (fc) fc.textContent = done === total && total ? 'Todas las series hechas ✓' : `${done} de ${total} series hechas`; };
+    updateSesProgress();
+
+    /* v55 · lista completa primero; tocar una serie la despliega inline (formulario intacto en el DOM) */
+    let curEx = -1, curSet = 0;
+    const cards = () => [...sf.querySelectorAll('[data-excard]')];
+    const rowsIn = xi => [...(cards()[xi]?.querySelectorAll('.setrow,.timerow') || [])];
+    function syncSummaries() {
+      ex.forEach((x, xi) => rowsIn(xi).forEach(r => {
+        const n = r.dataset.setn, dn = r.classList.contains('done'), sv = r.querySelector('.sumval'), ss = r.querySelector('.sumstate'), sb2 = r.querySelector('[data-expand]');
+        if (ss) ss.textContent = dn ? '✓' : '○';
+        if (sv) sv.textContent = x.track_mode === 'time'
+          ? fmtClock(+(sf.elements[`t_${x.id}_${n}`]?.value || x.duration_target))
+          : `${sf.elements[`w_${x.id}_${n}`]?.value || '—'} kg × ${sf.elements[`r_${x.id}_${n}`]?.value || '—'}`;
+        if (sb2) sb2.setAttribute('aria-label', `Serie ${n}${dn ? ', hecha' : ''}. Pulsa para ${r.classList.contains('open') ? 'plegar' : 'desplegar'}`);
+      }));
+    }
+    function paintList() {
+      let nextFound = false;
+      cards().forEach((c, xi) => {
+        let cardOpen = false;
+        rowsIn(xi).forEach(r => {
+          const open = xi === curEx && +r.dataset.setn === curSet;
+          r.classList.toggle('open', open); if (open) cardOpen = true;
+          r.querySelector('[data-expand]')?.setAttribute('aria-expanded', open);
+          const isNext = !nextFound && !r.classList.contains('done');
+          r.classList.toggle('nextset', isNext); if (isNext) nextFound = true;
+        });
+        c.classList.toggle('open', cardOpen);
+      });
+      syncSummaries();
+    }
+    function expandSet(xi, n, scroll) {
+      curEx = xi; curSet = n; paintList();
+      if (scroll) rowsIn(xi).find(r => +r.dataset.setn === n)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    function collapseSet() { curEx = -1; curSet = 0; paintList(); }
+    function advance() {
+      const all = ex.flatMap((x, xi) => rowsIn(xi).map(r => ({ xi, n: +r.dataset.setn, dn: r.classList.contains('done') })));
+      const idx = all.findIndex(a => a.xi === curEx && a.n === curSet);
+      const nxt = all.slice(idx + 1).find(a => !a.dn) || all.find(a => !a.dn);
+      if (nxt) { expandSet(nxt.xi, nxt.n, true); return; }
+      collapseSet();
+      document.querySelector('.endcard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    sf.addEventListener('click', e => {
+      const sm = e.target.closest('[data-expand]'); if (!sm) return;
+      const row = sm.closest('.setrow,.timerow'), card = sm.closest('[data-excard]');
+      const xi = cards().indexOf(card), n = +row.dataset.setn;
+      if (xi === curEx && n === curSet) collapseSet(); else expandSet(xi, n, false);
+    });
+    const initList = () => { curEx = -1; curSet = 0; paintList(); };
     sf.addEventListener('input', e => {
       const t = e.target, m = t.name && t.name.match(/^([wr])_([^_]+)_(\d+)$/); if (!m) return; t.dataset.auto = '0';
       for (let n = +m[3] + 1; n <= 20; n++) { const o = sf.elements[`${m[1]}_${m[2]}_${n}`]; if (!o) break; if (o.value === '' || o.dataset.auto === '1') { o.value = t.value; o.dataset.auto = '1'; } }
+      syncSummaries();
     });
     sf.addEventListener('change', e => { if (e.target.name === 'rpe') document.getElementById('rl').textContent = RPE[e.target.value - 1].join(' ') + ' (' + e.target.value + '/10)'; });
     const startKey = `vm_start:${me.id}:${d.id}`; if (!s?.completed) { const prev0 = localStorage.getItem(startKey); if (!prev0 || dOf(prev0) !== today()) { try { localStorage.setItem(startKey, new Date().toISOString()); } catch (er) { } } }
@@ -949,7 +1004,7 @@ const C = {
       const tc = document.getElementById('tc_' + tkey); if (tc) tc.textContent = fmtClock(secs) + ' ✓';
       btn.textContent = '↺ Repetir'; btn.disabled = false; btn.classList.remove('start'); btn.classList.add('redo'); btn.setAttribute('aria-label', 'Repetir serie por tiempo');
       btn.closest('.timerow')?.classList.add('done');
-      save(); startRest();
+      updateSesProgress(); paintList(); save(); startRest(); setTimeout(advance, 450);
     }
     const rowsOf = x => sf.querySelector(`.sets[data-x="${x.id}"]`).children.length;
     function addRow(x, n) {
@@ -960,22 +1015,24 @@ const C = {
       const st = e.target.closest('[data-step]');
       if (st) { const inp = sf.elements[st.dataset.for]; if (inp) { if (!inp.value && +st.dataset.step < 0) return; const cur = parseFloat(String(inp.value).replace(',', '.')); const v = Math.max(0, Math.round(((Number.isFinite(cur) ? cur : 0) + (+st.dataset.step)) * 100) / 100); inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); } return; }
       const dn = e.target.closest('[data-doneset]');
-      if (dn) { const [xid, nn] = dn.dataset.doneset.split('_'), w = sf.elements[`w_${xid}_${nn}`], r = sf.elements[`r_${xid}_${nn}`]; if (!dn.classList.contains('on') && (!w?.value || !r?.value)) { toast('Anota peso y repeticiones de la serie'); return; } dn.classList.toggle('on'); const on2 = dn.classList.contains('on'); dn.setAttribute('aria-pressed', on2); dn.textContent = on2 ? '✓ Hecha' : '○ Marcar hecha'; dn.setAttribute('aria-label', on2 ? 'Serie hecha; pulsa para desmarcar' : 'Marcar serie hecha y empezar descanso'); dn.closest('.setrow')?.classList.toggle('done', dn.classList.contains('on')); if (on2) startRest(); return; }
+      if (dn) { const [xid, nn] = dn.dataset.doneset.split('_'), w = sf.elements[`w_${xid}_${nn}`], r = sf.elements[`r_${xid}_${nn}`]; if (!dn.classList.contains('on') && (!w?.value || !r?.value)) { toast('Anota peso y repeticiones de la serie'); return; } dn.classList.toggle('on'); const on2 = dn.classList.contains('on'); dn.setAttribute('aria-pressed', on2); dn.textContent = on2 ? '✓ Hecha' : '○ Hecha'; dn.setAttribute('aria-label', on2 ? 'Serie hecha; pulsa para desmarcar' : 'Serie pendiente; pulsa para completarla y empezar descanso'); dn.closest('.setrow')?.classList.toggle('done', dn.classList.contains('on')); updateSesProgress(); paintList(); if (on2) { startRest(); setTimeout(advance, 450); } return; }
       const as = e.target.closest('[data-addset]'), rm = e.target.closest('[data-rmset]');
       if (as || rm) {
         const xid = (as || rm).dataset.addset || (as || rm).dataset.rmset, x = ex.find(q => q.id === xid), cnt = rowsOf(x);
-        if (as) { if (cnt >= 12) { toast('Máximo 12 series'); return; } addRow(x, cnt + 1); }
+        if (as) { if (cnt >= 12) { toast('Máximo 12 series'); return; } addRow(x, cnt + 1); expandSet(ex.indexOf(x), cnt + 1, true); }
         else {
           if (cnt <= 1) return;
           const last = sf.querySelector(`.sets[data-x="${xid}"]`).lastElementChild, filled = [...last.querySelectorAll('input')].some(i => i.value);
           if (filled && !confirm('Se borrará esa serie. ¿Seguro?')) return;
           const tk = `${xid}_${cnt}`; if (timers[tk]) { clearInterval(timers[tk].int); delete timers[tk]; }
-          last.remove();
+          last.remove(); if (curEx === ex.indexOf(x) && curSet > cnt - 1) collapseSet();
         }
-        save(); return;
+        updateSesProgress(); paintList(); save(); return;
       }
+      const vt = e.target.closest('[data-vtoggle]');
+      if (vt) { const pick = vt.parentElement.querySelector('.vpick'), open = pick.hidden; pick.hidden = !open; vt.setAttribute('aria-expanded', open); return; }
       const vb = e.target.closest('[data-vset]');
-      if (vb) { const exid = vb.dataset.vset, vv = vb.dataset.v; sf.querySelectorAll(`[data-vset="${exid}"]`).forEach(o => o.classList.toggle('on', o === vb)); const inp = sf.elements['v_' + exid]; if (inp) inp.value = vv; save(); return; }
+      if (vb) { const exid = vb.dataset.vset, vv = vb.dataset.v; sf.querySelectorAll(`[data-vset="${exid}"]`).forEach(o => o.classList.toggle('on', o === vb)); const inp = sf.elements['v_' + exid]; if (inp) inp.value = vv; const wrap = vb.closest('.vwrap'), tg = wrap?.querySelector('[data-vtoggle]'); if (tg) { tg.innerHTML = `Material · <b>${VARIANTS[vv]}</b><span aria-hidden="true">▾</span>`; tg.setAttribute('aria-expanded', 'false'); } const pick = wrap?.querySelector('.vpick'); if (pick) pick.hidden = true; save(); return; }
       const b = e.target.closest('[data-start]'); if (!b) return; e.preventDefault();
       const tkey = b.dataset.start, target = +b.dataset.target, inp = sf.elements['t_' + tkey], tc = document.getElementById('tc_' + tkey);
       if (timers[tkey]) { /* parar antes: se guarda el tiempo real */
@@ -985,7 +1042,7 @@ const C = {
       }
       if (inp?.value) { /* ya hecha: repetir la pone a cero, sin guardar hasta terminarla */
         inp.value = ''; if (tc) tc.textContent = fmtClock(target);
-        b.closest('.timerow')?.classList.remove('done'); save(); toast('Serie puesta a cero: pulsa Empezar cuando quieras');
+        b.closest('.timerow')?.classList.remove('done'); updateSesProgress(); save(); toast('Serie puesta a cero: pulsa Empezar cuando quieras');
         b.textContent = '▶ Empezar'; b.classList.remove('redo'); b.classList.add('start'); return;
       }
       const end = Date.now() + target * 1000;
@@ -1010,9 +1067,12 @@ const C = {
         });
         Object.entries(dr).forEach(([k, v]) => { const m = k.match(/^([wr])_([^_]+)_(\d+)$/); if (m && +m[3] > 1 && dr[`${m[1]}_${m[2]}_1`] === v) { const el = sf.elements[k]; if (el) el.dataset.auto = '1'; } });
         if (dr.rpe) document.getElementById('rl').textContent = RPE[dr.rpe - 1].join(' ') + ' (' + dr.rpe + '/10)';
+        ex.forEach(x => { const inp = sf.elements['v_' + x.id], vv = inp?.value; if (!vv || !VARIANTS[vv]) return; sf.querySelectorAll(`[data-vset="${x.id}"]`).forEach(o => o.classList.toggle('on', o.dataset.v === vv)); const tg = sf.querySelector(`[data-vtoggle="${x.id}"]`); if (tg) tg.innerHTML = `Material · <b>${VARIANTS[vv]}</b><span aria-hidden="true">▾</span>`; });
+        updateSesProgress();
         toast('Hemos recuperado lo que habías escrito');
       }
     } catch (er) { console.error(er); }
+    initList();
     sf.addEventListener('input', save); sf.addEventListener('change', save);
     document.getElementById('sf').onsubmit = async ev => {
       ev.preventDefault(); const f = new FormData(ev.target), rows = [], E = document.getElementById('se'); let bad = '';
