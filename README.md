@@ -35,3 +35,12 @@ Si algún resultado contiene datos de B o el cambio de rol funciona, no la uses 
 - Fechas en `Europe/Madrid`. Los datos de salud/entrenamiento de clientes reales están sujetos al RGPD: añade política de privacidad y consentimiento.
 - Para poner la app en otra URL, revisa el paso 7.
 - Sin cobertura: la app arranca desde caché y finalizar una sesión la deja en cola en el móvil; se sincroniza sola al volver la red.
+
+## Circuito guiado HIIT / movilidad (v64)
+Al crear o editar un día, el entrenador elige Gimnasio o Circuito guiado
+(HIIT o movilidad/estiramientos), rondas y descanso entre rondas. En cada
+ejercicio se pone trabajo por tiempo o repeticiones y descanso después.
+El cliente ve un reproductor paso a paso con el avatar de Víctor alternando
+pose de inicio/final (ver `poses/README.md`). Sin ejecutar el SQL nuevo, la
+configuración viaja en marcadores compatibles; las columnas documentadas al
+final de `supabase.sql` quedan pendientes de migración con copia previa.

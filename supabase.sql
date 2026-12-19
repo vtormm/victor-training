@@ -375,3 +375,16 @@ grant execute on function public.accept_invitation(text), public.copy_week(uuid)
   public.save_day_as_template(uuid,text), public.add_day_from_template(uuid,uuid,text),
   public.save_session(uuid,int,text,jsonb,timestamptz,timestamptz),
   public.seed_default_exercises() to authenticated;
+
+-- ============ CIRCUITO GUIADO HIIT / MOVILIDAD (v64, PENDIENTE de ejecutar) ============
+-- La app publicada funciona SIN estas columnas: guarda la configuración en
+-- marcadores compatibles ([[VM-CIRCUIT:{...}]] en workout_days.title y
+-- [[VM-REST:segundos]] en trainer_notes). Al ejecutar este bloque, las
+-- columnas tendrán prioridad en el código; migrar los marcadores a columnas
+-- es trabajo posterior con copia previa. No ejecutar sin copia y prueba RLS.
+alter table public.workout_days add column if not exists session_type text not null default 'gym' check (session_type in ('gym','circuit'));
+alter table public.workout_days add column if not exists circuit_kind text check (circuit_kind in ('hiit','movilidad'));
+alter table public.workout_days add column if not exists circuit_rounds int check (circuit_rounds between 1 and 12);
+alter table public.workout_days add column if not exists circuit_round_rest int check (circuit_round_rest between 0 and 600);
+alter table public.workout_exercises add column if not exists rest_seconds int check (rest_seconds between 0 and 600);
+alter table public.template_exercises add column if not exists rest_seconds int check (rest_seconds between 0 and 600);

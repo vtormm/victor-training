@@ -981,3 +981,26 @@ html{scroll-padding-bottom:216px}
 .whoyslot{height:19px;display:flex;align-items:center;justify-content:center;flex:none}
 .wdi .whoy{position:static;transform:none;z-index:auto}
 @media (max-width:360px){.wdi{min-height:86px}.whoyslot{height:17px}.wdi .whoy{font-size:8.5px;padding:3px 5px}}
+
+/* Circuito guiado HIIT / movilidad */
+.circuit .chead{background:linear-gradient(135deg,var(--p1),var(--p2) 60%,var(--p3));color:#fff;border-radius:24px;padding:18px;margin:4px 0 14px}
+.circuit .chead h2{margin:2px 0 10px;font-size:28px}
+.ccard{text-align:center;padding:20px 16px;border-radius:24px}
+.ccard h3{font-size:24px;margin:8px 0}
+.cname{font-size:30px!important}
+.ckick{text-transform:uppercase;letter-spacing:.1em;font-weight:800;opacity:.75;font-size:13px}
+.cpose{display:block;margin:8px auto;max-width:min(78vw,340px);max-height:42dvh;object-fit:contain}
+.cpose-none{width:180px;height:180px;border-radius:50%;background:var(--sf,#eef4ff);font-size:84px;font-weight:900;display:grid;place-items:center;color:var(--b)}
+.ctime{font-size:64px;font-weight:900;line-height:1.05;margin:10px 0;font-variant-numeric:tabular-nums}
+.ctime small{font-size:20px;font-weight:700}
+.cnext{font-size:17px}
+.cbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.cbtns button{min-height:56px;padding:0 22px;font-size:17px;border-radius:16px}
+.cbig{width:100%;min-height:60px;font-size:18px;border-radius:16px;margin-top:14px}
+.clist{text-align:left;margin:14px 0;padding-left:22px}
+.clist li{margin:8px 0;font-size:16px}
+.clist span{display:block;opacity:.75;font-size:14px}
+.circuit.movilidad .chead{background:linear-gradient(135deg,#15803d,#22c55e)}
+.crest{background:#e8f7ee}
+:root[data-mode="dark"] .crest{background:#0d2417}
+.cend{opacity:.85}
