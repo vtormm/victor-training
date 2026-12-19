@@ -4,6 +4,18 @@ Copias optimizadas incrustadas en `poses.js` como datos WebP (el snapshot de pub
 versiones `-transparente.webp`). Se usan en el reproductor de circuito
 HIIT/movilidad alternando inicio/final cada 1,2 s.
 
+Parejas de movilidad (v65, ojos corregidos y aprobadas por Víctor el
+19-12-2026), mapeadas por nombre exacto en `POSE_MAP`:
+Apertura torácica → `movilidad-rotacion-toracica-*`,
+Gato-camello → `movilidad-gato-vaca-*`,
+Movilidad de tobillo → `movilidad-tobillo-pared-*`,
+Movilidad de cadera 90/90 → `movilidad-cadera-9090-*`,
+Sentadilla profunda con banda → `movilidad-sentadilla-profunda-banda-*`,
+Rotaciones de hombro con banda → `movilidad-rotaciones-hombro-banda-*`.
+Extras: `movilidad-zancada-rotacion-*` y `movilidad-hombro-puerta-*`.
+Las entradas específicas van antes que las genéricas (sentadilla/zancada)
+para que no las pisen.
+
 Para añadir un ejercicio a ambas bibliotecas:
 1. Genera la pareja inicio/final en el estilo del avatar y guárdala en la
    biblioteca de vídeos como `<nombre>-transparente.webp` (verifica que brazos

@@ -1,4 +1,4 @@
-const APP_VERSION = 64, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 65, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fd = d => new Date(d).toLocaleDateString('es-ES', { timeZone: tz });
@@ -92,6 +92,14 @@ const withCfg=(title,cfg)=>cleanTitle({title})+(cfg?` [[VM-CIRCUIT:${JSON.string
 const exRest=x=>{if(x?.rest_seconds!=null)return Math.max(0,+x.rest_seconds||0);const m=String(x?.trainer_notes||'').match(/\[\[VM-REST:(\d+)\]\]/);return m?+m[1]:20};
 const cleanNote=x=>String(x?.trainer_notes||'').replace(/\s*\[\[VM-REST:\d+\]\]\s*/g,' ').trim();
 const POSE_MAP=[
+ [/apertura tor[aá]cica|rotaci[oó]n tor[aá]cica|tor[aá]cica/i,['movilidad-rotacion-toracica-inicio','movilidad-rotacion-toracica-final']],
+ [/gato[-\s]?(camello|vaca)/i,['movilidad-gato-vaca-inicio','movilidad-gato-vaca-final']],
+ [/movilidad de tobillo|tobillo/i,['movilidad-tobillo-pared-inicio','movilidad-tobillo-pared-final']],
+ [/cadera 90\/90|90\/90/i,['movilidad-cadera-9090-inicio','movilidad-cadera-9090-final']],
+ [/sentadilla profunda( con banda)?/i,['movilidad-sentadilla-profunda-banda-inicio','movilidad-sentadilla-profunda-banda-final']],
+ [/rotaciones? de hombro( con banda)?|hombro con banda/i,['movilidad-rotaciones-hombro-banda-inicio','movilidad-rotaciones-hombro-banda-final']],
+ [/zancada con rotaci[oó]n|zancada.*rotaci/i,['movilidad-zancada-rotacion-inicio','movilidad-zancada-rotacion-final']],
+ [/hombro.*puerta|pecho.*puerta|apertura de pecho/i,['movilidad-hombro-puerta-inicio','movilidad-hombro-puerta-final']],
  [/sentadilla|squat|zancada|lunge/i,['sentadilla-arriba','sentadilla-abajo']],
  [/correr|carrera|run|sprint|skipping|talones/i,['correr-izquierda','correr-derecha']],
  [/flexi|push.?up|fondos/i,['flexiones-arriba','flexiones-abajo']],
