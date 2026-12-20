@@ -22,10 +22,10 @@ test('círculos uniformes, selector y botones de al menos 44px', () => {
   assert.match(css, /\.pflist \.segtabbtn\{[^}]*min-height:52px/);
   assert.match(css, /\.pflist \.pfbtn\{[^}]*min-height:56px/);
 });
-test('versiones v80 alineadas', () => {
-  assert.match(app, /APP_VERSION = 80/);
-  assert.equal(JSON.parse(read('version.json')).version, 80);
-  assert.match(read('index.html'), /app\.js\?v=80/);
-  assert.match(read('index.html'), /MY=80/);
-  assert.match(read('service-worker.js'), /vm-v80/);
+test('versiones v81 alineadas', () => {
+  assert.match(app, /APP_VERSION = 81/);
+  assert.equal(JSON.parse(read('version.json')).version, 81);
+  assert.match(read('index.html'), /app\.js\?v=81/);
+  assert.match(read('index.html'), /MY=81/);
+  assert.match(read('service-worker.js'), /vm-v81/);
 });

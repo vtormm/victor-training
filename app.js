@@ -1,4 +1,4 @@
-const APP_VERSION = 80, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 81, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fd = d => new Date(d).toLocaleDateString('es-ES', { timeZone: tz });
@@ -763,6 +763,144 @@ async function exportHistory(cid, name, kind) {
 const exportBtnsHtml = `<div class="v74row"><button type="button" class="ghost v74btn" data-export="csv">Exportar CSV</button><button type="button" class="ghost v74btn" data-export="pdf">PDF / Imprimir</button></div>`;
 function bindExport(cid, name) { document.querySelectorAll('[data-export]').forEach(b => b.onclick = async () => { b.disabled = true; try { await exportHistory(cid, name, b.dataset.export); } catch (e) { console.error(e); toast('No se ha podido exportar.'); } finally { b.disabled = false; } }); }
 
+
+/* ---------- v81 · SEMANA EN PDF PARA COMPARTIR ----------
+   PDF real generado en el móvil, sin librerías externas. Solo recoge
+   programación y objetivo breve: nunca pago, teléfono, correo ni notas
+   privadas. Si hay alias, manda el alias; si no, nombre y apellidos. */
+// v81-pdf-helpers-start
+const pdfCleanText=v=>String(v??'').replace(/\s*\[\[VM-[^\]]*\]\]\s*/g,' ').replace(/^\[\[VM-REPLY\|[^\]]*\]\].*$/gm,'').replace(/\*\*|__/g,'').replace(/\s+/g,' ').trim();
+const pdfAddDays=(d,n)=>{const x=new Date(String(d).slice(0,10)+'T12:00:00');x.setDate(x.getDate()+n);return x.toLocaleDateString('sv-SE')};
+const pdfMonday=d=>{const x=new Date(String(d).slice(0,10)+'T12:00:00');x.setDate(x.getDate()-(x.getDay()+6)%7);return x.toLocaleDateString('sv-SE')};
+const pdfWdIdx=n=>{const s=String(n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');return ['lunes','martes','miercoles','jueves','viernes','sabado','domingo'].findIndex(x=>s.startsWith(x))};
+const pdfDate=d=>new Date(String(d).slice(0,10)+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
+const pdfDateShort=d=>new Date(String(d).slice(0,10)+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'}).replace('.','');
+const pdfDayCfg=d=>{const m=String(d?.title||'').match(/\s*\[\[VM-CIRCUIT:(\{.*?\})\]\]\s*$/);let c=null;try{c=m?JSON.parse(m[1]):null}catch(e){}
+ if(d?.session_type==='circuit')c={...(c||{}),type:'circuit',rounds:d.circuit_rounds||c?.rounds||1,roundRest:d.circuit_round_rest??c?.roundRest??60,kind:d.circuit_kind||c?.kind||'hiit'};
+ return c?.type==='circuit'?{kind:c.kind==='movilidad'?'movilidad':'hiit',rounds:Math.min(12,Math.max(1,+c.rounds||1)),roundRest:Math.min(600,Math.max(0,+c.roundRest||0))}:null};
+const pdfCleanTitle=d=>pdfCleanText(String(d?.title||'').replace(/\s*\[\[VM-CIRCUIT:\{.*?\}\]\]\s*$/,''));
+const pdfRest=x=>{if(x?.rest_seconds!=null)return Math.max(0,+x.rest_seconds||0);const m=String(x?.trainer_notes||'').match(/\[\[VM-REST:(\d+)\]\]/);return m?+m[1]:null};
+const pdfLoad=x=>{if(x?.target_weight!=null)return +x.target_weight;const m=String(x?.trainer_notes||'').match(/\[\[VM-LOAD:([\d.]+)\]\]/);return m?+m[1]:null};
+const pdfKg=v=>String(Math.round(+v*100)/100).replace('.',',');
+const pdfClock=s=>{s=Math.max(0,Math.round(+s||0));const m=Math.floor(s/60),r=s%60;return m?`${m}:${String(r).padStart(2,'0')}`:`${r} s`};
+const pdfVariantLabel=v=>({maquina:'Máquina',barra:'Barra',mancuerna:'Peso libre',polea:'Polea',libre:'Sin material'}[String(v||'').split('|')[0]]||'');
+const pdfFileName=(label,weekStart)=>{const clean=String(label||'cliente').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').split('-').filter(Boolean).slice(0,2).join('-')||'cliente';return `semana-${clean}-${String(weekStart).slice(0,10)}.pdf`};
+function buildWeekPdfModel({clientLabel,goal,week,checkinDone=false}={}){
+ const start=pdfMonday(week?.week_start||new Date().toISOString().slice(0,10)),end=pdfAddDays(start,6);
+ const allDays=[...(week?.workout_days||[])].sort((a,b)=>(a.day_order||0)-(b.day_order||0));
+ const sessions=allDays.length,exCount=allDays.reduce((n,d)=>n+(d.workout_exercises||[]).length,0);
+ const blocks=[
+  {rect:true,color:[.04,.10,.28],height:148},
+  {t:'Víctor Entrenador Personal',size:13,bold:true,color:[.45,.75,1],spaceBefore:-120,indent:0},
+  {t:'Tu semana de entrenamiento',size:27,bold:true,color:[1,1,1],spaceBefore:8},
+  {t:pdfCleanText(clientLabel)||'Cliente',size:17,bold:true,color:[1,1,1],spaceBefore:8},
+  {t:`Semana ${week?.week_number||''} · ${pdfDateShort(start)} – ${pdfDate(end)}`.replace('  ',' '),size:12,color:[.85,.90,1],spaceBefore:6},
+  {t:'',size:10,spaceBefore:30}];
+ if(pdfCleanText(goal))blocks.push({t:'Objetivo',size:11,bold:true,color:[.08,.25,.65],spaceBefore:4},{t:pdfCleanText(goal).slice(0,220),size:12,spaceBefore:3});
+ blocks.push({t:'Resumen',size:11,bold:true,color:[.08,.25,.65],spaceBefore:14},
+  {t:`${sessions} sesión${sessions===1?'':'es'} programada${sessions===1?'':'s'} · ${exCount} ejercicio${exCount===1?'':'s'} en total.`,size:12,spaceBefore:3},
+  {t:checkinDone?'Check-in de la semana: hecho. Gracias por contarnos cómo vas.':'Check-in de la semana: recuerda hacerlo en la app, son 30 segundos.',size:11,color:[.25,.3,.38],spaceBefore:4},
+  {t:'Cómo leerlo: series × repeticiones, RIR es cuántas repeticiones te quedan en reserva al terminar la serie.',size:10.5,color:[.25,.3,.38],spaceBefore:4});
+ const names=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+ const addDay=(dayName,date,day)=>{
+  blocks.push({t:`${dayName} · ${pdfDateShort(date)}`,size:19,bold:true,color:[.04,.10,.28],spaceBefore:22,keepWithNext:true});
+  if(!day){blocks.push({t:'Descanso',size:13,bold:true,color:[.08,.45,.25],spaceBefore:4},{t:'Recupera: caminar, movilidad suave o estirar si te apetece.',size:11.5,color:[.25,.3,.38],spaceBefore:3});return}
+  const cfg=pdfDayCfg(day),title=pdfCleanTitle(day)||'Entrenamiento';
+  blocks.push({t:title,size:14,bold:true,color:[.08,.25,.65],spaceBefore:4,keepWithNext:true});
+  if(cfg)blocks.push({t:`Circuito ${cfg.kind==='movilidad'?'de movilidad / estiramientos':'HIIT'} · ${cfg.rounds} ronda${cfg.rounds===1?'':'s'} · descanso entre rondas ${pdfClock(cfg.roundRest)}`,size:11.5,color:[.25,.3,.38],spaceBefore:3});
+  const ex=[...(day.workout_exercises||[])].sort((a,b)=>(a.exercise_order||0)-(b.exercise_order||0));
+  if(!ex.length){blocks.push({t:'Sesión creada, ejercicios aún por programar.',size:11.5,color:[.25,.3,.38],spaceBefore:4});return}
+  ex.forEach((x,i)=>{
+   const e=x.exercises||{},name=pdfCleanText(e.name)||'Ejercicio';
+   blocks.push({t:`${i+1}. ${name}`,size:12.5,bold:true,spaceBefore:11,keepWithNext:true});
+   const dose=x.track_mode==='time'?`${x.sets||1} serie${+x.sets===1?'':'s'} × ${pdfClock(x.duration_target)}`:`${x.sets||1} × ${x.reps_min??''}${x.reps_max&&x.reps_max!==x.reps_min?'–'+x.reps_max:''} repeticiones · RIR ${x.rir_min??0}–${x.rir_max??0}`;
+   const bits=[dose];const load=pdfLoad(x);if(load>0)bits.push(`objetivo ${pdfKg(load)} kg`);
+   const rest=pdfRest(x);if(rest!=null&&(cfg||x.rest_seconds!=null||/\[\[VM-REST:/.test(x.trainer_notes||'')))bits.push(`descanso ${pdfClock(rest)}`);
+   const variant=pdfVariantLabel(x.variant);if(variant)bits.push(variant);
+   if(e.muscle_group)bits.push(pdfCleanText(e.muscle_group));
+   blocks.push({t:bits.join(' · '),size:11,color:[.18,.22,.3],spaceBefore:2,indent:14});
+   const note=pdfCleanText(x.trainer_notes);if(note)blocks.push({t:'Nota: '+note,size:10.5,color:[.25,.3,.38],spaceBefore:2,indent:14});
+   const desc=pdfCleanText(e.description);if(desc)blocks.push({t:desc.slice(0,280),size:10.5,color:[.25,.3,.38],spaceBefore:2,indent:14});
+   const alt=String(e.description||'').match(/\[\[VM-ALT:([^\]]+)\]\]/);if(alt)blocks.push({t:'Alternativas: '+alt[1].split('|').map(s=>s.trim()).filter(Boolean).join(' · '),size:10.5,color:[.25,.3,.38],spaceBefore:2,indent:14});
+   const url=/^https:\/\//i.test(String(e.video_url||''))?String(e.video_url).trim():'';
+   if(url)blocks.push({t:'Ver vídeo del ejercicio',size:10.5,bold:true,color:[.08,.25,.65],spaceBefore:2,indent:14,link:url});
+  });
+ };
+ names.forEach((name,k)=>{const ds=allDays.filter(d=>pdfWdIdx(d.day_name)===k);if(!ds.length)addDay(name,pdfAddDays(start,k),null);else ds.forEach(d=>addDay(name,pdfAddDays(start,k),d))});
+ allDays.filter(d=>pdfWdIdx(d.day_name)<0).forEach(d=>addDay(pdfCleanText(d.day_name)||'Día',start,d));
+ blocks.push({t:'Si algo te duele o no tienes el material, escríbele a Víctor antes de improvisar.',size:11,color:[.25,.3,.38],spaceBefore:22});
+ return {title:`Semana de entrenamiento · ${pdfCleanText(clientLabel)||'Cliente'}`,fileName:pdfFileName(clientLabel,start),blocks};
+}
+const pdfWinAnsiBytes=str=>{const map={'€':128,'‚':130,'ƒ':131,'„':132,'…':133,'†':134,'‡':135,'ˆ':136,'‰':137,'Š':138,'‹':139,'Œ':140,'Ž':142,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'˜':152,'™':153,'š':154,'›':155,'œ':156,'ž':158,'Ÿ':159,'✓':51,'→':62,'≥':62,'≤':60};
+ const out=[];for(const ch of String(str)){const code=ch.codePointAt(0);out.push(code<256?code:(map[ch]??63))}return Uint8Array.from(out)};
+const pdfEscapeBytes=str=>{const bytes=pdfWinAnsiBytes(str),out=[];bytes.forEach(b=>{if(b===40||b===41||b===92)out.push(92);out.push(b)});return Uint8Array.from(out)};
+function buildPdfBytes(model){
+ const W=595.28,H=841.89,M=48,maxW=W-M*2,pages=[];let page={ops:[],links:[]},y=H-M;
+ const wrap=(text,size,bold,indent=0)=>{const max=Math.max(12,Math.floor((maxW-indent)/(size*(bold?.56:.52)))),words=String(text||'').split(/\s+/).filter(Boolean),lines=[];let line='';
+  words.forEach(w=>{while(w.length>max){if(line){lines.push(line);line=''}lines.push(w.slice(0,max));w=w.slice(max)}if(!line)line=w;else if((line+' '+w).length<=max)line+=' '+w;else{lines.push(line);line=w}});if(line||!lines.length)lines.push(line);return lines};
+ const newPage=()=>{pages.push(page);page={ops:[],links:[]};y=H-M};
+ const drawText=(text,x,yy,size,bold,color)=>{page.ops.push({kind:'text',text,x,y:yy,size,bold,color})};
+ (model.blocks||[]).forEach((b,bi)=>{
+  if(b.rect){if(y<H-M)newPage();page.ops.push({kind:'rect',x:0,y:H-b.height,w:W,h:b.height,color:b.color});y=H-b.height;return}
+  const size=b.size||11,lh=size*1.32,lines=wrap(b.t,size,b.bold,b.indent||0),need=(b.spaceBefore||0)+lines.length*lh+(b.keepWithNext?28:0);
+  if(y-need<M+34&&y<H-M)newPage();
+  y-=(b.spaceBefore||0);
+  lines.forEach(line=>{if(y-lh<M+34)newPage();y-=lh;drawText(line,M+(b.indent||0),y+size*.25,size,!!b.bold,b.color||[.08,.1,.16]);
+   if(b.link)page.links.push({x:M+(b.indent||0),y:y-3,w:Math.min(maxW-(b.indent||0),line.length*size*.58+8),h:lh+4,url:b.link})});
+ });
+ pages.push(page);
+ const objects=[];const add=content=>{objects.push(content);return objects.length};
+ const catalogId=1,pagesId=2,fontId=3,fontBoldId=4;objects.push('','','','');
+ const pageIds=[];
+ pages.forEach((p,pi)=>{
+  let stream='';const chunks=[];
+  const pushStr=s=>chunks.push(pdfWinAnsiBytes(s));
+  p.ops.forEach(op=>{if(op.kind==='rect'){pushStr(`${op.color.join(' ')} rg ${op.x} ${op.y} ${op.w} ${op.h} re f\n`)}
+   else{pushStr(`BT /${op.bold?'F2':'F1'} ${op.size} Tf ${op.color.join(' ')} rg ${op.x.toFixed(2)} ${op.y.toFixed(2)} Td (`);chunks.push(pdfEscapeBytes(op.text));pushStr(') Tj ET\n')}});
+  pushStr(`BT /F1 9 Tf .35 .4 .48 rg ${M} 30 Td (`);chunks.push(pdfEscapeBytes('Víctor Entrenador Personal · Tu salud no se negocia'));pushStr(`) Tj ET\nBT /F1 9 Tf .35 .4 .48 rg ${W-M-42} 30 Td (${pi+1} / ${pages.length}) Tj ET\n`);
+  const total=chunks.reduce((n,c)=>n+c.length,0),streamBytes=new Uint8Array(total);let off=0;chunks.forEach(c=>{streamBytes.set(c,off);off+=c.length});
+  const contentId=add({stream:streamBytes});
+  const annots=p.links.map(l=>`<< /Type /Annot /Subtype /Link /Rect [${l.x.toFixed(2)} ${l.y.toFixed(2)} ${(l.x+l.w).toFixed(2)} ${(l.y+l.h).toFixed(2)}] /Border [0 0 0] /A << /S /URI /URI (${String(l.url).replace(/([()\\])/g,'\\$1')}) >> >>`).join(' ');
+  const pageId=add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${fontId} 0 R /F2 ${fontBoldId} 0 R >> >> /Contents ${contentId} 0 R${annots?` /Annots [${annots}]`:''} >>`);
+  pageIds.push(pageId);
+ });
+ objects[catalogId-1]=`<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
+ objects[pagesId-1]=`<< /Type /Pages /Kids [${pageIds.map(id=>id+' 0 R').join(' ')}] /Count ${pageIds.length} >>`;
+ objects[fontId-1]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+ objects[fontBoldId-1]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+ const infoId=add({info:model.title||'Semana de entrenamiento'});
+ const parts=[],offsets=[0];let pos=0;const pushBytes=b=>{parts.push(b);pos+=b.length};const pushStr=s=>pushBytes(pdfWinAnsiBytes(s));
+ pushStr('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+ objects.forEach((obj,i)=>{offsets.push(pos);pushStr(`${i+1} 0 obj\n`);
+  if(obj&&obj.stream){pushStr(`<< /Length ${obj.stream.length} >>\nstream\n`);pushBytes(obj.stream);pushStr('\nendstream')}
+  else if(obj&&obj.info){pushStr('<< /Title (');pushBytes(pdfEscapeBytes(obj.info));pushStr(') /Author (');pushBytes(pdfEscapeBytes('Víctor Entrenador Personal'));pushStr(') >>')}
+  else pushStr(String(obj));
+  pushStr('\nendobj\n')});
+ const xref=pos;pushStr(`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`);
+ for(let i=1;i<=objects.length;i++)pushStr(String(offsets[i]).padStart(10,'0')+' 00000 n \n');
+ pushStr(`trailer\n<< /Size ${objects.length+1} /Root ${catalogId} 0 R /Info ${infoId} 0 R >>\nstartxref\n${xref}\n%%EOF`);
+ const out=new Uint8Array(pos);let o=0;parts.forEach(p=>{out.set(p,o);o+=p.length});return out;
+}
+// v81-pdf-helpers-end
+const weekPdfBtnsHtml=`<div class="v74row weekpdfbtns"><button type="button" data-weekpdf="share">Compartir PDF</button><button type="button" class="ghost" data-weekpdf="download">Descargar PDF</button></div>`;
+async function exportWeekPdf({client,weekId,goal='',mode='download'}){
+ if(!weekId)throw new Error('Sin semana');
+ const [week,cks]=await Promise.all([
+  ok(sb.from('workout_weeks').select('id,client_id,week_number,week_start,profiles(nombre,apellidos,training_goal),workout_days(id,day_name,title,day_order,workout_exercises(id,exercise_order,sets,reps_min,reps_max,rir_min,rir_max,track_mode,duration_target,trainer_notes,variant,exercises(name,muscle_group,description,video_url)))').eq('id',weekId).single()),
+  fetchCheckins(client.id).catch(()=>[])]);
+ const profile={id:client.id,nombre:week.profiles?.nombre||client.nombre||'',apellidos:week.profiles?.apellidos||client.apellidos||''};
+ const label=displayName(profile)||profile.nombre||'Cliente';
+ const localGoal=readClientFileLocal(client.id).goal||'';
+ const model=buildWeekPdfModel({clientLabel:label,goal:goal||week.profiles?.training_goal||localGoal,week,checkinDone:cks.some(c=>c.week_start===pdfMonday(week.week_start))});
+ const file=new File([buildPdfBytes(model)],model.fileName,{type:'application/pdf'});
+ if(mode==='share'&&navigator.share&&navigator.canShare?.({files:[file]})){
+  try{await navigator.share({files:[file],title:model.title,text:'Te paso tu semana de entrenamiento en PDF.'});toast('PDF compartido');return}
+  catch(e){if(e?.name==='AbortError')return;console.error(e)}
+ }
+ const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=model.fileName;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+ toast(mode==='share'?'PDF descargado: ábrelo y compártelo por WhatsApp':'PDF descargado');
+}
+
 /* Copiar semana a otro cliente y mesociclo con progresión, con revisión.
    No pisa una semana existente en la fecha destino sin confirmación expresa. */
 async function copyWeeksModal(srcClientId, srcWeeks) {
@@ -1198,6 +1336,7 @@ const T = {
      ${cm.length ? '<h3>💬 Últimos comentarios</h3>' + cm.map(s => `<div class="card cmt"><small class="muted">${fd(s.completed_at)} · ${esc(cleanTitle(s.workout_days))}</small><br>“${esc(stripMarkers(s.observations))}”</div>`).join('') : ''}
      ${(() => { const ck = cks.find(c => c.week_start === monday(today())); return ck ? `<div class="card v74card"><h3>Check-in de esta semana</h3><p class="muted">Sueño ${ck.sleep}/5 · Energía ${ck.energy}/5 · Molestias: ${esc(ck.discomfort || '—')}${ck.weight_kg ? ' · ' + fmtKg(ck.weight_kg) + ' kg' : ''}${ck.note ? '<br>“' + esc(ck.note) + '”' : ''}</p></div>` : `<div class="card v74card"><p class="muted">Sin check-in esta semana todavía.${cks[0] ? ' Último: semana del ' + fdMes(cks[0].week_start) + '.' : ''}</p></div>`; })()}
      ${secHead('Semanas programadas','Toca una semana para ver y editar sus días.')}
+     ${ws.length?`<div class="card v74card weekpdf"><h3>Semana en PDF para WhatsApp</h3><p class="muted">Lunes a domingo con cada entreno, descanso, series, repeticiones, RIR y notas. Sin pago, teléfono ni notas privadas.</p><label class="flab">Semana<select id="weekpdfsel">${ws.map(w=>`<option value="${w.id}" ${w.id===st.w?.id?'selected':''}>Semana ${w.week_number} · ${fdMes(w.week_start)} – ${fdMes(dAdd(w.week_start,6))}</option>`).join('')}</select></label>${weekPdfBtnsHtml}</div>`:''}
      <div class="card v74card"><h3>Exportar historial de ${esc(p.nombre)}</h3>${exportBtnsHtml}</div>
      ${ws.map(w => `<div class="card row wkrow ${w.id === cw?.id ? 'cur' : ''}"><a class="grow" href="#/w/${w.id}"><div class="wkt1"><b>Semana ${w.week_number}</b>${w.id === cw?.id ? '<span class="tag">actual</span>' : ''}</div><small class="muted">${fdMes(w.week_start)} – ${fdMes(dAdd(w.week_start, 6))} · ${w.workout_days.length} ${w.workout_days.length === 1 ? 'día' : 'días'}</small></a><button class="sm ghost ic" data-del="${w.id}" title="Eliminar semana" aria-label="Eliminar semana">🗑</button></div>`).join('') || '<div class="card empty"><b>Sin semanas todavía</b>Crea la primera con “+ Semana”.</div>'}
      ${secHead('Sesiones recientes','Las últimas 10 sesiones completadas.')}<div class="row"><h3>📈 Sesiones</h3><a href="#/c/${id}/ej">📊 Progresión por ejercicio →</a></div>
@@ -1249,6 +1388,7 @@ const T = {
       } catch (er) { console.error(er); toast('No se ha podido completar la acción.'); } finally { if (ab) ab.disabled = false; }
     };
     bindExport(id, displayName(p));
+    $app.querySelectorAll('[data-weekpdf]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await exportWeekPdf({client:p,weekId:document.getElementById('weekpdfsel')?.value,goal:file.goal,mode:b.dataset.weekpdf})}catch(e){console.error(e);toast('No se ha podido crear el PDF.')}finally{b.disabled=false}});
   },
   async w(h) {
     const id = h[1];
@@ -1262,7 +1402,7 @@ const T = {
     const monFix = wsIdx === 0 ? '' : `<div class="card"><small>Esta semana empieza en ${WDN[wsIdx].toLowerCase()}. Las semanas deben empezar en lunes.</small><br><button class="ghost sm" data-a="fixmon">Mover al lunes ${shortD(monday(w.week_start))}</button></div>`;
     const wks = await ok(sb.from('workout_weeks').select('id,week_number').eq('client_id', w.client_id).order('week_number')), wi = wks.findIndex(x => x.id === id), pv = wks[wi - 1], nx = wks[wi + 1];
     html(`<a class="backlink" href="#/c/${w.client_id}">← ${esc(w.profiles.nombre)}</a><div class="row"><span class="wk"><a class="${pv ? '' : 'off'}" href="#/w/${(pv || w).id}">‹</a><b>Semana ${w.week_number}</b><a class="${nx ? '' : 'off'}" href="#/w/${(nx || w).id}">›</a></span><button data-a="addday">+ Día</button></div>
-     <p class="muted">${shortD(w.week_start)} – ${shortD(dAdd(w.week_start, 6))}</p>${wkStrip}${monFix}${secHead('Programar la semana','Crea Lunes-Viernes de golpe o añade varios ejercicios sin ir uno a uno.')}<div class="progact"><button data-a="lv">Programar L-V de golpe</button></div>
+     <p class="muted">${shortD(w.week_start)} – ${shortD(dAdd(w.week_start, 6))}</p>${wkStrip}${monFix}${secHead('Programar la semana','Crea Lunes-Viernes de golpe o añade varios ejercicios sin ir uno a uno.')}<div class="progact"><button data-a="lv">Programar L-V de golpe</button><button type="button" class="ghost" data-a="pdfshare">Compartir semana PDF</button><button type="button" class="ghost" data-a="pdfdownload">Descargar semana PDF</button></div>
      ${days.map((d, i) => { const dn = dnSet.has(d.id), dd = dayDate(d.day_name); return `<div class="card dcard ${dn ? 'done' : 'pend'}"><div class="dhead"><div class="dtitle"><b>${esc(d.day_name)}${dd ? ' · ' + shortD(dd) : ''}</b><span>${esc(cleanTitle(d))}${dayCfg(d) ? ` · ${dayCfg(d).kind === 'movilidad' ? 'Movilidad' : 'HIIT'} · ${dayCfg(d).rounds} rondas` : ''}</span></div><span class="dst ${dn ? 'ok' : ''}">${dn ? '✓ Completada' : 'Pendiente'}</span><details class="dmenu"><summary aria-label="Más acciones del día">⋯</summary><div class="dmenu-list">${i > 0 ? `<button type="button" data-a="dayup" data-d="${d.id}">↑ Subir día</button>` : ''}${i < days.length - 1 ? `<button type="button" data-a="daydn" data-d="${d.id}">↓ Bajar día</button>` : ''}<button type="button" data-a="edday" data-d="${d.id}">Editar día</button><button type="button" data-a="dup" data-d="${d.id}">Duplicar día</button><button type="button" data-a="tpl" data-d="${d.id}">Guardar como sesión base</button><button type="button" class="danger" data-a="delday" data-id="${d.id}">Eliminar día</button></div></details></div>
       ${d.workout_exercises.map((x, i) => `<div class="ex ${cc(x.exercises.category)}"><div class="exn"><b>${i + 1}. ${esc(x.exercises.name)}</b></div><div class="exd"><small>${x.track_mode === 'time' ? `${x.sets} series × ${fmtTime(x.duration_target)}` : `${x.sets} × ${x.reps_min}–${x.reps_max} · RIR ${x.rir_min}–${x.rir_max}`}${x.variant && VARIANTS[x.variant] ? ' · ' + esc(VARIANTS[x.variant]) : ''}${loadOf(x) ? ' · Objetivo ' + fmtKg(loadOf(x)) + ' kg' : ''}${cleanNote(x) ? ' · ' + esc(cleanNote(x)) : ''}</small><div class="acts"><button class="sm ghost" data-a="up" data-id="${x.id}" data-d="${d.id}" aria-label="Subir">↑</button><button class="sm ghost" data-a="dn" data-id="${x.id}" data-d="${d.id}" aria-label="Bajar">↓</button><button class="sm ghost" data-a="ed" data-id="${x.id}" data-d="${d.id}">Editar</button><button class="sm ghost" data-a="del" data-id="${x.id}" aria-label="Quitar">✕</button></div></div></div>`).join('')}
       <div class="progact"><button class="addex" data-a="addex" data-d="${d.id}">+ Ejercicio</button><button class="addex ghost" data-a="addexmany" data-d="${d.id}">+ Añadir varios</button></div></div>`; }).join('') || '<p class="muted">Añade los días de entrenamiento.</p>'}`);
@@ -1270,6 +1410,7 @@ const T = {
     $app.onclick = async e => {
       const b = e.target.closest('[data-a]'); if (!b) return; b.closest('details.dmenu')?.removeAttribute('open'); const { a, id: xid, d: did } = b.dataset;
       try {
+        if (a === 'pdfshare' || a === 'pdfdownload') { b.disabled=true; try{await exportWeekPdf({client:{id:w.client_id,nombre:w.profiles.nombre,apellidos:w.profiles.apellidos},weekId:id,mode:a==='pdfshare'?'share':'download'})}finally{b.disabled=false} return; }
         if (a === 'fixmon') { await ok(sb.from('workout_weeks').update({ week_start: monday(w.week_start) }).eq('id', id)); toast('Semana movida al lunes.'); route(); return; }
         if (a === 'edday') {
           const d0 = find(did), m = modal(`<form id="ed"><h3>Editar día</h3><select name="n">${['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].map(x => `<option ${x === d0.day_name ? 'selected' : ''}>${x}</option>`).join('')}</select><input name="t" value="${esc(cleanTitle(d0))}" maxlength="80" required placeholder="Título (ej. Pierna + empuje)"><label>Tipo de sesión<select name="stype"><option value="gym">Gimnasio (series, peso y reps)</option><option value="circuit" ${dayCfg(d0) ? 'selected' : ''}>Circuito guiado HIIT / movilidad</option></select></label><div class="g"><label>Si es circuito: HIIT o movilidad<select name="ckind"><option value="hiit" ${dayCfg(d0)?.kind !== 'movilidad' ? 'selected' : ''}>HIIT</option><option value="movilidad" ${dayCfg(d0)?.kind === 'movilidad' ? 'selected' : ''}>Movilidad / estiramientos</option></select></label><label>Rondas<input name="rounds" type="number" inputmode="numeric" min="1" max="12" value="${dayCfg(d0)?.rounds || 3}"></label><label>Descanso entre rondas (s)<input name="roundRest" type="number" inputmode="numeric" min="0" max="600" value="${dayCfg(d0)?.roundRest ?? 60}"></label></div><button>Guardar</button></form>`);
