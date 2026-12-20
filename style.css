@@ -1595,3 +1595,32 @@ a.card.link.histcard,:root[data-mode="dark"] a.card.link.histcard:not(.pend):not
   .pflist .tuthead{margin:-16px -16px 14px;padding:14px 16px}
   .pflist .swb{width:48px;height:48px}
 }
+
+
+/* ===== v79 · Apartados diferenciados sin rediseñar v78 =====
+   Mismo lenguaje visual: solo cabecera de apartado, aire y cierre claro
+   entre bloques para saber dónde acaba uno y empieza el siguiente. */
+.sechead{margin:30px 2px 12px;padding-top:18px;border-top:2px solid var(--bd)}
+.sechead h3{margin:0;font-size:20px;line-height:1.25;color:var(--d)}
+.sechead p{margin:4px 0 0;color:var(--m);font-size:14.5px;line-height:1.45}
+#app>.sechead:first-child{margin-top:14px}
+.card{overflow-wrap:anywhere}
+.invmanual{margin:14px 0}.invmanual summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.lvrow{display:grid;grid-template-columns:92px 1fr;gap:8px;align-items:center;margin:12px 0}
+.lvrow input,.lvrow select{min-height:52px;width:100%}
+.lvrow select{grid-column:2}
+.manylist{max-height:42dvh;overflow:auto;border:1px solid var(--bd);border-radius:14px;margin:12px 0}
+.manyrow{display:flex;gap:12px;align-items:center;min-height:56px;padding:10px 14px;border-bottom:1px solid var(--bd);cursor:pointer}
+.manyrow input{width:26px;height:26px;flex:none}.manyrow span{display:flex;flex-direction:column}.manyrow small{color:var(--m)}
+.paycard{margin-bottom:12px}.pay-pagado{background:#dcfce7;color:#14532d}.pay-parcial{background:#fef3c7;color:#92400e}.pay-vencido{background:#fee2e2;color:#991b1b}.pay-pendiente{background:var(--sf);color:var(--d)}
+:root[data-mode="dark"] .pay-pagado{background:#14532d;color:#dcfce7}:root[data-mode="dark"] .pay-parcial{background:#451a03;color:#fde68a}:root[data-mode="dark"] .pay-vencido{background:#450a0a;color:#fecaca}
+.circuit .cbtns{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom));z-index:5;background:var(--card);padding:10px 0}
+.circuit .cpose{max-height:34dvh}
+.creps{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:10px;font-size:17px}
+.creps button{width:52px;height:52px;margin:0;border-radius:50%;font-size:24px}.creps b{min-width:44px;text-align:center;font-size:24px}
+.doneb.on,.seswrap.list .setedit .doneb{background:#166534!important;color:#fff!important;border-color:#14532d!important}
+.seswrap.list .setedit .doneb.on{background:var(--card)!important;color:#166534!important}
+#splash{background:var(--bg,#f8fafc);color:var(--d,#111827)}
+:root[data-mode="dark"] #splash{background:#0a0a0a;color:#fff}
+@media(max-width:430px){.wnav{min-width:44px;min-height:48px}.wdi{min-height:86px}}
+@media(max-width:360px){.lvrow{grid-template-columns:78px 1fr}.sechead h3{font-size:19px}}

@@ -589,3 +589,34 @@ create policy sc_ins_tr on public.session_comments for insert to authenticated
   with check (author_id = auth.uid() and author_role = 'TRAINER'
     and public.is_trainer_of(client_id)
     and public.client_of_session(session_id) = client_id);
+
+
+-- ============ v79 · PAGOS SOLO ENTRENADOR (PENDIENTE) ============
+-- ⚠ NO ejecutado todavía. La app v79 funciona SIN este bloque guardando
+-- pagos solo en el móvil del entrenador y avisándolo en pantalla.
+-- Cliente sin lectura: RLS solo entrenador dueño. Ejecutar con copia
+-- previa y prueba RLS antes de usarlo con datos reales.
+create table if not exists public.trainer_payments(
+  id uuid primary key default gen_random_uuid(),
+  trainer_id uuid not null references public.profiles(id) on delete cascade,
+  client_id uuid not null references public.profiles(id) on delete cascade,
+  month date not null,
+  expected_cents int not null default 0 check (expected_cents between 0 and 10000000),
+  paid_cents int not null default 0 check (paid_cents between 0 and 10000000),
+  due_date date,
+  paid_at date,
+  method text check (method is null or length(method) <= 40),
+  note text check (note is null or length(note) <= 120),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(trainer_id, client_id, month));
+create index if not exists trainer_payments_trainer_month_idx
+  on public.trainer_payments(trainer_id, month desc);
+alter table public.trainer_payments enable row level security;
+drop policy if exists tp_tr on public.trainer_payments;
+create policy tp_tr on public.trainer_payments for all to authenticated
+  using (trainer_id = auth.uid() and public.is_trainer())
+  with check (trainer_id = auth.uid() and public.is_trainer()
+    and public.is_trainer_of(client_id));
+revoke all on public.trainer_payments from anon;
+grant select, insert, update, delete on public.trainer_payments to authenticated;
