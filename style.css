@@ -1528,3 +1528,70 @@ a.card.link.histcard,:root[data-mode="dark"] a.card.link.histcard:not(.pend):not
 .histset b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .histset b small{color:var(--m);font-weight:600}
 .histnone{padding:8px 2px;border-top:1px solid var(--bd)}
+
+
+/* ===== v78 · Perfil minimalista como Historial/Ejercicios =====
+   Causa del aspecto cuadrado: la capa v70 dejaba .pfcard transparente,
+   con solo línea inferior, radio 0 y margen 0, y .hero.pf igual. Ahora
+   cada sección es tarjeta redondeada separada con aire, en claro y
+   oscuro, con especificidad que gana a las reglas antiguas. */
+.pflist{display:flex;flex-direction:column;gap:12px}
+.pflist>.hero.pf,:root[data-mode="dark"] .pflist>.hero.pf,
+.pflist>.card.pfcard,:root[data-mode="dark"] .pflist>.card.pfcard:not(.pend):not(.done),
+.pflist>.card.tutcard,:root[data-mode="dark"] .pflist>.card.tutcard:not(.pend):not(.done){
+  background:var(--card);background-image:none;border:1px solid var(--bd);
+  border-radius:16px;padding:18px;margin:0;box-shadow:none;color:var(--d)}
+.pflist>.hero.pf{display:flex;align-items:center;gap:16px}
+.pflist .av{width:60px;height:60px;flex:none;border-radius:50%;background:var(--sf);color:var(--b);
+  display:grid;place-items:center;font-size:20px;font-weight:800}
+.pfwho{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.pfwho h2{margin:0;font-size:23px;line-height:1.2;overflow-wrap:anywhere}
+.pfwho small{color:var(--m);font-size:14.5px;overflow-wrap:anywhere}
+.pflist .pfrole{margin-top:6px;background:var(--sf);color:var(--d);border:1px solid var(--bd);
+  border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700}
+.pflist .pftitle{margin:0 0 6px;font-size:19px;line-height:1.25}
+.pflist .pfdesc{margin:0 0 14px;color:var(--m);font-size:15.5px;line-height:1.55}
+.pflist .pflab{margin:18px 0 8px;color:var(--m);font-size:13px;font-weight:800;
+  letter-spacing:.08em;text-transform:uppercase}
+.pflist .pfdesc+.pflab{margin-top:4px}
+.pflist .segtab{display:flex;gap:4px;width:100%;background:var(--sf);border:1px solid var(--bd);
+  border-radius:14px;padding:4px}
+.pflist .segtabbtn{flex:1;min-height:52px;margin:0;border:0!important;border-radius:11px;
+  background:transparent;color:var(--m);font-size:16.5px;font-weight:700;box-shadow:none!important}
+.pflist .segtabbtn.on{background:var(--d)!important;color:var(--bg)!important;font-weight:800}
+.pflist .sw{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));
+  gap:6px 8px;justify-items:center}
+.pflist .swb{width:52px;height:52px;flex:none;aspect-ratio:1;border-radius:50%;box-sizing:border-box;
+  padding:0;margin:0 0 22px;border:2px solid var(--bd);box-shadow:none;position:relative}
+.pflist .swb.on{border-color:var(--d);box-shadow:inset 0 0 0 3px var(--card),inset 0 0 0 5px var(--d)}
+.pflist .pfbtn{width:100%;min-height:56px;margin:10px 0 0;display:flex;align-items:center;
+  justify-content:center;border-radius:14px;font-size:17px;font-weight:700;text-decoration:none}
+.pflist button.ghost.pfbtn,.pflist a.btn.ghost.pfbtn{background:var(--sf);background-image:none;
+  color:var(--d);border:1px solid var(--bd);box-shadow:none}
+.pflist .pfbtn.dangerbtn{color:#b91c1c!important}
+:root[data-mode="dark"] .pflist .pfbtn.dangerbtn{color:#f87171!important}
+.pflist .checkrow{display:flex;gap:12px;align-items:center;min-height:56px;margin-top:10px;
+  padding:12px;background:var(--sf);border:1px solid var(--bd);border-radius:14px;
+  font-size:15px;line-height:1.45;cursor:pointer}
+.pflist .checkrow input{width:26px;height:26px;flex:none;margin:0;accent-color:var(--b)}
+.pflist .flab{display:block;margin-top:10px;color:var(--m);font-size:14px;font-weight:700}
+.pflist .flab input,.pflist .flab select{width:100%;min-height:52px;margin-top:6px;padding:12px 14px;
+  border:1px solid var(--bd);border-radius:12px;background:var(--inputbg,var(--card));color:var(--d);font:inherit}
+.pflist .v74row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pflist .v74btn{flex:1;min-height:52px;margin:0;border-radius:14px}
+.pflist>.card.tutcard{overflow:hidden}
+.pflist .tuthead{display:flex;align-items:center;gap:10px;margin:-18px -18px 14px;padding:16px 18px;
+  background:var(--sf);background-image:none;color:var(--d);font-size:18px;font-weight:800;
+  border-bottom:1px solid var(--bd)}
+.pflist .tuthead svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--b);
+  stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pflist .tut2{background:var(--sf);border:1px solid var(--bd);border-radius:14px;
+  margin:10px 0 0;overflow:hidden;box-shadow:none}
+.pflist .tut2>summary{min-height:56px;padding:14px 16px;font-size:16.5px;font-weight:700}
+.pflist .tut2>div{padding:4px 16px 18px;font-size:16px;line-height:1.6}
+.pfversion{text-align:center;font-size:13px;margin:2px 0 4px}
+@media (max-width:360px){
+  .pflist>.hero.pf,.pflist>.card.pfcard,.pflist>.card.tutcard{padding:16px}
+  .pflist .tuthead{margin:-16px -16px 14px;padding:14px 16px}
+  .pflist .swb{width:48px;height:48px}
+}

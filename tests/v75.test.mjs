@@ -34,12 +34,12 @@ test('figura contenida: bloque, overflow y clipPath al viewBox', () => {
   assert.match(app, /clip-path="url\(#\$\{clipId\}\)"/);
 });
 
-test('versiones v77 alineadas', () => {
-  assert.match(app, /APP_VERSION = 77/);
-  assert.equal(JSON.parse(read('version.json')).version, 77);
-  assert.match(read('index.html'), /app\.js\?v=77/);
-  assert.match(read('index.html'), /style.css\?v=77/);
-  assert.match(read('index.html'), /MY=77/);
-  assert.match(read('service-worker.js'), /vm-v77/);
-  assert.match(read('service-worker.js'), /app\.js\?v=77/);
+test('versiones v78 alineadas', () => {
+  assert.match(app, /APP_VERSION = 78/);
+  assert.equal(JSON.parse(read('version.json')).version, 78);
+  assert.match(read('index.html'), /app\.js\?v=78/);
+  assert.match(read('index.html'), /style.css\?v=78/);
+  assert.match(read('index.html'), /MY=78/);
+  assert.match(read('service-worker.js'), /vm-v78/);
+  assert.match(read('service-worker.js'), /app\.js\?v=78/);
 });
