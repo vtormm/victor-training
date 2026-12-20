@@ -20,10 +20,11 @@ test('pulsación marcada y reduced-motion sin escala', () => {
   assert.match(css, /transform:scale\(\.94\);filter:brightness\(\.82\)/);
   assert.match(css, /@media \(prefers-reduced-motion:reduce\)[\s\S]*\.mgchip:active,\.vchip:active\{transform:none\}/);
 });
-test('versiones v76 alineadas', () => {
-  assert.match(app, /APP_VERSION = 76/);
-  assert.equal(JSON.parse(read('version.json')).version, 76);
-  assert.match(read('index.html'), /app\.js\?v=76/);
-  assert.match(read('index.html'), /MY=76/);
-  assert.match(read('service-worker.js'), /vm-v76/);
+test('versiones alineadas (v76 o posterior)', () => {
+  const v = JSON.parse(read('version.json')).version;
+  assert.ok(v >= 76);
+  assert.match(app, new RegExp('APP_VERSION = ' + v));
+  assert.match(read('index.html'), new RegExp('app\\.js\\?v=' + v));
+  assert.match(read('index.html'), new RegExp('MY=' + v));
+  assert.match(read('service-worker.js'), new RegExp('vm-v' + v));
 });

@@ -1487,3 +1487,44 @@ button:active,.btn:active,a:active,.tile:active,.wdi:active,.segtabbtn:active,.s
   .rpe label:active span,summary:active,[role="button"]:active,.setrow:active,.srow:active,
   .exhead:active,.histweek:active,.clientTile:active,.catTile:active,.link:active,nav a:active,.mgchip:active,.vchip:active{transform:none}
 }
+
+
+/* ===== v77 · Historial minimalista como Ejercicios v76 =====
+   Causa del aspecto cuadrado: la capa v70 dejaba .card.link como fila
+   transparente con solo línea inferior, radio 0 y margen 0 (rectángulos
+   pegados). Ahora tarjetas redondeadas separadas con aire, en claro y
+   oscuro, con especificidad que gana a las reglas antiguas. */
+.histtitle{margin-bottom:2px}
+.histsub{margin:0 2px 14px;font-size:15px}
+.card.histexport,:root[data-mode="dark"] .card.histexport:not(.pend):not(.done),
+.card.histempty,:root[data-mode="dark"] .card.histempty:not(.pend):not(.done),
+.card.histquote,:root[data-mode="dark"] .card.histquote:not(.pend):not(.done),
+.card.histex,:root[data-mode="dark"] .card.histex:not(.pend):not(.done),
+.card.histcomments,:root[data-mode="dark"] .card.histcomments:not(.pend):not(.done){
+  background:var(--card);background-image:none;border:1px solid var(--bd);
+  border-radius:16px;padding:16px;margin:0 0 12px;box-shadow:none}
+.histempty{display:flex;flex-direction:column;gap:4px}
+.histempty span{color:var(--m)}
+.histgroup{margin-top:20px}
+.histweek{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+  color:var(--d);font-size:17px;margin:0 2px 10px}
+.histweek span{color:var(--m);font-size:13px;font-weight:600;white-space:nowrap}
+.histlist{display:flex;flex-direction:column;gap:10px}
+a.card.link.histcard,:root[data-mode="dark"] a.card.link.histcard:not(.pend):not(.done){
+  display:flex;align-items:center;gap:12px;min-height:68px;margin:0;padding:14px 16px;
+  background:var(--card);background-image:none;border:1px solid var(--bd);
+  border-radius:16px;box-shadow:none;color:inherit;text-decoration:none}
+.histcard .rpe-dot{flex:none;width:36px;height:36px;margin:0;font-size:15px;color:#1f2937}
+.histmain{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.histmain b{font-size:17px;line-height:1.25;overflow-wrap:anywhere}
+.histmain small{color:var(--m);font-size:14px;font-weight:600}
+.histchev{flex:none;color:var(--m);font-size:24px;line-height:1}
+.histex-head{display:flex;flex-direction:column;gap:3px;margin-bottom:6px}
+.histex-head b{font-size:17px;line-height:1.25;overflow-wrap:anywhere}
+.histex-head small{color:var(--m);font-size:14px;font-weight:600}
+.histset{display:flex;justify-content:space-between;align-items:center;gap:16px;
+  min-height:44px;padding:8px 2px;border-top:1px solid var(--bd);font-size:15px}
+.histset span{color:var(--m)}
+.histset b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.histset b small{color:var(--m);font-weight:600}
+.histnone{padding:8px 2px;border-top:1px solid var(--bd)}
