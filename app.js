@@ -1,4 +1,4 @@
-const APP_VERSION = 86, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 87, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fd = d => new Date(d).toLocaleDateString('es-ES', { timeZone: tz });
@@ -48,7 +48,8 @@ window.addEventListener('online', () => flushQueue());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) flushQueue(); });
 function modal(h, cls = '') {
   const o = document.createElement('div'); o.className = ('ov ' + cls).trim();
-  o.innerHTML = `<div class="card mod" role="dialog" aria-modal="true">${h}<button class="ghost" data-x>Cerrar</button></div>`;
+  o.innerHTML = `<div class="card mod" role="dialog" aria-modal="true"><button class="ghost modx" data-x aria-label="Cerrar">✕</button>${h}<button class="ghost" data-x>Cerrar</button></div>`;
+  o.addEventListener('submit',e=>{const f=e.target;if(f.dataset.sending){e.preventDefault();e.stopImmediatePropagation();return}f.dataset.sending='1';const b=f.querySelector('button:not([type=button]),button[type=submit]');if(b){b.disabled=true;b.dataset.label=b.textContent;b.textContent='Guardando…'}},true);
   const prevFocus = document.activeElement; const close = () => { o.remove(); document.removeEventListener('keydown', onKey); prevFocus?.focus?.({ preventScroll: true }); };
   const onKey = e => { if (e.key === 'Escape' && o === document.querySelector('.ov:last-of-type')) close(); };
   o.onclick = e => { if (e.target === o || e.target.closest('[data-x]')) close(); };
@@ -312,7 +313,7 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-info]'); if (!b) return;
-  modal(`<h3>Información</h3><div class="desc rich">${fmtRich(b.dataset.info)}</div>`);
+  modal(`<h3>${esc(b.dataset.name||'Información')}</h3><div class="desc rich">${fmtRich(b.dataset.info)}</div>`);
 });
 const isGif = u => /\.gif(\?.*)?$/i.test(u);
 const PLAYI = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
@@ -353,10 +354,10 @@ function exModal(lib, x, save) {
   const m = modal(`<form id="xf"><h3>${x ? 'Editar' : 'Añadir'} ejercicio</h3><select name="ex">${exOpts(lib, x?.exercise_id)}</select>
    <div class="seg2"><label><input type="radio" name="mode" value="reps" ${!isTime ? 'checked' : ''}> Por repeticiones</label><label><input type="radio" name="mode" value="time" ${isTime ? 'checked' : ''}> Por tiempo (cronómetro)</label></div>
    ${n('s', 'Series', x?.sets ?? 3, 1, 12)}
-   <label>Variante de material (opcional)<select name="variant"><option value="">Sin especificar</option>${Object.entries(VARIANTS).map(([k, l]) => `<option value="${k}" ${x?.variant === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+   <label>Variante de material (opcional)<select name="variant"><option value="">Sin especificar</option>${Object.entries(VARIANTS).map(([k, l]) => `<option value="${k}" ${parseVariant(x?.variant).base === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
    <div id="repsBlock" style="${isTime ? 'display:none' : ''}">${repsHtml}</div>
    <div id="timeBlock" style="${isTime ? '' : 'display:none'}">${timeHtml}</div>
-   <label>Descanso después, en segundos (solo circuito HIIT/movilidad)<input name="rest" type="number" inputmode="numeric" min="0" max="600" value="${x ? exRest(x) : 20}"></label><textarea name="nt" placeholder="Notas del entrenador" maxlength="500">${esc(x ? cleanNote(x) : '')}</textarea><button>Guardar</button><p class="err" id="xe"></p></form>`);
+   <label>Peso objetivo (kg, opcional)<input name="load" type="number" inputmode="decimal" step="0.5" min="0" max="1000" value="${loadOf(x||{})??''}" placeholder="Ej. 40"></label><label>Descanso después de cada serie, en segundos<input name="rest" type="number" inputmode="numeric" min="0" max="600" value="${x ? exRest(x) : 20}"></label><textarea name="nt" placeholder="Notas del entrenador" maxlength="500">${esc(x ? cleanNote(x) : '')}</textarea><button>Guardar</button><p class="err" id="xe"></p></form>`);
   m.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => {
     const t = r.value === 'time'; m.querySelector('#repsBlock').style.display = t ? 'none' : ''; m.querySelector('#timeBlock').style.display = t ? '' : 'none';
   });
@@ -366,15 +367,15 @@ function exModal(lib, x, save) {
   const dtSel = m.querySelector('[name=dtu]'), dtIn = m.querySelector('[name=dt]');
   dtSel.onchange = () => { const v0 = +dtIn.value || 0; dtIn.value = dtSel.value === 'm' ? Math.max(1, Math.round(v0 / 60)) : v0 * 60; dtIn.max = dtSel.value === 'm' ? 60 : 3600; };
   m.querySelector('#xf').onsubmit = async ev => {
-    ev.preventDefault(); const f = new FormData(ev.target), v = k => +f.get(k), mode = f.get('mode'), nt0 = f.get('nt').trim(), keep = (String(x?.trainer_notes || '').match(/\[\[VM-LOAD:[\d.]+\]\]|^\[\[VM-REPLY\|[^\]]*\]\].*$/gm) || []).join('\n'), nt = (nt0 + ` [[VM-REST:${Math.min(600, Math.max(0, v('rest') || 0))}]]` + (keep ? '\n' + keep : '')).trim(), s2 = v('s'), exId = f.get('ex');
+    ev.preventDefault(); const f = new FormData(ev.target), v = k => +f.get(k), mode = f.get('mode'), nt0 = f.get('nt').trim(), keep = (String(x?.trainer_notes || '').match(/^\[\[VM-REPLY\|[^\]]*\]\].*$/gm) || []).join('\n'), load=v('load'), pv=parseVariant(x?.variant), variant=encodeVariant(f.get('variant')||'',pv.type,pv.sub,pv.subName), nt = (nt0 + ` [[VM-REST:${Math.min(600, Math.max(0, v('rest') || 0))}]]` + (load>0?` [[VM-LOAD:${load}]]`:'') + (keep ? '\n' + keep : '')).trim(), s2 = v('s'), exId = f.get('ex');
     let row;
     if (mode === 'time') {
       const raw = v('dt'), dt = f.get('dtu') === 'm' ? raw * 60 : raw;
       if (!raw || dt < 1 || dt > 3600) return (m.querySelector('#xe').textContent = 'El tiempo debe estar entre 1 segundo y 60 minutos.');
-      row = { exercise_id: exId, sets: s2, track_mode: 'time', duration_target: dt, reps_min: 1, reps_max: 1, rir_min: 0, rir_max: 0, trainer_notes: nt, variant: f.get('variant') || null };
+      row = { exercise_id: exId, sets: s2, track_mode: 'time', duration_target: dt, reps_min: 1, reps_max: 1, rir_min: 0, rir_max: 0, trainer_notes: nt, variant: variant || null };
     } else {
       if (v('r2') < v('r1') || v('i2') < v('i1')) return (m.querySelector('#xe').textContent = 'El máximo no puede ser menor que el mínimo.');
-      row = { exercise_id: exId, sets: s2, track_mode: 'reps', duration_target: null, reps_min: v('r1'), reps_max: v('r2'), rir_min: v('i1'), rir_max: v('i2'), trainer_notes: nt, variant: f.get('variant') || null };
+      row = { exercise_id: exId, sets: s2, track_mode: 'reps', duration_target: null, reps_min: v('r1'), reps_max: v('r2'), rir_min: v('i1'), rir_max: v('i2'), trainer_notes: nt, variant: variant || null };
     }
     try { await save(row); m.remove(); route(); }
     catch (er) { console.error(er); m.querySelector('#xe').textContent = 'No se ha podido guardar. Revisa los datos.'; }
@@ -545,8 +546,9 @@ function nav() {
   [...el.querySelectorAll('a')].forEach((a, i) => { a.classList.toggle('on', i === ai); if (i === ai) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
 let navTok = 0;
+let lastHash='';
 async function route() {
-  if (rec) return; $app.onclick = null;
+  if (rec) return; $app.onclick = null; const keepY=location.hash===lastHash?window.scrollY:0;
   const tok = ++navTok;
   (window.__vmTimers || []).forEach(t => clearInterval(t.int || t)); window.__vmTimers = [];
   const h = location.hash.slice(2).split('/');
@@ -555,7 +557,7 @@ async function route() {
   const V = me.role === 'TRAINER' ? T : C, fn = V[h[0] || 'home'] || (h[0] === 'ver' ? ver : h[0] === 'perfil' ? perfil : V.home);
   try { await fn(h); } catch (e) { if (tok === navTok) fail(e); return; }
   if (tok !== navTok) return; /* una vista lenta no pisa a la siguiente */
-  window.scrollTo(0, 0);
+  lastHash=location.hash; window.scrollTo(0, keepY);
 }
 window.addEventListener('hashchange', route);
 
@@ -588,7 +590,7 @@ const v74ProgExercise = (x, i, p, baseLoad) => {
   const rMax = Math.min(100, Math.max(rMin, (+x.reps_max || rMin) + i * (+p.addReps || 0)));
   const base = v74LoadOf(x.trainer_notes) ?? (baseLoad != null ? +baseLoad : null);
   const load = (p.addKg && base != null && base > 0) ? Math.round((base + i * +p.addKg) * 100) / 100 : (i === 0 ? base : null);
-  let notes = v74StripMarkers(x.trainer_notes);
+  const restM=String(x.trainer_notes||'').match(/\[\[VM-REST:\d+\]\]/); let notes = v74StripMarkers(x.trainer_notes); if(restM)notes=(notes+' '+restM[0]).trim();
   if (load != null && load > 0) notes = (notes + ` [[VM-LOAD:${load}]]`).trim();
   else if (p.addKg && i > 0) notes = (notes + ` Progresión: +${Math.round(i * p.addKg * 10) / 10} kg respecto a la primera semana copiada.`).trim();
   return { exercise_id: x.exercise_id, exercise_order: x.exercise_order, sets, reps_min: x.track_mode === 'time' ? x.reps_min : rMin, reps_max: x.track_mode === 'time' ? x.reps_max : rMax, rir_min: x.rir_min, rir_max: x.rir_max, trainer_notes: notes || null, track_mode: x.track_mode || 'reps', duration_target: x.duration_target ?? null, variant: x.variant ?? null, target_weight: load, _name: x.exercises?.name || '' };
@@ -691,8 +693,8 @@ const CHECKIN_SCALE = [['1', 'Mal'], ['2', 'Regular'], ['3', 'Bien'], ['4', 'Muy
 const checkinCardHtml = (mine) => `<div class="card v74card" id="ckcard"><h3>Check-in de la semana · 30 segundos</h3>
  ${mine ? `<p class="muted">Hecho esta semana: sueño ${mine.sleep}/5 · energía ${mine.energy}/5${mine.discomfort ? ' · molestias: ' + esc(mine.discomfort) : ''}${mine.weight_kg ? ' · ' + fmtKg(mine.weight_kg) + ' kg' : ''}. Puedes cambiarlo cuando quieras.</p>` : '<p class="muted">Cuéntale a Víctor cómo vas. Solo lo veis tú y él.</p>'}
  <form id="ckform"><div class="g">
-  <label class="flab">Sueño<select name="sleep" required>${CHECKIN_SCALE.map(([v, l]) => `<option value="${v}" ${mine?.sleep == v ? 'selected' : ''}>${v} · ${l}</option>`).join('')}</select></label>
-  <label class="flab">Energía<select name="energy" required>${CHECKIN_SCALE.map(([v, l]) => `<option value="${v}" ${mine?.energy == v ? 'selected' : ''}>${v} · ${l}</option>`).join('')}</select></label>
+  <label class="flab">Sueño<select name="sleep" required><option value="" ${!mine?'selected':''}>Elige</option>${CHECKIN_SCALE.map(([v, l]) => `<option value="${v}" ${mine?.sleep == v ? 'selected' : ''}>${v} · ${l}</option>`).join('')}</select></label>
+  <label class="flab">Energía<select name="energy" required><option value="" ${!mine?'selected':''}>Elige</option>${CHECKIN_SCALE.map(([v, l]) => `<option value="${v}" ${mine?.energy == v ? 'selected' : ''}>${v} · ${l}</option>`).join('')}</select></label>
   <label class="flab">Molestias<select name="discomfort">${['Sin molestias', 'Leves', 'Moderadas', 'Fuertes'].map(v => `<option ${mine?.discomfort === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
   <label class="flab">Peso (opcional, kg)<input name="weight" type="number" inputmode="decimal" step="0.1" min="30" max="300" placeholder="Ej. 72,5" value="${mine?.weight_kg ?? ''}"></label></div>
   <label class="flab">Algo que contar (opcional)<input name="note" maxlength="300" placeholder="Ej. me duele un poco la rodilla derecha" value="${esc(mine?.note || '')}"></label>
@@ -702,8 +704,7 @@ function bindCheckin() {
   f.onsubmit = async ev => { ev.preventDefault(); const fd2 = new FormData(f), w = parseFloat(String(fd2.get('weight')).replace(',', '.'));
     const btn = f.querySelector('button'); btn.disabled = true;
     const mode = await saveCheckin({ week_start: monday(today()), sleep: +fd2.get('sleep'), energy: +fd2.get('energy'), discomfort: fd2.get('discomfort'), note: fd2.get('note').trim(), weight_kg: Number.isFinite(w) ? w : null });
-    toast(mode === 'local' ? 'Guardado solo en este móvil por ahora.' : 'Check-in guardado. ¡Gracias!');
-    route(); };
+    toast(mode === 'local' ? 'Guardado solo en este móvil por ahora.' : 'Check-in guardado. ¡Gracias!'); btn.disabled=false; btn.textContent='Actualizar check-in'; };
 }
 const reminderDays = () => { const v = localStorage.getItem('vm_remind_' + (me?.id || '')); return v === null ? 4 : +v; };
 const reminderCardHtml = (lastDate) => {
@@ -1477,9 +1478,10 @@ const T = {
           return;
         }
         if (a === 'addexmany') {
-          const d0=find(did), m=modal(`<form id="manyf"><h3>Añadir varios ejercicios</h3><p class="muted">${esc(d0.day_name)} · ${esc(cleanTitle(d0))}. Marca todos los que quieras y se añaden de una vez.</p><input id="manyq" type="search" placeholder="Buscar ejercicio o músculo"><div class="g"><label class="flab">Series<input name="sets" type="number" min="1" max="12" value="3"></label><label class="flab">Reps desde<input name="r1" type="number" min="1" max="100" value="8"></label><label class="flab">Reps hasta<input name="r2" type="number" min="1" max="100" value="12"></label><label class="flab">RIR desde<input name="i1" type="number" min="0" max="10" value="1"></label><label class="flab">RIR hasta<input name="i2" type="number" min="0" max="10" value="2"></label></div><div id="manylist" class="manylist">${lib.map(e=>`<label class="manyrow" data-q="${esc((e.name+' '+(e.muscle_group||'')).toLowerCase())}"><input type="checkbox" name="ex" value="${e.id}"><span><b>${esc(e.name)}</b><small>${esc(e.muscle_group||'')}</small></span></label>`).join('')}</div><button>Añadir marcados</button></form>`);
-          m.querySelector('#manyq').oninput=ev=>{const q=ev.target.value.toLowerCase();m.querySelectorAll('.manyrow').forEach(r=>r.hidden=q&&!r.dataset.q.includes(q))};
-          m.querySelector('#manyf').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target),ids=f.getAll('ex');if(!ids.length)return toast('Marca al menos un ejercicio');const start=Math.max(0,...d0.workout_exercises.map(y=>y.exercise_order));try{await ok(sb.from('workout_exercises').insert(ids.map((eid,i)=>({workout_day_id:d0.id,exercise_id:eid,exercise_order:start+i+1,sets:+f.get('sets')||3,track_mode:'reps',reps_min:+f.get('r1')||8,reps_max:+f.get('r2')||12,rir_min:+f.get('i1')||0,rir_max:+f.get('i2')||0,trainer_notes:' [[VM-REST:90]]'}))));m.remove();toast(`Añadidos ${ids.length} ejercicios`);route()}catch(er){console.error(er);toast('No se han podido añadir.')}};
+          const d0=find(did), m=modal(`<form id="manyf"><h3>Añadir varios ejercicios</h3><p class="muted">${esc(d0.day_name)} · ${esc(cleanTitle(d0))}. Marca todos los que quieras y se añaden de una vez.</p><input id="manyq" type="search" placeholder="Buscar ejercicio o músculo"><div class="g"><label class="flab">Series<input name="sets" type="number" min="1" max="12" value="3"></label><label class="flab">Reps desde<input name="r1" type="number" min="1" max="100" value="8"></label><label class="flab">Reps hasta<input name="r2" type="number" min="1" max="100" value="12"></label><label class="flab">RIR desde<input name="i1" type="number" min="0" max="10" value="1"></label><label class="flab">RIR hasta<input name="i2" type="number" min="0" max="10" value="2"></label></div><div id="manylist" class="manylist">${lib.map(e=>`<label class="manyrow" data-q="${esc((e.name+' '+(e.muscle_group||'')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''))}"><input type="checkbox" name="ex" value="${e.id}"><span><b>${esc(e.name)}</b><small>${esc(e.muscle_group||'')}</small></span></label>`).join('')}</div><button>Añadir marcados</button></form>`);
+          try{const dose=JSON.parse(localStorage.getItem('vm_manydose')||'null');if(dose)Object.entries(dose).forEach(([k,v])=>{const i=m.querySelector(`[name=${k}]`);if(i)i.value=v})}catch(e){}
+          m.querySelector('#manyq').oninput=ev=>{const q=ev.target.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');m.querySelectorAll('.manyrow').forEach(r=>r.hidden=q&&!r.dataset.q.includes(q))};
+          m.querySelector('#manyf').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target),ids=f.getAll('ex');if(!ids.length)return toast('Marca al menos un ejercicio');try{localStorage.setItem('vm_manydose',JSON.stringify({sets:f.get('sets'),r1:f.get('r1'),r2:f.get('r2'),i1:f.get('i1'),i2:f.get('i2')}))}catch(e){} const start=Math.max(0,...d0.workout_exercises.map(y=>y.exercise_order));try{await ok(sb.from('workout_exercises').insert(ids.map((eid,i)=>({workout_day_id:d0.id,exercise_id:eid,exercise_order:start+i+1,sets:+f.get('sets')||3,track_mode:'reps',reps_min:+f.get('r1')||8,reps_max:+f.get('r2')||12,rir_min:+f.get('i1')||0,rir_max:+f.get('i2')||0,trainer_notes:' [[VM-REST:90]]'}))));m.remove();toast(`Añadidos ${ids.length} ejercicios`);route()}catch(er){console.error(er);toast('No se han podido añadir.')}};
           return;
         }
         if (a === 'addday') return dayForm();
@@ -1537,7 +1539,7 @@ const T = {
       const b=e.target.closest('[data-pay],[data-payedit]');if(!b)return;const cid=b.dataset.pay||b.dataset.payedit,c=cl.find(x=>x.id===cid),r=byId[cid]||{};
       if(b.dataset.pay){const m=modal(`<form id="payf"><h3>Registrar pago</h3><p class="muted">${esc(displayName(c))} · ${esc(monthName)}</p><label class="flab">Importe pagado (€)<input name="amt" type="number" step="0.01" min="0.01" required value="${r.expected_cents?Math.max(0,(r.expected_cents-(r.paid_cents||0))/100):''}"></label><label class="flab">Fecha<input name="date" type="date" required value="${today()}"></label><label class="flab">Método<select name="method">${['Bizum','Transferencia','Efectivo','Tarjeta','Otro'].map(x=>`<option ${r.method===x?'selected':''}>${x}</option>`).join('')}</select></label><label class="flab">Nota (opcional)<input name="note" maxlength="120" value="${esc(r.note||'')}"></label><button>Guardar pago</button></form>`);
         m.querySelector('#payf').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await saveRow({client_id:cid,expected_cents:r.expected_cents||Math.round(+f.get('amt')*100),paid_cents:(r.paid_cents||0)+Math.round(+f.get('amt')*100),due_date:r.due_date||null,paid_at:f.get('date'),method:f.get('method'),note:f.get('note').trim()||null});m.remove();toast('Pago registrado');route()}catch(er){console.error(er);toast('No se ha podido guardar el pago.')}};return}
-      const m=modal(`<form id="payf"><h3>Importe del mes</h3><p class="muted">${esc(displayName(c))} · ${esc(monthName)}</p><label class="flab">Importe esperado (€)<input name="exp" type="number" step="0.01" min="0" required value="${r.expected_cents?r.expected_cents/100:''}"></label><label class="flab">Fecha límite<input name="due" type="date" value="${r.due_date||first}"></label><label class="flab">Ya pagado (€)<input name="paid" type="number" step="0.01" min="0" value="${(r.paid_cents||0)/100}"></label><label class="flab">Nota (opcional)<input name="note" maxlength="120" value="${esc(r.note||'')}"></label><button>Guardar</button></form>`);
+      const m=modal(`<form id="payf"><h3>Importe del mes</h3><p class="muted">${esc(displayName(c))} · ${esc(monthName)}</p><label class="flab">Importe esperado (€)<input name="exp" type="number" step="0.01" min="0" required value="${r.expected_cents?r.expected_cents/100:(()=>{try{const all=JSON.parse(localStorage.getItem('vm_payments_'+me.id)||'[]').filter(x=>x.client_id===cid&&x.expected_cents).sort((a,b)=>a.month<b.month?1:-1);return all[0]?all[0].expected_cents/100:''}catch(e){return ''}})()}"></label><label class="flab">Fecha límite<input name="due" type="date" value="${r.due_date||first}"></label><label class="flab">Ya pagado (€)<input name="paid" type="number" step="0.01" min="0" value="${(r.paid_cents||0)/100}"></label><label class="flab">Nota (opcional)<input name="note" maxlength="120" value="${esc(r.note||'')}"></label><button>Guardar</button></form>`);
       m.querySelector('#payf').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await saveRow({client_id:cid,expected_cents:Math.round(+f.get('exp')*100),paid_cents:Math.round((+f.get('paid')||0)*100),due_date:f.get('due')||null,paid_at:r.paid_at||null,method:r.method||null,note:f.get('note').trim()||null});m.remove();toast('Guardado');route()}catch(er){console.error(er);toast('No se ha podido guardar.')}};
     };
   },
@@ -1579,8 +1581,8 @@ const T = {
       ok(sb.from('workout_sessions').select('id,completed_at,rpe,observations,workout_days(day_name,title)').eq('client_id', cid).eq('completed', true).order('completed_at', { ascending: false }).limit(60))
     ]);
     const rc = v => `hsl(${130 - (v - 1) * 13} 55% 85%)`;
-    html(`<a class="backlink" href="#/seg">← Seguimiento</a><div class="hero pf">${avatarOf(p)}<div><h2 class="segName">${esc(p.nombre + ' ' + p.apellidos)}</h2><small>${s.length >= 60 ? 'Últimas 60 sesiones' : s.length + ' ' + (s.length === 1 ? 'sesión registrada' : 'sesiones registradas')}${s[0] ? ` · última ${fd(s[0].completed_at)}` : ''}</small></div></div>
-     ${s.map(x => `<a class="card link" href="#/ver/${x.id}"><span class="rpe-dot" style="background:${rc(x.rpe)}">${x.rpe}</span><b>${fd(x.completed_at)}</b> · ${esc(x.workout_days.day_name + ' — ' + x.workout_days.title)}${x.observations ? `<p class="quote">“${esc(x.observations)}”</p>` : ''}</a>`).join('') || '<p class="muted">Aún no hay sesiones completadas.</p>'}`);
+    html(`<a class="backlink" href="#/seg">← Seguimiento</a><div class="hero pf">${avatarOf(p)}<div><h2 class="segName">${esc(p.nombre + ' ' + p.apellidos)}</h2><small>${s.length >= 60 ? 'Últimas 60 sesiones' : s.length + ' ' + (s.length === 1 ? 'sesión registrada' : 'sesiones registradas')}${s[0] ? ` · última ${fd(s[0].completed_at)}` : ''}</small></div></div><div class="clientactions"><a class="btn" href="#/c/${cid}/prog">Programar</a><a class="btn ghost clientprofile" href="#/c/${cid}/perfil">Ver perfil</a></div>
+     ${s.map(x => `<a class="card link" href="#/ver/${x.id}"><span class="rpe-dot" style="background:${rc(x.rpe)}">${x.rpe}</span><b>${fd(x.completed_at)}</b> · ${esc(x.workout_days.day_name + ' — ' + cleanTitle(x.workout_days))}${v74StripComments(x.observations) ? `<p class="quote">“${esc(stripMarkers(v74StripComments(x.observations)))}”</p>` : ''}</a>`).join('') || '<p class="muted">Aún no hay sesiones completadas.</p>'}`);
   },
   async ej(h) {
     const L = await ok(sb.from('exercises').select('*').order('muscle_group').order('name'));
@@ -1901,27 +1903,28 @@ const C = {
         .forEach(l => { if (parseVariant(l.variant).type === 'calentamiento') return; const k = l.workout_exercises.exercise_id + '_' + l.set_number; if (!(k in prev)) prev[k] = l; });
     } catch (er) { console.error(er); }
     const prevTxt = (x, n) => { const l = prev[x.exercise_id + '_' + n]; if (!l) return ''; return x.track_mode === 'time' ? (l.duration_seconds ? 'Última: ' + fmtClock(l.duration_seconds) : '') : (l.weight != null && l.reps != null ? `Última: ${+l.weight} kg × ${l.reps}` : ''); };
+    const prevBtn=(x,n)=>{const l=prev[x.exercise_id+'_'+n];return l&&x.track_mode!=='time'&&l.weight!=null&&l.reps!=null?`<button type="button" class="prevuse" data-useprev="${x.id}_${n}" data-w="${+l.weight}" data-r="${l.reps}">Usar última · ${+l.weight} kg × ${l.reps}</button>`:''};
     const lg = (x, n) => s?.set_logs.find(l => l.workout_exercise_id === x.id && l.set_number === n);
     const lgT = (x, n) => lg(x, n)?.duration_seconds;
     const lgV = x2 => parseVariant(s?.set_logs.find(l => l.workout_exercise_id === x2.id)?.variant).base;
     const lgType = (x2, n) => parseVariant(lg(x2, n)?.variant).type;
     const lgSub = x2 => { const pv = parseVariant(s?.set_logs.find(l => l.workout_exercise_id === x2.id)?.variant); return pv; };
     const nr = x => Math.max(x.sets, ...(s?.set_logs || []).filter(l => l.workout_exercise_id === x.id).map(l => l.set_number));
-    const step = (name, val, ph, delta, lab) => `<div class="step"><span class="steplab">${ph === 'kg' ? 'KG' : 'REPS'}</span><div class="stepin"><button type="button" class="stepb" data-step="${-delta}" data-for="${name}" aria-label="Quitar ${lab}">−</button><input name="${name}" inputmode="${delta === 1 ? 'numeric' : 'decimal'}" placeholder="${ph}" value="${val}" aria-label="${lab}"><button type="button" class="stepb" data-step="${delta}" data-for="${name}" aria-label="Añadir ${lab}">+</button></div></div>`;
-    const exActions = x => `<div class="setactions">${cleanDesc(x.exercises.description) ? `<button type="button" class="actbtn act-info" data-info="${esc(cleanDesc(x.exercises.description))}"><span aria-hidden="true">ⓘ</span> Información</button>` : ''}${videoBtn(x.exercises.video_url, 'act-video')}<button type="button" class="actbtn act-last" data-last="${esc(x.exercise_id)}" data-sid="${esc(s?.id || '')}"><span aria-hidden="true">↺</span> Última serie</button></div>`;
+    const step = (name, val, ph, delta, lab) => `<div class="step"><span class="steplab">${ph === 'kg' ? 'KG' : 'REPS'}</span><div class="stepin"><button type="button" class="stepb" data-step="${-delta}" data-for="${name}" aria-label="Quitar ${lab}">−</button><input name="${name}" inputmode="${delta === 1 ? 'numeric' : 'decimal'}" placeholder="${ph}" value="${val}" aria-label="${lab}" enterkeyhint="done" onfocus="this.select()"><button type="button" class="stepb" data-step="${delta}" data-for="${name}" aria-label="Añadir ${lab}">+</button></div></div>`;
+    const exActions = x => `<div class="setactions exhelp">${cleanDesc(x.exercises.description) ? `<button type="button" class="actbtn act-info" data-name="${esc(x.exercises.name)}" data-info="${esc(cleanDesc(x.exercises.description))}"><span aria-hidden="true">ⓘ</span> Información</button>` : ''}${videoBtn(x.exercises.video_url, 'act-video')}<button type="button" class="actbtn act-last" data-last="${esc(x.exercise_id)}" data-sid="${esc(s?.id || '')}"><span aria-hidden="true">↺</span> Última serie</button></div>`;
     const sumBtn = (n, dn, val) => `<button type="button" class="setsummary" data-expand aria-expanded="false" aria-label="Serie ${n}${dn ? ', hecha' : ''}. Pulsa para desplegar"><span class="sumstate" aria-hidden="true">${dn ? '✓' : '○'}</span><span class="sumname">Serie ${n}</span><span class="sumbadge" aria-hidden="true">✓ Hecha</span><span class="sumval">${val}</span><span class="sumchev" aria-hidden="true">▾</span></button>`;
     /* v86: sin selector visible de tipo; el valor guardado (calentamiento/fallo) viaja intacto en el campo oculto */
     const typePicker = (x, n) => `<input type="hidden" name="ty_${x.id}_${n}" value="${lgType(x, n)}">`;
-    const repRow = (x, n) => { const l0 = lg(x, n), dn = !!(l0 && l0.weight != null && l0.reps != null), isBar = (lgV(x) ?? x.variant) === 'barra' || /barra/i.test(x.exercises.name); return `<div data-setn="${n}" class="setrow${dn ? ' done' : ''}">${sumBtn(n, dn, `${l0?.weight ?? '—'} kg × ${l0?.reps ?? '—'}`)}<div class="setedit"><div class="setlab">${prevTxt(x, n) ? `<small class="prev">${prevTxt(x, n)}</small>` : '<small class="prev prevnone">Sin registro anterior</small>'}</div>${step(`w_${x.id}_${n}`, l0?.weight ?? '', 'kg', 2.5, 'peso')}${step(`r_${x.id}_${n}`, l0?.reps ?? '', 'reps', 1, 'repeticiones')}${typePicker(x, n)}${exActions(x)}<button type="button" class="doneb${dn ? ' on' : ''}" data-doneset="${x.id}_${n}" aria-pressed="${dn}" aria-label="${dn ? 'Serie hecha; pulsa para desmarcar' : 'Serie pendiente; pulsa para completarla y empezar descanso'}">${dn ? '✓ Hecha' : '○ Hecha'}</button></div></div>`; };
-    const timeRow = (x, n) => { const key = `${x.id}_${n}`, done = lgT(x, n); return `<div data-setn="${n}" class="timerow${done ? ' done' : ''}">${sumBtn(n, !!done, fmtClock(done || x.duration_target))}<div class="setedit timeedit"><div class="setlab">${prevTxt(x, n) ? `<small class="prev">${prevTxt(x, n)}</small>` : '<small class="prev prevnone">Sin registro anterior</small>'}</div><span class="tcount" id="tc_${key}">${done ? fmtClock(done) + ' ✓' : fmtClock(x.duration_target)}</span><button type="button" class="sm ${done ? 'redo' : 'start'}" data-start="${key}" data-target="${x.duration_target}" aria-label="${done ? 'Repetir serie por tiempo' : 'Empezar serie por tiempo'}">${done ? '↺ Repetir' : '▶ Empezar'}</button>${typePicker(x, n)}${exActions(x)}<input type="hidden" name="t_${key}" value="${done ?? ''}"></div></div>`; };
+    const repRow = (x, n) => { const l0 = lg(x, n), dn = !!(l0 && l0.weight != null && l0.reps != null), isBar = (lgV(x) ?? x.variant) === 'barra' || /barra/i.test(x.exercises.name); return `<div data-setn="${n}" class="setrow${dn ? ' done' : ''}">${sumBtn(n, dn, `${l0?.weight ?? '—'} kg × ${l0?.reps ?? '—'}`)}<div class="setedit"><div class="setlab">${prevBtn(x,n)||(prevTxt(x, n) ? `<small class="prev">${prevTxt(x, n)}</small>` : '<small class="prev prevnone">Sin registro anterior</small>')}</div>${step(`w_${x.id}_${n}`, l0?.weight ?? '', 'kg', 2.5, 'peso')}${step(`r_${x.id}_${n}`, l0?.reps ?? '', 'reps', 1, 'repeticiones')}${typePicker(x, n)}<button type="button" class="doneb${dn ? ' on' : ''}" data-doneset="${x.id}_${n}" aria-pressed="${dn}" aria-label="${dn ? 'Serie hecha; pulsa para desmarcar' : 'Serie pendiente; pulsa para completarla y empezar descanso'}">${dn ? '✓ Hecha' : '○ Hecha'}</button></div></div>`; };
+    const timeRow = (x, n) => { const key = `${x.id}_${n}`, done = lgT(x, n); return `<div data-setn="${n}" class="timerow${done ? ' done' : ''}">${sumBtn(n, !!done, fmtClock(done || x.duration_target))}<div class="setedit timeedit"><div class="setlab">${prevTxt(x, n) ? `<small class="prev">${prevTxt(x, n)}</small>` : '<small class="prev prevnone">Sin registro anterior</small>'}</div><span class="tcount" id="tc_${key}">${done ? fmtClock(done) + ' ✓' : fmtClock(x.duration_target)}</span><button type="button" class="sm ${done ? 'redo' : 'start'}" data-start="${key}" data-target="${x.duration_target}" aria-label="${done ? 'Repetir serie por tiempo' : 'Empezar serie por tiempo'}">${done ? '↺ Repetir' : '▶ Empezar'}</button>${typePicker(x, n)}<input type="hidden" name="t_${key}" value="${done ?? ''}"></div></div>`; };
     const setBtns = x => `<div class="setbtns"><button type="button" class="ghost sm" data-addset="${x.id}">+ Serie</button><button type="button" class="ghost sm" data-rmset="${x.id}">− Serie</button></div>`;
     const vPicker = x2 => { const cur = lgV(x2) || x2.variant || '', sub = lgSub(x2); return `<div class="matwrap"><button type="button" class="vtoggle" data-vtoggle="${x2.id}" aria-expanded="false">Material · <b>${cur && VARIANTS[cur] ? VARIANTS[cur] : 'Sin especificar'}</b><span aria-hidden="true">▾</span></button><button type="button" class="vtoggle" data-sub="${x2.id}">¿Material ocupado? Cambiar</button><div class="vpick" hidden>${Object.entries(VARIANTS).map(([k, l]) => `<button type="button" class="vbtn ${cur === k ? 'on' : ''}" data-vset="${x2.id}" data-v="${k}">${l}</button>`).join('')}</div><input type="hidden" name="v_${x2.id}" value="${cur || ''}"><input type="hidden" name="sub_${x2.id}" value="${esc(sub.sub || '')}"><input type="hidden" name="subname_${x2.id}" value="${esc(sub.subName || '')}"><p class="subnote" data-subnote="${x2.id}" ${sub.sub || sub.subName ? '' : 'hidden'}>Sustituido por <b>${esc(sub.subName || lib.find(e => e.id === sub.sub)?.name || 'otro ejercicio')}</b> · <button type="button" class="linkbtn" data-unsub="${x2.id}">Deshacer</button></p></div>`; };
     const totSets = ex.reduce((a, x) => a + nr(x), 0);
-    html(`<div class="seswrap list"><a class="backlink" href="#/">← Inicio</a><div class="seshead"><small>${esc(d.day_name)}</small><h2>${esc(cleanTitle(d))}</h2><div class="sesprogrow"><span id="sesprogtext">0/${totSets} series</span><span>${ex.length} ejercicios</span>${s?.completed ? '<span>Editando sesión hecha</span>' : ''}</div><div class="sesprog" role="progressbar" aria-label="Series hechas" aria-valuemin="0" aria-valuemax="${totSets}" aria-valuenow="0" id="sesprogbar"><i id="sesprogfill"></i></div></div><div id="restbar" class="restbar" hidden role="timer" aria-label="Temporizador de descanso"><div class="resttop"><span class="restlab">${CLOCK_SVG} Descanso</span><b id="resttime">1:30</b><button type="button" class="restpause" data-restpause aria-label="Pausar descanso">${PAUSE_SVG}</button><button type="button" class="restx" data-restcancel aria-label="Cerrar descanso">✕</button></div><div class="restprog"><i id="restprog"></i></div><div class="restchips">${[60, 90, 120, 180].map(s2 => `<button type="button" data-restsec="${s2}">${fmtClock(s2)}</button>`).join('')}<button type="button" data-restplus aria-label="Añadir 30 segundos">+30s</button></div></div>${s?.completed ? '<div class="card editnote">✏️ Estás editando una sesión ya completada (se puede hasta 3 días después).</div>' : ''}<form id="sf">
-     ${ex.map((x, xi) => x.track_mode === 'time' ? `<div class="card excard" data-excard="${xi}"><div class="exhead"><span class="exnum">${xi + 1}</span><div class="extitle"><b data-exname="${x.id}">${esc(x.exercises.name)}</b><small>${x.sets} × ${fmtTime(x.duration_target)}${x.exercises.muscle_group ? ' · ' + esc(x.exercises.muscle_group) : ''}</small></div></div>
+    html(`<div class="seswrap list"><a class="backlink" href="#/">← Inicio</a><div class="seshead"><small>${esc(d.day_name)}</small><h2>${esc(cleanTitle(d))}</h2><div class="sesprogrow"><span id="sesprogtext">0/${totSets} series</span><span>${ex.length} ejercicios</span>${s?.completed ? '<span>Editando sesión hecha</span>' : ''}</div><div class="sesprog" role="progressbar" aria-label="Series hechas" aria-valuemin="0" aria-valuemax="${totSets}" aria-valuenow="0" id="sesprogbar"><i id="sesprogfill"></i></div></div><div id="restbar" class="restbar" hidden role="timer" aria-label="Temporizador de descanso"><div class="resttop"><span class="restlab">${CLOCK_SVG} Descanso</span><b id="resttime">1:30</b><button type="button" class="restpause" data-restpause aria-label="Pausar descanso">${PAUSE_SVG}</button><button type="button" class="restx" data-restcancel aria-label="Saltar descanso">Saltar</button></div><div class="restprog"><i id="restprog"></i></div><div class="restchips">${[60, 90, 120, 180].map(s2 => `<button type="button" data-restsec="${s2}">${fmtClock(s2)}</button>`).join('')}<button type="button" data-restminus aria-label="Quitar 30 segundos">−30s</button><button type="button" data-restplus aria-label="Añadir 30 segundos">+30s</button></div></div>${s?.completed ? '<div class="card editnote">✏️ Estás editando una sesión ya completada (se puede hasta 3 días después).</div>' : ''}<form id="sf">
+     ${ex.map((x, xi) => x.track_mode === 'time' ? `<div class="card excard" data-excard="${xi}"><div class="exhead"><span class="exnum">${xi + 1}</span><div class="extitle"><b data-exname="${x.id}">${esc(x.exercises.name)}</b><small>${x.sets} × ${fmtTime(x.duration_target)}${x.exercises.muscle_group ? ' · ' + esc(x.exercises.muscle_group) : ''}</small></div></div>${exActions(x)}
       ${cleanNote(x) ? `<p class="quote">${esc(cleanNote(x))}</p>` : ''}${vPicker(x)}
       <div class="sets" data-x="${x.id}">${Array.from({ length: nr(x) }, (_, i) => timeRow(x, i + 1)).join('')}</div>${setBtns(x)}</div>`
-       : `<div class="card excard" data-excard="${xi}"><div class="exhead"><span class="exnum">${xi + 1}</span><div class="extitle"><b data-exname="${x.id}">${esc(x.exercises.name)}</b><small>${x.sets} × ${x.reps_min}–${x.reps_max} reps · RIR ${x.rir_min}–${x.rir_max}${loadOf(x) ? ' · Objetivo ' + fmtKg(loadOf(x)) + ' kg' : ''}${x.exercises.muscle_group ? ' · ' + esc(x.exercises.muscle_group) : ''}</small></div></div>
+       : `<div class="card excard" data-excard="${xi}"><div class="exhead"><span class="exnum">${xi + 1}</span><div class="extitle"><b data-exname="${x.id}">${esc(x.exercises.name)}</b><small>${x.sets} × ${x.reps_min}–${x.reps_max} reps · RIR ${x.rir_min}–${x.rir_max}${loadOf(x) ? ' · Objetivo ' + fmtKg(loadOf(x)) + ' kg' : ''}${x.exercises.muscle_group ? ' · ' + esc(x.exercises.muscle_group) : ''}</small></div></div>${exActions(x)}
       ${cleanNote(x) ? `<p class="quote">${esc(cleanNote(x))}</p>` : ''}${vPicker(x)}
       <div class="sets" data-x="${x.id}">${Array.from({ length: nr(x) }, (_, i) => repRow(x, i + 1)).join('')}</div>${setBtns(x)}</div>`).join('')}
      <div class="card endcard"><b>¿Cómo te has sentido?</b><div class="rpe">${Array.from({ length: 10 }, (_, i) => `<label><input type="radio" name="rpe" value="${i + 1}" ${s?.rpe === i + 1 ? 'checked' : ''}><span style="--h:${130 - i * 13}">${RPE[i][0]}<small>${i + 1}</small></span></label>`).join('')}</div><p id="rl" class="rl muted">${s?.rpe ? RPE[s.rpe - 1].join(' ') + ' (' + s.rpe + '/10)' : 'Toca cómo ha sido de duro'}</p></div>
@@ -1981,7 +1984,7 @@ const C = {
       const xi = cards().indexOf(card), n = +row.dataset.setn;
       if (xi === curEx && n === curSet) collapseSet(); else expandSet(xi, n, false);
     });
-    const initList = () => { curEx = -1; curSet = 0; paintList(); };
+    const initList = () => { const all=ex.flatMap((x,xi)=>rowsIn(xi).map(r=>({xi,n:+r.dataset.setn,dn:r.classList.contains('done')}))); const nxt=all.find(a=>!a.dn); if(nxt){curEx=nxt.xi;curSet=nxt.n}else{curEx=-1;curSet=0} paintList(); };
     sf.addEventListener('input', e => {
       const t = e.target, m = t.name && t.name.match(/^([wr])_([^_]+)_(\d+)$/); if (!m) return; t.dataset.auto = '0';
       for (let n = +m[3] + 1; n <= 20; n++) { const o = sf.elements[`${m[1]}_${m[2]}_${n}`]; if (!o) break; if (o.value === '' || o.dataset.auto === '1') { o.value = t.value; o.dataset.auto = '1'; } }
@@ -2028,6 +2031,7 @@ const C = {
     if (rb0) rb0.addEventListener('click', e => {
       if (e.target.closest('[data-restcancel]')) { stopRest(); return; }
       const rs = e.target.closest('[data-restsec]'); if (rs) { startRest(+rs.dataset.restsec); return; }
+      if (e.target.closest('[data-restminus]')) { restDur=Math.max(5,restDur-30); if(restPaused){restLeft=Math.max(0,restLeft-30);paintRest(restLeft)}else{restEnd-=30000;restTick()} return; }
       if (e.target.closest('[data-restplus]')) { restDur += 30; if (restPaused) { restLeft += 30; paintRest(restLeft); } else { restEnd += 30000; restTick(); } return; }
       const pb = e.target.closest('[data-restpause]');
       if (pb) {
@@ -2042,7 +2046,7 @@ const C = {
       const tc = document.getElementById('tc_' + tkey); if (tc) tc.textContent = fmtClock(secs) + ' ✓';
       btn.textContent = '↺ Repetir'; btn.disabled = false; btn.classList.remove('start'); btn.classList.add('redo'); btn.setAttribute('aria-label', 'Repetir serie por tiempo');
       btn.closest('.timerow')?.classList.add('done');
-      updateSesProgress(); paintList(); save(); startRest(); setTimeout(advance, 450);
+      updateSesProgress(); paintList(); save(); startRest(exRest(ex.find(q=>q.id===tkey.split('_')[0])||{})); setTimeout(advance, 450);
     }
     const rowsOf = x => sf.querySelector(`.sets[data-x="${x.id}"]`).children.length;
     function addRow(x, n) {
@@ -2050,10 +2054,11 @@ const C = {
       if (x.track_mode !== 'time' && n > 1) ['w', 'r'].forEach(k => { const p = sf.elements[`${k}_${x.id}_${n - 1}`], o = sf.elements[`${k}_${x.id}_${n}`]; if (p && o && p.value && !o.value) { o.value = p.value; o.dataset.auto = '1'; } });
     }
     sf.addEventListener('click', e => {
+      const up=e.target.closest('[data-useprev]'); if(up){const [xid,nn]=up.dataset.useprev.split('_');[['w',up.dataset.w],['r',up.dataset.r]].forEach(([k,v])=>{const inp=sf.elements[`${k}_${xid}_${nn}`];if(inp){inp.value=v;inp.dispatchEvent(new Event('input',{bubbles:true}))}});save();toast('Última serie copiada');return;}
       const st = e.target.closest('[data-step]');
       if (st) { const inp = sf.elements[st.dataset.for]; if (inp) { if (!inp.value && +st.dataset.step < 0) return; const cur = parseFloat(String(inp.value).replace(',', '.')); const v = Math.max(0, Math.round(((Number.isFinite(cur) ? cur : 0) + (+st.dataset.step)) * 100) / 100); inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); } return; }
       const dn = e.target.closest('[data-doneset]');
-      if (dn) { const [xid, nn] = dn.dataset.doneset.split('_'), w = sf.elements[`w_${xid}_${nn}`], r = sf.elements[`r_${xid}_${nn}`]; if (!dn.classList.contains('on') && (w?.value==='' || r?.value==='')) { toast('Anota peso y repeticiones. Si es peso corporal, deja 0 kg.'); return; } dn.classList.toggle('on'); const on2 = dn.classList.contains('on'); dn.setAttribute('aria-pressed', on2); dn.textContent = on2 ? '✓ Hecha' : '○ Hecha'; dn.setAttribute('aria-label', on2 ? 'Serie hecha; pulsa para desmarcar' : 'Serie pendiente; pulsa para completarla y empezar descanso'); dn.closest('.setrow')?.classList.toggle('done', dn.classList.contains('on')); updateSesProgress(); paintList(); save(); if (on2) { startRest(); setTimeout(advance, 450); } return; }
+      if (dn) { const [xid, nn] = dn.dataset.doneset.split('_'), w = sf.elements[`w_${xid}_${nn}`], r = sf.elements[`r_${xid}_${nn}`]; if (!dn.classList.contains('on') && (w?.value==='' || r?.value==='')) { toast('Anota peso y repeticiones. Si es peso corporal, deja 0 kg.'); return; } dn.classList.toggle('on'); const on2 = dn.classList.contains('on'); dn.setAttribute('aria-pressed', on2); dn.textContent = on2 ? '✓ Hecha' : '○ Hecha'; dn.setAttribute('aria-label', on2 ? 'Serie hecha; pulsa para desmarcar' : 'Serie pendiente; pulsa para completarla y empezar descanso'); dn.closest('.setrow')?.classList.toggle('done', dn.classList.contains('on')); updateSesProgress(); paintList(); save(); if (on2) { startRest(exRest(ex.find(q=>q.id===xid)||{})); setTimeout(advance, 450); } return; }
       const as = e.target.closest('[data-addset]'), rm = e.target.closest('[data-rmset]');
       if (as || rm) {
         const xid = (as || rm).dataset.addset || (as || rm).dataset.rmset, x = ex.find(q => q.id === xid), cnt = rowsOf(x);
@@ -2186,7 +2191,7 @@ const C = {
       const rpe = +f.get('rpe'); if (!rows.length) bad = 'Registra al menos una serie.'; else if (!bad && !rpe) bad = 'Indica tu RPE (1–10).';
       const planned = ex.reduce((a, x) => a + rowsOf(x), 0);
       if (!bad && rows.length < planned && !confirm(`Has registrado ${rows.length} de ${planned} series. ¿Finalizar igualmente?`)) return;
-      if (bad) { E.textContent = bad; return; } E.textContent = '';
+      if (bad) { E.textContent = bad; (bad.includes('RPE')?document.querySelector('.endcard'):E).scrollIntoView({behavior:'smooth',block:'center'}); return; } E.textContent = '';
       const btn = ev.target.querySelector('.finishbar button'); btn.disabled = true; btn.textContent = 'Guardando...';
       const payload = { client_id: me.id, workout_day_id: d.id, started_at: s?.started_at || localStorage.getItem(startKey) || new Date().toISOString(), completed_at: s?.completed_at || new Date().toISOString(), rpe, observations: f.get('obs').trim() || null, rows, gone_ids: (s?.set_logs || []).filter(l => !rows.some(r => r.workout_exercise_id === l.workout_exercise_id && r.set_number === l.set_number)).map(l => l.id), queued_at: new Date().toISOString() };
       try {

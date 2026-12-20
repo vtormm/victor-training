@@ -1774,3 +1774,15 @@ a.card.segcard{display:block;margin:0;padding:18px;border-radius:18px;text-decor
 .wrow>.wnav:last-child{grid-area:next}
 .wleg{grid-area:leg;justify-content:center;margin-top:0;padding-bottom:0;border-bottom:0}
 @media(max-width:360px){.wdays{gap:8px}.wdi .wc{width:28px;height:28px;font-size:13px}.wdi small{font-size:12px}.wleg{font-size:12px;gap:4px 10px}}
+
+/* ===== v87 · entrenar rápido, entrenador sin perder sitio, cuadrados fuera ===== */
+.modx{position:sticky;top:0;float:right;width:44px;min-height:44px;margin:0 0 8px 8px;border-radius:50%;font-size:18px;z-index:2}
+.dcard,.endcard,.ccard,.tile,.card.link,.card.row.it{border-radius:18px!important}
+.seswrap.list .exhelp{margin:12px 0 4px}
+.seswrap.list .exhelp .actbtn,.seswrap.list .exhelp .vlnk{min-height:52px;font-size:13px;padding:8px 2px;border-radius:14px}
+.prevuse{width:auto;min-height:44px;margin:0;padding:8px 14px;border-radius:999px;background:#fef3c7;color:#92400e;border:2px solid #d97706;font-size:14px}
+:root[data-mode="dark"] .prevuse{background:#451a03;color:#fde68a;border-color:#f59e0b}
+.restx{width:auto!important;min-height:44px;padding:8px 12px}
+.tag.pay-pagado{background:#dcfce7!important;color:#14532d!important}.tag.pay-parcial{background:#fef3c7!important;color:#92400e!important}.tag.pay-vencido{background:#fee2e2!important;color:#991b1b!important}.tag.pay-pendiente{background:#dbeafe!important;color:#1e40af!important}
+@media(max-width:380px){.seswrap.list .setactions{grid-template-columns:1fr 1fr}.seswrap.list .setactions>*:last-child{grid-column:1/-1}.seswrap.list .setsummary{gap:8px;padding-inline:12px}}
+@media(max-width:360px){.sumbadge{display:none!important}.paytiles b,.payamounts b{white-space:normal;overflow-wrap:anywhere}}

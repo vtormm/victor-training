@@ -29,8 +29,8 @@ test('fallback local y SQL privado sin ejecutar',()=>{
  assert.match(sql,/grant update\(training_goal, training_days_per_week, training_place, equipment, limitations\)/);
 });
 
-test('versiones v86 alineadas',()=>{
- assert.match(app,/APP_VERSION = 86/);assert.equal(JSON.parse(read('version.json')).version,86);
- assert.match(read('index.html'),/app\.js\?v=86/);assert.match(read('index.html'),/MY=86/);
- assert.match(read('service-worker.js'),/vm-v86/);
+test('versiones v87 alineadas',()=>{
+ assert.match(app,/APP_VERSION = 87/);assert.equal(JSON.parse(read('version.json')).version,87);
+ assert.match(read('index.html'),/app\.js\?v=87/);assert.match(read('index.html'),/MY=87/);
+ assert.match(read('service-worker.js'),/vm-v87/);
 });
