@@ -46,8 +46,8 @@ test('botones en ficha y semana, compartir o descargar',()=>{
  assert.ok(!/trainer_payments|contact_phone|private_notes|phone_manual/.test(seg));
 });
 
-test('versiones v81 alineadas',()=>{
- assert.match(app,/APP_VERSION = 81/);assert.equal(JSON.parse(read('version.json')).version,81);
- assert.match(read('index.html'),/app\.js\?v=81/);assert.match(read('index.html'),/MY=81/);
- assert.match(read('service-worker.js'),/vm-v81/);
+test('versiones v82 alineadas',()=>{
+ assert.match(app,/APP_VERSION = 82/);assert.equal(JSON.parse(read('version.json')).version,82);
+ assert.match(read('index.html'),/app\.js\?v=82/);assert.match(read('index.html'),/MY=82/);
+ assert.match(read('service-worker.js'),/vm-v82/);
 });

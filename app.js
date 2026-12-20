@@ -1,4 +1,4 @@
-const APP_VERSION = 81, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 82, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fd = d => new Date(d).toLocaleDateString('es-ES', { timeZone: tz });
@@ -988,18 +988,33 @@ const TUTORIAL = `<div class="card tutcard"><div class="tuthead"><svg viewBox="0
  <details class="tut2"><summary>${tIc('user')}Perfil y la app en tu móvil<i class="chev"></i></summary><div><p>En <b>Perfil</b> puedes cambiar el aspecto de la app (fondo claro u oscuro y color), la figura de hombre o mujer que se ve en Ejercicios, leer esta ayuda, contactar con tu entrenador, ver la privacidad, descargar o borrar tus datos y cerrar sesión.</p><p>La app está pensada para usarse con una mano y sin hacer zoom: todo se toca con botones grandes. Cuando haya una versión nueva, se actualizará sola al abrirla; no tienes que hacer nada.</p></div></details></div>`;
 async function perfil() {
   const t = me.role === 'TRAINER';
+  let localClientData = {}; try { localClientData = JSON.parse(localStorage.getItem('vm_clientdata_' + me.id) || '{}'); } catch (e) {}
+  const cd = { contact_phone: me.contact_phone || localClientData.contact_phone || '', training_goal: me.training_goal || localClientData.training_goal || '',
+    training_days_per_week: me.training_days_per_week || localClientData.training_days_per_week || '', training_place: me.training_place || localClientData.training_place || '',
+    equipment: me.equipment || localClientData.equipment || '', limitations: me.limitations || localClientData.limitations || '' };
+  const cdCore = [cd.contact_phone, cd.training_goal, cd.training_days_per_week, cd.training_place].filter(v => String(v || '').trim()).length;
+  const cdComplete = cdCore === 4, cdMissing = 4 - cdCore;
+  const cdPhone = phoneDigits(cd.contact_phone), cdSummary = [
+    cd.training_goal ? `<b>${esc(cd.training_goal)}</b>` : '',
+    [cd.training_days_per_week ? `${esc(cd.training_days_per_week)} días/semana` : '', esc(cd.training_place)].filter(Boolean).join(' · '),
+    [cdPhone ? `Teléfono ···${esc(cdPhone.slice(-3))}` : '', cd.equipment ? `Material: ${esc(cd.equipment)}` : '', cd.limitations ? 'Limitaciones compartidas' : ''].filter(Boolean).join(' · ')
+  ].filter(Boolean);
   html(`<div class="pflist"><div class="hero pf"><div class="av" aria-hidden="true">${esc(((me.nombre[0] || '') + (me.apellidos[0] || '')).toUpperCase())}</div><div class="pfwho"><h2>${esc(me.nombre + ' ' + me.apellidos)}</h2><small>${esc(me.email)}</small><span class="pfrole">${t ? 'Entrenador' : 'Tu cuenta de entrenamiento'}</span></div></div>
    <div class="card pfcard"><h3 class="pftitle">Aspecto de la app</h3><p class="muted pfdesc">Elige el fondo y el color principal. Se guarda solo, al momento.</p><p class="pflab" id="pflab-fondo">Fondo</p><div class="segtab" role="group" aria-labelledby="pflab-fondo"><button type="button" class="segtabbtn ${normTheme(me.theme).startsWith('pro_') ? '' : 'on'}" data-tm="light" aria-pressed="${!normTheme(me.theme).startsWith('pro_')}">Claro</button><button type="button" class="segtabbtn ${normTheme(me.theme).startsWith('pro_') ? 'on' : ''}" data-tm="dark" aria-pressed="${normTheme(me.theme).startsWith('pro_')}">Oscuro</button></div><p class="pflab" id="pflab-color">Color principal</p><div class="sw" id="sw" role="group" aria-labelledby="pflab-color">${swatchesHtml(normTheme(me.theme))}</div></div>
    ${t ? '' : `<div class="card pfcard"><h3 class="pftitle">Figura de Ejercicios</h3><p class="muted pfdesc">La figura que se ve en la pestaña Ejercicios para mostrar los músculos que trabajas.</p><div class="segtab" role="group" aria-label="Figura"><button type="button" class="segtabbtn ${me.silueta === 'chica' ? '' : 'on'}" data-s="chico" aria-pressed="${me.silueta !== 'chica'}">Hombre</button><button type="button" class="segtabbtn ${me.silueta === 'chica' ? 'on' : ''}" data-s="chica" aria-pressed="${me.silueta === 'chica'}">Mujer</button></div></div>`}
-   ${t ? '' : `<div class="card pfcard"><h3 class="pftitle">Datos para tu entrenamiento</h3><p class="muted pfdesc">Opcional. Solo los ve Víctor, para contactarte y adaptar tu plan. No los ven otros clientes. Puedes dejarlos en blanco o borrarlos cuando quieras.</p>
-    <form id="clientdataform">
-     <label class="flab">Tu teléfono / WhatsApp<input name="phone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="Ej. 600 123 123" value="${esc(me.contact_phone || '')}"></label>
-     <label class="flab">Tu objetivo<input name="goal" maxlength="160" placeholder="Ej. perder grasa y ganar fuerza" value="${esc(me.training_goal || '')}"></label>
-     <label class="flab">Días que puedes entrenar por semana<input name="days" type="number" inputmode="numeric" min="1" max="7" placeholder="Ej. 5" value="${esc(me.training_days_per_week || '')}"></label>
-     <label class="flab">Dónde entrenas<input name="place" maxlength="120" placeholder="Ej. gimnasio, casa, parque" value="${esc(me.training_place || '')}"></label>
-     <label class="flab">Material que tienes<input name="equipment" maxlength="240" placeholder="Ej. máquinas, mancuernas, banda" value="${esc(me.equipment || '')}"></label>
-     <label class="flab">Lesiones o limitaciones que quieras compartir<textarea name="limitations" maxlength="500" rows="3" placeholder="Solo si quieres contarlo. Ej. me molesta el hombro derecho">${esc(me.limitations || '')}</textarea></label>
-     <button type="submit" class="pfbtn">Guardar mis datos</button>
+   ${t ? '' : `<div class="card pfcard clientdata" id="clientdatacard"><div class="clientdata-head"><h3 class="pftitle">Datos para tu entrenamiento</h3><span class="clientdata-badge ${cdComplete ? 'done' : ''}">${cdComplete ? 'Completo' : `${cdCore}/4`}</span></div>
+    <div class="clientdata-summary">${cdSummary.length ? cdSummary.map(x => `<p>${x}</p>`).join('') : '<p>Aún no has añadido tus datos.</p>'}
+     <p class="muted">${cdComplete ? 'Solo los ve Víctor.' : `Te ${cdMissing === 1 ? 'falta 1 dato básico' : `faltan ${cdMissing} datos básicos`} para adaptar mejor tu plan. Es opcional y solo los ve Víctor.`}</p></div>
+    <button type="button" id="clientdataedit" class="ghost pfbtn clientdata-toggle" aria-expanded="false" aria-controls="clientdataform">${cdComplete ? 'Editar datos' : 'Completar datos'}</button>
+    <form id="clientdataform" hidden>
+     <p class="muted pfdesc">Opcional. Solo los ve Víctor, para contactarte y adaptar tu plan. No los ven otros clientes. Puedes dejarlos en blanco o borrarlos cuando quieras.</p>
+     <label class="flab">Tu teléfono / WhatsApp<input name="phone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="Ej. 600 123 123" value="${esc(cd.contact_phone)}"></label>
+     <label class="flab">Tu objetivo<input name="goal" maxlength="160" placeholder="Ej. perder grasa y ganar fuerza" value="${esc(cd.training_goal)}"></label>
+     <label class="flab">Días que puedes entrenar por semana<input name="days" type="number" inputmode="numeric" min="1" max="7" placeholder="Ej. 5" value="${esc(cd.training_days_per_week)}"></label>
+     <label class="flab">Dónde entrenas<input name="place" maxlength="120" placeholder="Ej. gimnasio, casa, parque" value="${esc(cd.training_place)}"></label>
+     <label class="flab">Material que tienes<input name="equipment" maxlength="240" placeholder="Ej. máquinas, mancuernas, banda" value="${esc(cd.equipment)}"></label>
+     <label class="flab">Lesiones o limitaciones que quieras compartir<textarea name="limitations" maxlength="500" rows="3" placeholder="Solo si quieres contarlo. Ej. me molesta el hombro derecho">${esc(cd.limitations)}</textarea></label>
+     <div class="clientdata-actions"><button type="button" id="clientdatacancel" class="ghost pfbtn">Cancelar</button><button type="submit" class="pfbtn">Guardar mis datos</button></div>
     </form></div>`}
    ${t ? '' : TUTORIAL}
     ${t ? `<div class="card pfcard"><h3 class="pftitle">Tu contacto para clientes</h3><p class="muted pfdesc">El teléfono que verán tus clientes en su Perfil. Se guarda en tu cuenta, no en el código de la app.</p><label class="flab">Teléfono / WhatsApp<input id="myphone" inputmode="tel" autocomplete="tel" placeholder="Ej. 600 123 123" value="${esc(me.contact_phone || '')}"></label><button type="button" id="savephone" class="pfbtn">Guardar contacto</button></div>`
@@ -1041,16 +1056,21 @@ async function perfil() {
     catch (e) { console.error(e); toast('Aún no se puede guardar: falta ejecutar el SQL v73. Tu número no va en el código.'); }
     finally { sp.disabled = false; }
   };
-  const cdf = document.getElementById('clientdataform');
+  const cdf = document.getElementById('clientdataform'), cdEdit = document.getElementById('clientdataedit');
+  const setClientDataOpen = open => { if (!cdf || !cdEdit) return; cdf.hidden = !open; cdEdit.hidden = open; cdEdit.setAttribute('aria-expanded', String(open)); if (open) cdf.querySelector('input')?.focus({ preventScroll: true }); };
+  if (cdEdit) cdEdit.onclick = () => setClientDataOpen(true);
+  const cdCancel = document.getElementById('clientdatacancel');
+  if (cdCancel) cdCancel.onclick = () => { cdf.reset(); setClientDataOpen(false); cdEdit.focus({ preventScroll: true }); };
   if (cdf) cdf.onsubmit = async ev => {
     ev.preventDefault(); const f = new FormData(ev.target), btn = cdf.querySelector('button'); btn.disabled = true;
     const row = { contact_phone: phoneDigits(f.get('phone')) || null, training_goal: String(f.get('goal') || '').trim() || null,
       training_days_per_week: f.get('days') ? Math.min(7, Math.max(1, +f.get('days') || 0)) : null,
       training_place: String(f.get('place') || '').trim() || null, equipment: String(f.get('equipment') || '').trim() || null,
       limitations: String(f.get('limitations') || '').trim() || null };
-    try { await ok(sb.from('profiles').update(row).eq('id', me.id)); Object.assign(me, row); toast('Datos guardados. Solo los ve Víctor.'); }
-    catch (e) { console.error(e); try { localStorage.setItem('vm_clientdata_' + me.id, JSON.stringify(row)); } catch (er) {} Object.assign(me, row); toast('Guardado en este móvil; Víctor lo verá cuando se active el SQL v80.'); }
-    finally { btn.disabled = false; }
+    let msg = 'Datos guardados. Solo los ve Víctor.';
+    try { await ok(sb.from('profiles').update(row).eq('id', me.id)); try { localStorage.removeItem('vm_clientdata_' + me.id); } catch (er) {} }
+    catch (e) { console.error(e); try { localStorage.setItem('vm_clientdata_' + me.id, JSON.stringify(row)); } catch (er) {} msg = 'Guardado en este móvil; Víctor lo verá cuando se active el SQL v80.'; }
+    Object.assign(me, row); await perfil(); document.getElementById('clientdatacard')?.scrollIntoView({ block: 'center' }); toast(msg);
   };
   const cb = document.getElementById('contactbody');
   if (cb) (async () => {

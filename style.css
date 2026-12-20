@@ -1642,3 +1642,21 @@ a.card.link.histcard,:root[data-mode="dark"] a.card.link.histcard:not(.pend):not
 /* ===== v81 · Semana en PDF para WhatsApp ===== */
 .weekpdf .flab select{width:100%;min-height:52px;margin-top:6px}
 .weekpdfbtns{margin-top:12px}.weekpdfbtns button{flex:1;min-height:52px}
+
+
+/* ===== v82 · Datos del cliente resumidos en Perfil ===== */
+.pflist .clientdata-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pflist .clientdata-head .pftitle{margin:0}
+.clientdata-badge{flex:none;padding:5px 10px;border:1px solid var(--bd);border-radius:999px;background:var(--sf);color:var(--m);font-size:13px;font-weight:800}
+.clientdata-badge.done{background:#dcfce7;border-color:#86efac;color:#14532d}
+:root[data-mode="dark"] .clientdata-badge.done{background:#14532d;border-color:#166534;color:#dcfce7}
+.clientdata-summary{margin-top:10px}
+.clientdata-summary p{margin:3px 0;font-size:15.5px;line-height:1.45;overflow-wrap:anywhere}
+.clientdata-summary p.muted{margin-top:8px;font-size:14px;color:var(--m)}
+.pflist .clientdata-toggle{min-height:50px;margin-top:14px}
+#clientdataform[hidden],#clientdataedit[hidden]{display:none!important}
+#clientdataform{margin-top:14px}
+#clientdataform .pfdesc{margin-bottom:4px}
+.clientdata-actions{display:flex;gap:10px;margin-top:14px}
+.clientdata-actions .pfbtn{flex:1;margin:0;min-height:54px}
+@media(max-width:360px){.clientdata-actions{flex-direction:column-reverse}}
