@@ -1682,3 +1682,27 @@ nav a span{overflow:visible;text-overflow:clip;white-space:nowrap}
 .avedit{width:32px;height:32px;min-width:32px;aspect-ratio:1;border-radius:50%;padding:0;line-height:1;flex:none}
 .pdfopen{width:100%;min-height:56px;display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:14px;margin-top:12px}
 @media(max-width:390px){nav a{font-size:10px}.paytiles .tile b{font-size:17px!important}}
+
+/* ===== v84 · Clientes claro: Programar / Ver perfil, bordes del tema ===== */
+:root{--themelin:color-mix(in srgb,var(--b) 55%,var(--bd))}
+.sechead{border-top:3px solid var(--b);padding-top:16px}
+.sechead h3{display:flex;align-items:center;gap:10px}
+.sechead h3::before{content:"";width:10px;height:26px;border-radius:99px;background:var(--b);flex:none}
+.card,.tile,.ccard,.excard,.dcard,.endcard,.mod,.pflist>.card,.clientfile{border:1.5px solid var(--themelin)!important}
+.card.pend,.card.done,body[data-role=TRAINER] .card.pend{border-left:5px solid var(--b)!important}
+.clienttools{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
+.clienttools button,.clienttools .btn{min-height:54px;margin:0;display:flex;align-items:center;justify-content:center;border-radius:14px}
+.clientalerts{padding:6px 16px;margin:0 0 14px}
+.clientalerts summary{min-height:52px;display:flex;align-items:center;font-weight:800;cursor:pointer}
+.clientalerts p{margin:0 0 10px;color:var(--m)}
+.clientlist{display:grid;gap:14px}
+.clientcard{margin:0;padding:18px;border-radius:18px}
+.clientcard-status{margin:12px 0 2px;font-size:16.5px;font-weight:700}
+.clientcard-next{margin:0;color:var(--m);font-size:15px;line-height:1.45}
+.clientactions{display:grid;grid-template-columns:1.35fr 1fr;gap:10px;margin-top:16px}
+.clientactions .btn{min-height:56px;margin:0;display:flex;align-items:center;justify-content:center;border-radius:14px;font-size:17px}
+.clientactions .clientprofile{border:1.5px solid var(--themelin)}
+.clienttabs{position:sticky;top:8px;z-index:4;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;margin:14px 0 4px;background:var(--card);border:1.5px solid var(--themelin);border-radius:16px}
+.clienttabs a{min-height:52px;display:flex;align-items:center;justify-content:center;border-radius:12px;text-decoration:none;color:var(--m);font-weight:800;font-size:16.5px}
+.clienttabs a.on{background:var(--b);color:#fff}
+@media(max-width:360px){.clienttools{grid-template-columns:1fr}.clientactions{grid-template-columns:1fr 1fr}}

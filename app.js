@@ -1,4 +1,4 @@
-const APP_VERSION = 83, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 84, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fd = d => new Date(d).toLocaleDateString('es-ES', { timeZone: tz });
@@ -1260,18 +1260,23 @@ const T = {
       ok(sb.from('profiles').select('id,nombre,apellidos,email,client_color,client_emoji').eq('trainer_id', me.id).order('nombre')),
       ok(sb.from('workout_weeks').select('id,client_id,week_number,week_start,workout_days(id,day_name,title,day_order)')),
       allRows(() => sb.from('workout_sessions').select('client_id,workout_day_id,completed_at,rpe,workout_days(day_name,title)').eq('completed', true).order('completed_at', { ascending: false }))]);
-    const wkMon = monday(today());
-    const panel = cl.map(c => { const cws = ws.filter(w => w.client_id === c.id), my = ses.filter(x => x.client_id === c.id);
+    const alerts = cl.map(c => { const cws = ws.filter(w => w.client_id === c.id), my = ses.filter(x => x.client_id === c.id);
       const wk = cws.find(w => String(w.week_start).slice(0, 10) <= today() && today() <= dAdd(String(w.week_start).slice(0, 10), 6));
-      return { c, wk, cp: v74Compliance(wk, my, today()) }; });
-    const panelHtml = cl.length ? `<div class="card v74card"><div class="row"><h3>Esta semana</h3><a href="#/seg">Resumen semanal ›</a></div>
-     ${panel.map(({ c, wk, cp }) => `<a class="v74prow" href="#/c/${c.id}"><span>${tagBadge(c)}<b>${esc(displayName(c))}</b></span><span class="muted">${!wk ? 'Sin semana programada' : `${cp.done}/${cp.planned} sesiones${cp.missed ? ` · <b class="neg">perdidas ${cp.missed}</b>` : ''}${cp.rpeAvg ? ` · RPE medio ${fmtKg(cp.rpeAvg)}` : ''} · ${cp.missed ? '⚠ no cumplió todo' : cp.due && cp.done >= cp.due ? '✓ al día' : 'en curso'}`}</span></a>`).join('')}</div>` : '';
-    html(`<h2>Hola, ${esc(me.nombre)}</h2>${secHead('Resumen de la semana','Quién va al día y quién necesita un toque.')}${panelHtml}${secHead('Mis clientes','Toca un cliente para programar y seguir su semana.')}<div class="row"><h3>Clientes</h3><button id="inv">+ Invitar</button></div>
+      const cp = v74Compliance(wk, my, today());
+      return !wk ? `${displayName(c)}: sin semana programada` : cp.missed ? `${displayName(c)}: ${cp.missed} sesión(es) perdida(s)` : ''; }).filter(Boolean);
+    html(`<h2>Hola, ${esc(me.nombre)}</h2>
+     ${secHead('Clientes','Programar para crear su semana. Ver perfil para contacto, pago y datos.')}
+     <div class="clienttools"><button id="inv">+ Invitar cliente</button><a class="btn ghost" href="#/seg">Resumen semanal</a></div>
+     ${alerts.length ? `<details class="card clientalerts"><summary>⚠ Necesitan un toque (${alerts.length})</summary>${alerts.map(a => `<p>${esc(a)}</p>`).join('')}</details>` : ''}
+     <div class="clientlist">
      ${cl.map(c => {
        const cws = ws.filter(w => w.client_id === c.id), my = ses.filter(s => s.client_id === c.id), st = stat(cws, my), ad = adherence(cws, my);
-       return `<a class="card link clientcard" href="#/c/${c.id}"><div class="row clientcard-head"><span class="clientcard-name">${tagBadge(c)}<b>${esc(displayName(c))}</b></span>${ad.pct !== null ? `<span class="tag clientcard-pct ${ad.pct < 70 ? 'neg' : ''}">${ad.pct}%${ad.streak >= 2 ? ' · 🔥' + ad.streak : ''}</span>` : ''}</div>${st.w ? `Semana ${st.w.week_number} · ${st.done}/${st.days.length} sesiones` : 'Sin programación'}
-        <br><small>Última: ${my[0] ? esc(dn(my[0].completed_at) + ' · ' + my[0].workout_days.title) : '—'}</small><br><small>Próxima: ${st.next ? esc(st.next.day_name + ' · ' + cleanTitle(st.next)) : '—'}</small></a>`;
-     }).join('') || '<div class="card empty"><b>Aún no tienes clientes</b>Pulsa “+ Invitar” y envía el enlace.</div>'}`);
+       return `<article class="card clientcard"><div class="clientcard-head"><span class="clientcard-name">${tagBadge(c)}<b>${esc(displayName(c))}</b></span>${ad.pct !== null ? `<span class="tag clientcard-pct ${ad.pct < 70 ? 'neg' : ''}">${ad.pct}%${ad.streak >= 2 ? ' · 🔥' + ad.streak : ''}</span>` : ''}</div>
+        <p class="clientcard-status">${st.w ? `Semana ${st.w.week_number} · ${st.done}/${st.days.length} sesiones hechas` : 'Sin programación todavía'}</p>
+        <p class="clientcard-next">${st.next ? `Próxima: ${esc(st.next.day_name + ' · ' + cleanTitle(st.next))}` : my[0] ? `Última: ${esc(dn(my[0].completed_at) + ' · ' + cleanTitle(my[0].workout_days))}` : 'Sin sesiones todavía'}</p>
+        <div class="clientactions"><a class="btn clientprog" href="#/c/${c.id}/prog">Programar</a><a class="btn ghost clientprofile" href="#/c/${c.id}/perfil">Ver perfil</a></div></article>`;
+     }).join('') || '<div class="card empty"><b>Aún no tienes clientes</b>Pulsa “+ Invitar cliente” y envía el enlace.</div>'}
+     </div>`);
     document.getElementById('inv').onclick = async ev => { const ib = ev.currentTarget; if (ib.disabled) return; ib.disabled = true;
       try {
         const r = await ok(sb.from('invitations').insert({ trainer_id: me.id }).select().single());
@@ -1282,7 +1287,7 @@ const T = {
     };
   },
   async c(h) {
-    const id = h[1]; if (h[2] === 'ej') return exView(id, '#/c/' + id);
+    const id = h[1]; if (h[2] === 'ej') return exView(id, '#/c/' + id + '/perfil'); const cmode = h[2] === 'perfil' ? 'perfil' : 'prog';
     const [p, ws, ses] = await Promise.all([
       ok(sb.from('profiles').select('*').eq('id', id).single()),
       ok(sb.from('workout_weeks').select('*,workout_days(id,day_name,title,day_order)').eq('client_id', id).order('week_number', { ascending: false })),
@@ -1345,6 +1350,7 @@ const T = {
       </details>
      </div>`;
     html(`<a class="backlink" href="#/">← Clientes</a><div class="hero pf"><div class="av" ${p.client_color ? `style="background:${CLIENT_TAGS[p.client_color]}"` : ''}>${p.client_emoji ? esc(p.client_emoji) : esc(ini)}<button class="avedit" data-a="tagedit" title="Identificar a este cliente">✏️</button></div><div><h2>${esc(p.nombre + ' ' + p.apellidos)}</h2><small>${esc(p.email)}</small></div></div>
+     <div class="clienttabs" role="tablist" aria-label="Apartados del cliente"><a role="tab" aria-selected="${cmode === 'prog'}" class="${cmode === 'prog' ? 'on' : ''}" href="#/c/${id}/prog">Programar</a><a role="tab" aria-selected="${cmode === 'perfil'}" class="${cmode === 'perfil' ? 'on' : ''}" href="#/c/${id}/perfil">Ver perfil</a></div>
      ${clientFileHtml}
      <div class="wsel">${ws.slice().reverse().map(w => `<a class="wp ${w.id === st.w?.id ? 'on' : ''}" href="#/c/${id}/s/${w.week_number}">S${w.week_number}${w.id === cw?.id ? '<i></i>' : ''}</a>`).join('')}</div>${ws.length ? '<small class="muted">● semana actual · toca una semana para verla arriba</small>' : ''}
      <div class="tiles"><div class="tile"><small>Semana${st.w && st.w.id === cw?.id ? ' · actual' : ''}</small><b>${st.w ? st.w.week_number : '—'}</b></div>
@@ -1365,6 +1371,15 @@ const T = {
      ${ws.map(w => `<div class="card row wkrow ${w.id === cw?.id ? 'cur' : ''}"><a class="grow" href="#/w/${w.id}"><div class="wkt1"><b>Semana ${w.week_number}</b>${w.id === cw?.id ? '<span class="tag">actual</span>' : ''}</div><small class="muted">${fdMes(w.week_start)} – ${fdMes(dAdd(w.week_start, 6))} · ${w.workout_days.length} ${w.workout_days.length === 1 ? 'día' : 'días'}</small></a><button class="sm ghost ic" data-del="${w.id}" title="Eliminar semana" aria-label="Eliminar semana">🗑</button></div>`).join('') || '<div class="card empty"><b>Sin semanas todavía</b>Crea la primera con “+ Semana”.</div>'}
      ${secHead('Sesiones recientes','Las últimas 10 sesiones completadas.')}<div class="row"><h3>📈 Sesiones</h3><a href="#/c/${id}/ej">📊 Progresión por ejercicio →</a></div>
      ${ses.slice(0,10).map(s => `<a class="card link" href="#/ver/${s.id}"><span class="rpe-dot" style="background:${rc(s.rpe)}">${s.rpe}</span><b>${fd(s.completed_at)}</b> · ${esc(s.workout_days.day_name + ' — ' + cleanTitle(s.workout_days))}${s.observations ? `<br><small class="muted">${esc(stripMarkers(s.observations).slice(0, 90))}</small>` : ''}</a>`).join('') || '<div class="card empty"><b>Sin sesiones completadas</b>Cuando entrene, aparecerán aquí.</div>'}`);
+    { /* v84: una pantalla por tarea, sin perder funciones */
+      const perfilSecs = ['Ficha del cliente', 'Cómo va', 'Sesiones recientes'];
+      let show = cmode === 'prog';
+      [...$app.children].forEach(el => {
+        if (el.classList.contains('sechead')) show = perfilSecs.includes(el.querySelector('h3')?.textContent) === (cmode === 'perfil');
+        else if (el.classList.contains('wsel') || el.classList.contains('tiles') || (el.tagName === 'SMALL' && el.textContent.includes('semana actual'))) show = cmode === 'prog';
+        if (!el.classList.contains('backlink') && !el.classList.contains('hero') && !el.classList.contains('clienttabs')) el.style.display = show ? '' : 'none';
+      });
+    }
     document.getElementById('clientfileform').onsubmit = async ev => {
       ev.preventDefault(); const f = new FormData(ev.target), btn = ev.target.querySelector('button'); btn.disabled = true;
       try { const alias = String(f.get('alias') || '').trim(); alias ? localStorage.setItem('vm_alias_' + me.id + '_' + id, alias) : localStorage.removeItem('vm_alias_' + me.id + '_' + id); } catch (e) {}
