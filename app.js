@@ -1,4 +1,4 @@
-const APP_VERSION = 84, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 85, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fd = d => new Date(d).toLocaleDateString('es-ES', { timeZone: tz });
@@ -1521,13 +1521,15 @@ const T = {
     const byId=Object.fromEntries(rows.map(r=>[r.client_id,r])), eur=v=>(+v||0).toLocaleString('es-ES',{style:'currency',currency:'EUR'});
     const exp=rows.reduce((a,r)=>a+(+r.expected_cents||0),0)/100, paid=rows.reduce((a,r)=>a+(+r.paid_cents||0),0)/100;
     const monthName=new Date(first+'T12:00:00').toLocaleDateString('es-ES',{month:'long',year:'numeric'});
+    const payRows=cl.map(c=>{const r=byId[c.id]||{},e=(+r.expected_cents||0)/100,pd=(+r.paid_cents||0)/100,st=e?payStatus(e,pd,r.due_date,today()):'Sin importe';return{c,r,e,pd,st}}).sort((a,b)=>({'Vencido':0,'Parcial':1,'Pendiente':2,'Sin importe':3,'Pagado':4}[a.st]-{'Vencido':0,'Parcial':1,'Pendiente':2,'Sin importe':3,'Pagado':4}[b.st]));
+    const nPaid=payRows.filter(x=>x.st==='Pagado').length,nPart=payRows.filter(x=>x.st==='Parcial').length,nDue=payRows.filter(x=>['Vencido','Pendiente'].includes(x.st)).length,pctPaid=exp?Math.min(100,Math.round(paid/exp*100)):0;
     html(`<h2>Pagos</h2><p class="muted">Solo lo ves tú. Apunta a mano quién ha pagado este mes; tus clientes no ven este apartado.</p>
      ${server?'':'<div class="card queuewarn">Por ahora, Pagos se guarda solo en este móvil.</div>'}
      <div class="paymonth"><button class="ghost" id="pmprev">‹ Anterior</button><b>${esc(monthName)}</b><button class="ghost" id="pmnext">Siguiente ›</button></div>
      ${secHead('Resumen del mes','Esperado, pagado y lo que falta.')}
-     <div class="tiles paytiles"><div class="tile"><small>Esperado</small><b>${eur(exp)}</b></div><div class="tile"><small>Pagado</small><b>${eur(paid)}</b></div><div class="tile"><small>Falta</small><b>${eur(Math.max(0,exp-paid))}</b></div></div>
-     ${secHead('Por cliente','Toca Registrar pago para apuntar un ingreso, aunque sea parcial.')}
-     ${cl.map(c=>{const r=byId[c.id]||{},e=(+r.expected_cents||0)/100,pd=(+r.paid_cents||0)/100,st=e?payStatus(e,pd,r.due_date,today()):'Sin importe';return `<div class="card paycard"><div class="row"><b>${esc(displayName(c))}</b><span class="tag pay-${st.toLowerCase()}">${st}</span></div><p class="muted">${e?`Esperado ${eur(e)} · Pagado ${eur(pd)} · Falta ${eur(Math.max(0,e-pd))}${r.due_date?' · Vence '+fd(r.due_date+'T12:00:00'):''}${r.paid_at?' · Último pago '+fd(r.paid_at+'T12:00:00'):''}${r.method?' · '+esc(r.method):''}`:'Aún sin importe para este mes.'}${r.note?'<br>'+esc(r.note):''}</p><div class="progact"><button data-pay="${c.id}">Registrar pago</button><button class="ghost" data-payedit="${c.id}">Importe / vencimiento</button></div></div>`}).join('')||'<div class="card empty"><b>Aún no tienes clientes</b>Cuando tengas clientes aparecerán aquí.</div>'}`);
+     <div class="card paysummary"><div class="paytiles"><div><small>Esperado</small><b>${eur(exp)}</b></div><div><small>Pagado</small><b>${eur(paid)}</b></div><div><small>Falta</small><b>${eur(Math.max(0,exp-paid))}</b></div></div><div class="paybar" role="progressbar" aria-valuenow="${pctPaid}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pctPaid}%"></i></div><p class="muted">${pctPaid}% cobrado · ${nPaid} pagado${nPaid===1?'':'s'} · ${nPart} parcial${nPart===1?'':'es'} · ${nDue} por pagar</p></div>
+     ${secHead('Por cliente','Primero quien falta por pagar. Toca Registrar pago aunque sea parcial.')}
+     <div class="paylist">${payRows.map(({c,r,e,pd,st})=>`<div class="card paycard"><div class="payhead"><b>${esc(displayName(c))}</b><span class="tag pay-${st.toLowerCase().replace(' ','-')}">${st}</span></div>${e?`<div class="payamounts"><span><small>Esperado</small><b>${eur(e)}</b></span><span><small>Pagado</small><b>${eur(pd)}</b></span><span><small>Falta</small><b>${eur(Math.max(0,e-pd))}</b></span></div><p class="muted paymeta">${r.due_date?'Vence '+fd(r.due_date+'T12:00:00'):''}${r.paid_at?' · Último pago '+fd(r.paid_at+'T12:00:00'):''}${r.method?' · '+esc(r.method):''}${r.note?'<br>'+esc(r.note):''}</p>`:'<p class="muted">Aún sin importe para este mes.</p>'}<div class="progact"><button data-pay="${c.id}">Registrar pago</button><button class="ghost" data-payedit="${c.id}">Importe / vencimiento</button></div></div>`).join('')||'<div class="card empty"><b>Aún no tienes clientes</b>Cuando tengas clientes aparecerán aquí.</div>'}</div>`);
     const shift=n=>{const d=new Date(first+'T12:00:00');d.setMonth(d.getMonth()+n);location.hash='#/pagos/'+d.toLocaleDateString('sv-SE').slice(0,7)};
     document.getElementById('pmprev').onclick=()=>shift(-1);document.getElementById('pmnext').onclick=()=>shift(1);
     const saveRow=async row=>{if(server){const ex=byId[row.client_id];if(ex?.id)await ok(sb.from('trainer_payments').update(row).eq('id',ex.id));else await ok(sb.from('trainer_payments').insert({trainer_id:me.id,month:first,...row}))}else{let all=[];try{all=JSON.parse(localStorage.getItem('vm_payments_'+me.id)||'[]')}catch(e){}all=all.filter(r=>!(r.client_id===row.client_id&&r.month===first));all.push({month:first,...row});localStorage.setItem('vm_payments_'+me.id,JSON.stringify(all))}};
@@ -1563,11 +1565,13 @@ const T = {
         return { c, wk, cp, vol, prs, ck, molestias };
       });
       const totDue = rows.reduce((a, r) => a + r.cp.due, 0), totDone = rows.reduce((a, r) => a + Math.min(r.cp.done, r.cp.due || r.cp.done), 0);
-      html(`<h2>Seguimiento</h2>
-       <div class="card v74card"><h3>Resumen de la semana · ${fdMes(wkMon)} – ${fdMes(wkEnd)}</h3>
-        <p class="muted">Cumplimiento: <b>${totDone}/${totDue}</b> sesiones debidas · Volumen total: <b>${Math.round(rows.reduce((a, r) => a + r.vol, 0)).toLocaleString('es-ES')} kg</b> · Récords (PR): <b>${rows.reduce((a, r) => a + r.prs.length, 0)}</b> · Check-ins: <b>${rows.filter(r => r.ck).length}/${cl.length}</b></p>
-        ${rows.map(r => `<a class="v74prow" href="#/seg/${r.c.id}"><span>${avatarOf(r.c)}<b>${esc(displayName(r.c))}</b></span><span class="muted">${!r.wk ? 'Sin semana' : `${r.cp.done}/${r.cp.planned} sesiones${r.cp.missed ? ` · perdidas ${r.cp.missed}` : ''}${r.cp.rpeAvg ? ` · RPE ${fmtKg(r.cp.rpeAvg)}` : ''}`} · ${Math.round(r.vol).toLocaleString('es-ES')} kg${r.prs.length ? ` · PR: ${esc(r.prs.map(x => x.name + ' ' + x.w + '×' + x.r).join(', '))}` : ''}<br>${r.ck ? `Check-in: sueño ${r.ck.sleep}/5 · energía ${r.ck.energy}/5` : 'Sin check-in'}${r.molestias.length ? ` · ⚠ ${esc(r.molestias.join(' · '))}` : ''}</span></a>`).join('') || '<p class="muted">Aún no tienes clientes.</p>'}</div>
-       <div class="tiles cats">${cl.map(c => `<a class="tile clientTile" href="#/seg/${c.id}" ${c.client_color ? `style="border-top:4px solid ${CLIENT_TAGS[c.client_color]}"` : ''}>${avatarOf(c)}<b>${esc(displayName(c))}</b><small class="muted">${last[c.id] ? fd(last[c.id]) : 'Sin sesiones'}</small></a>`).join('')}</div>`);
+      const attn=r=>(r.molestias.length?0:r.cp.missed?1:!r.wk?2:!r.ck?3:4);
+      rows.sort((a,b)=>attn(a)-attn(b));
+      html(`<h2>Seguimiento</h2><p class="muted">Cómo va cada cliente esta semana, sin repetir la lista.</p>
+       ${secHead('Resumen de la semana',fdMes(wkMon)+' – '+fdMes(wkEnd))}
+       <div class="segtiles"><div class="tile"><small>Sesiones</small><b>${totDone}/${totDue}</b></div><div class="tile"><small>Check-ins</small><b>${rows.filter(r=>r.ck).length}/${cl.length}</b></div><div class="tile"><small>Récords</small><b>${rows.reduce((a,r)=>a+r.prs.length,0)}</b></div></div>
+       ${secHead('Por cliente','Primero quien necesita un toque: molestias, sesiones perdidas o sin check-in.')}
+       <div class="seglist">${rows.map(r=>`<a class="card segcard" href="#/seg/${r.c.id}"><span class="seghead">${avatarOf(r.c)}<span><b>${esc(displayName(r.c))}</b><small>${last[r.c.id]?'Última sesión '+fd(last[r.c.id]):'Sin sesiones todavía'}</small></span><span class="segchev">›</span></span><span class="segmetrics"><span><small>Sesiones</small><b>${r.wk?r.cp.done+'/'+r.cp.planned:'Sin semana'}</b></span><span><small>Check-in</small><b>${r.ck?'Hecho':'Falta'}</b></span><span><small>Volumen</small><b>${Math.round(r.vol).toLocaleString('es-ES')} kg</b></span></span>${r.cp.missed||r.molestias.length||r.prs.length?`<span class="segnotes">${r.cp.missed?`<em>Perdidas: ${r.cp.missed}</em>`:''}${r.molestias.length?`<em>⚠ ${esc(r.molestias.join(' · '))}</em>`:''}${r.prs.length?`<em>PR: ${esc(r.prs.map(x=>x.name+' '+x.w+'×'+x.r).join(', '))}</em>`:''}</span>`:''}</a>`).join('')||'<div class="card empty"><b>Aún no tienes clientes</b>Cuando tengas clientes aparecerán aquí.</div>'}</div>`);
       return;
     }
     const [p, s] = await Promise.all([
@@ -1587,7 +1591,7 @@ const T = {
     const key = h && h[1];
     if (!key) {
       const otros = L.filter(x => !x.category).length;
-      html(`<h2>Biblioteca de ejercicios</h2>${L.length ? '' : '<button id="sd">Cargar ejercicios básicos</button>'}
+      html(`<h2>Biblioteca de ejercicios</h2><p class="muted">Elige una categoría para ver, crear o editar ejercicios.</p>${L.length ? '' : '<button id="sd">Cargar ejercicios básicos</button>'}
        <div class="tiles cats">${Object.entries(CATS).map(([k, [n, c]]) => { const cnt = L.filter(x => x.category === k).length; return `<a class="tile catTile ${c}" href="#/ej/${k}"><b>${n}</b><small>${cnt} ejercicio${cnt === 1 ? '' : 's'}</small></a>`; }).join('')}${otros ? `<a class="tile catTile k-otro" href="#/ej/otros"><b>Sin categoría</b><small>${otros} ejercicios</small></a>` : ''}</div>`);
       const sd = document.getElementById('sd'); if (sd) sd.onclick = async () => { try { await ok(sb.rpc('seed_default_exercises')); route(); } catch (e) { console.error(e); toast('No se han podido cargar.'); } };
       return;
@@ -1611,7 +1615,7 @@ const T = {
   async bases() {
     const L = await ok(sb.from('session_templates').select('id,name,template_exercises(id)').order('name'));
     html(`<div class="row"><h2>Sesiones base</h2><button id="nb">+ Nueva</button></div><p class="muted">Plantillas para crear días rápido con “+ Día”. Al crear un día desde una, se copia: puedes cambiar series, reps y RIR de ese cliente sin tocar la base.</p>
-     ${L.map(t => `<a class="card link" href="#/base/${t.id}"><b>${esc(t.name)}</b> <small class="muted">· ${t.template_exercises.length} ejercicios</small></a>`).join('') || '<p class="muted">Aún no tienes sesiones base. Crea una con “+ Nueva” o desde un día con “Guardar como sesión base”.</p>'}`);
+     ${secHead('Tus sesiones base','Toca una para ver o cambiar sus ejercicios.')}<div class="baselist">${L.map(t => `<a class="card link basecard" href="#/base/${t.id}"><span><b>${esc(t.name)}</b><small>${t.template_exercises.length} ejercicio${t.template_exercises.length===1?'':'s'}</small></span><span class="segchev">›</span></a>`).join('')}</div> || '<p class="muted">Aún no tienes sesiones base. Crea una con “+ Nueva” o desde un día con “Guardar como sesión base”.</p>'}`);
     document.getElementById('nb').onclick = async () => {
       const nm = prompt('Nombre de la sesión base (ej. Pierna A)'); if (!nm || !nm.trim()) return;
       try { const t = await ok(sb.from('session_templates').insert({ trainer_id: me.id, name: nm.trim() }).select().single()); location.hash = '#/base/' + t.id; } catch (e) { console.error(e); toast('No se ha podido crear (¿nombre repetido?).'); }
@@ -1845,8 +1849,8 @@ const C = {
      ${secHead('Tu semana','Toca un día para ver su sesión o su descanso.')}
      ${st.w ? `${bar}${wk3}<div class="car" id="car">${items.map(x => x.html).join('')}</div><div class="dots" id="dots">${items.map((_, k) => `<i class="${k === 0 ? 'on' : ''}"></i>`).join('')}</div>` : '<div class="card">Tu entrenador aún no ha programado tu semana.</div>'}
      ${secHead('Cómo vas esta semana','Check-in breve para que Víctor ajuste tu plan.')}${reminderCardHtml(ses[0]?.completed_at)}${checkinCardHtml(cks.find(c => c.week_start === monday(today())))}
-     ${secHead('Tu volumen','El trabajo total de la semana, de un vistazo.')}${volumeCard(vol, st.w, ws)}
-     ${st.w ? `${secHead('Tus próximas sesiones','Lo que te queda por hacer esta semana.')}<div class="row"><h3>Sesiones pendientes</h3><a href="#/hist">Ver historial ›</a></div>${ps || '<p class="muted">No tienes sesiones pendientes esta semana. ¡Buen trabajo!</p>'}` : ''}`);
+     ${st.w ? `${secHead('Tus próximas sesiones','Lo que te queda por hacer esta semana.')}<div class="row"><h3>Sesiones pendientes</h3><a href="#/hist">Ver historial ›</a></div>${ps || '<p class="muted">No tienes sesiones pendientes esta semana. ¡Buen trabajo!</p>'}` : ''}
+     ${secHead('Tu volumen','El trabajo total de la semana, de un vistazo.')}${volumeCard(vol, st.w, ws)}`);
     const car = document.getElementById('car'), dots = document.getElementById('dots');
     if (car) {
       const cs = [...car.children], bt = [...document.querySelectorAll('.wdi')], tk = (items.find(x => x.wd === tdi) || items.find(x => !x.done && !x.rest) || items[0])?.key, target = document.getElementById('dc_' + tk) || cs[0];

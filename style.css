@@ -1706,3 +1706,37 @@ nav a span{overflow:visible;text-overflow:clip;white-space:nowrap}
 .clienttabs a{min-height:52px;display:flex;align-items:center;justify-content:center;border-radius:12px;text-decoration:none;color:var(--m);font-weight:800;font-size:16.5px}
 .clienttabs a.on{background:var(--b);color:#fff}
 @media(max-width:360px){.clienttools{grid-template-columns:1fr}.clientactions{grid-template-columns:1fr 1fr}}
+
+/* ===== v85 preview · separación, tarjetas del tema, sin cuadrados grises ===== */
+.wdays{gap:7px}.wrow{gap:4px}.wdi .wc{width:37px;height:37px}
+@media(max-width:360px){.wdays{gap:5px}.wdi .wc{width:34px;height:34px}}
+.tiles.cats{gap:12px}
+.tile.catTile,.tile.clientTile{background:var(--card)!important;border:1.5px solid var(--themelin)!important;border-radius:18px;padding:18px;min-height:104px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.tile.catTile b{font-size:19px;line-height:1.25}.tile.catTile small{font-size:14.5px;color:var(--m)}
+.baselist,.seglist,.paylist{display:grid;gap:12px}
+a.card.link.basecard{background:var(--card);border:1.5px solid var(--themelin);border-radius:18px;padding:18px;margin:0;min-height:72px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.basecard b{font-size:18px}.basecard small{display:block;color:var(--m);margin-top:3px;font-size:14.5px}
+.segtiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.segtiles .tile{padding:14px 10px;text-align:center;border-radius:18px}.segtiles .tile b{font-size:22px}
+a.card.segcard{display:block;margin:0;padding:18px;border-radius:18px;text-decoration:none;color:inherit}
+.seghead{display:flex;align-items:center;gap:12px}.seghead>span:nth-child(2){flex:1;min-width:0}
+.seghead b{font-size:18px;line-height:1.25;overflow-wrap:anywhere}.seghead small{display:block;color:var(--m);margin-top:2px}
+.segchev{font-size:28px;color:var(--b);font-weight:800;flex:none}
+.segmetrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.segmetrics>span{background:var(--sf);border:1px solid var(--themelin);border-radius:14px;padding:10px 8px;text-align:center}
+.segmetrics small{display:block;color:var(--m);font-size:12.5px}.segmetrics b{font-size:16px;overflow-wrap:anywhere}
+.segnotes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.segnotes em{font-style:normal;background:var(--sf);border:1px solid var(--themelin);border-radius:999px;padding:6px 10px;font-size:13.5px;font-weight:700}
+.paysummary{padding:18px;border-radius:18px}
+.paytiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.paytiles small{display:block;color:var(--m)}.paytiles b{font-size:20px;white-space:nowrap}
+.paybar{height:12px;border-radius:99px;background:var(--sf2);overflow:hidden;margin:16px 0 10px}
+.paybar i{display:block;height:100%;background:#22a55b;border-radius:99px}
+.paysummary p{margin:0}
+.paycard{margin:0;padding:18px;border-radius:18px}
+.payhead{display:flex;align-items:center;justify-content:space-between;gap:10px}.payhead b{font-size:18px;overflow-wrap:anywhere}
+.payamounts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.payamounts>span{background:var(--sf);border:1px solid var(--themelin);border-radius:14px;padding:10px 8px;text-align:center}
+.payamounts small{display:block;color:var(--m);font-size:12.5px}.payamounts b{white-space:nowrap}
+.paymeta{margin:12px 0 0}.pay-sin-importe{background:var(--sf);color:var(--m)}
+@media(max-width:360px){.paytiles b{font-size:17px}.segmetrics b{font-size:15px}}
