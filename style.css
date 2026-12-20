@@ -1004,3 +1004,59 @@ html{scroll-padding-bottom:216px}
 .crest{background:#e8f7ee}
 :root[data-mode="dark"] .crest{background:#0d2417}
 .cend{opacity:.85}
+
+/* ===== v66 · minimalismo + pulsación visible =====
+   Dirección aprobada por Víctor sobre maquetas: fondo limpio, un acento,
+   sin degradados ni sombras, jerarquía por tipografía y espacio, filas con
+   líneas finas. Y su detalle: al tocar cualquier botón o fila se nota la
+   pulsación (escala leve + oscurecimiento + anillo), 140 ms, sin desplazar
+   el layout y respetando prefers-reduced-motion. */
+:root{--bg:#fafafa;--card:#fff;--border:#e5e7eb;--m:#5b6472;--sf:#f3f4f6;--sf2:#eef0f3;--bd:#e5e7eb}
+body{background:var(--bg)!important;background-image:none!important}
+header#top{background:var(--bg)!important;color:var(--d);border-bottom:1px solid var(--bd);box-shadow:none}
+header .logo{background:transparent;color:var(--b);padding:6px 2px}
+header small{opacity:.65}
+.hero,.circuit .chead,.circuit.movilidad .chead{background:transparent!important;color:var(--d);border-radius:0;padding:8px 2px 14px;margin:6px 0 10px;border-bottom:1px solid var(--bd);box-shadow:none}
+.hero small,.hero p{opacity:.75}
+.hero .wk a{background:var(--sf);color:var(--d)}
+.card,.tile,.ccard,.excard,.dcard,.endcard,.mod{background:var(--card);border:1px solid var(--bd);border-radius:16px;box-shadow:none!important}
+.card{padding:16px;margin:12px 0}
+.tile{border-radius:16px}
+button,.btn{background:var(--b);background-image:none!important;box-shadow:none!important;border-radius:14px;min-height:48px}
+button.ghost{background:var(--sf);color:var(--d)}
+button.danger{background:#b91c1c}
+.cat,.ex.k-sup,.ex.k-inf,.ex.k-fun,.ex.k-ant,.ex.k-pos,.card.it{background:transparent;border-left:0;border-radius:0}
+.cat{border-bottom:1px solid var(--bd);padding:14px 2px 8px;font-weight:700}
+.card.pend,.card.done,body[data-role=TRAINER] .card.pend{background:var(--card);border-left:1px solid var(--bd)}
+.card.done{border-color:#bfe3cc}
+.chip{border-radius:999px;background:var(--sf)}
+.chip.done{background:#e4f5ea;color:#14532d}.chip.pend{background:var(--sf)}
+.bar{background:var(--sf2)}.bar i,.tile .bar i{background:#22a55b}
+nav{background:var(--card);border-top:1px solid var(--bd);box-shadow:none}
+.rpe span{background:var(--sf);border-radius:12px}
+.rpe input:checked+span{background:var(--b);color:#fff;outline:none}
+.rpe span small{color:inherit;opacity:.7}
+input,select,textarea{border-radius:12px}
+.cpose-none{background:var(--sf)}
+.crest{background:#eef7f1}
+:root[data-mode="dark"] .crest{background:#10241a}
+:root[data-mode="dark"] .chip.done{background:#123324;color:#bfe3cc}
+.swb{background-image:none!important}
+.splash,.sp-logo{box-shadow:none!important}
+
+/* Pulsación visible en todo lo tocable */
+button,.btn,a,.tile,.wdi,.segtabbtn,.swb,.rpe span,summary,[role="button"],.setrow,.srow,.exhead,.histweek,.clientTile,.catTile,.link{
+  -webkit-tap-highlight-color:transparent;
+  transition:transform .14s ease,filter .14s ease,background-color .14s ease,box-shadow .14s ease,opacity .14s ease}
+button:active,.btn:active,a:active,.tile:active,.wdi:active,.segtabbtn:active,.swb:active,
+.rpe label:active span,summary:active,[role="button"]:active,.setrow:active,.srow:active,
+.exhead:active,.histweek:active,.clientTile:active,.catTile:active,.link:active,nav a:active{
+  transform:scale(.96);filter:brightness(.88);box-shadow:0 0 0 3px var(--b) inset}
+button.ghost:active,.segtabbtn:active,.wdi:active,nav a:active,.tile:active,.link:active,.histweek:active{
+  filter:brightness(.94)}
+@media (prefers-reduced-motion:reduce){
+  button,.btn,a,.tile,.wdi,.segtabbtn,.swb,.rpe span,summary,[role="button"],.setrow,.srow,.exhead,.histweek,.clientTile,.catTile,.link{transition:filter .14s ease,background-color .14s ease,box-shadow .14s ease}
+  button:active,.btn:active,a:active,.tile:active,.wdi:active,.segtabbtn:active,.swb:active,
+  .rpe label:active span,summary:active,[role="button"]:active,.setrow:active,.srow:active,
+  .exhead:active,.histweek:active,.clientTile:active,.catTile:active,.link:active,nav a:active{transform:none}
+}
