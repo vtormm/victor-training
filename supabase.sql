@@ -388,3 +388,137 @@ alter table public.workout_days add column if not exists circuit_rounds int chec
 alter table public.workout_days add column if not exists circuit_round_rest int check (circuit_round_rest between 0 and 600);
 alter table public.workout_exercises add column if not exists rest_seconds int check (rest_seconds between 0 and 600);
 alter table public.template_exercises add column if not exists rest_seconds int check (rest_seconds between 0 and 600);
+
+-- ============ v73 · SEGURIDAD/RGPD/TIPOS DE SERIE (PENDIENTE de ejecutar) ============
+-- ⚠ NO ejecutado todavía. La app v73 funciona SIN este bloque con fallbacks:
+-- contacto vacío/configurable, solicitud y borrado avisan de que faltan por
+-- activar, y tipo de serie/sustitución viajan codificados en set_logs.variant.
+-- Ejecutar solo con copia previa, verificando lo [INFERIDO] y repitiendo la
+-- prueba RLS de dos clientes del README. Idempotente.
+alter table public.profiles add column if not exists consent_at timestamptz;
+alter table public.profiles add column if not exists contact_phone text
+  check (contact_phone is null or contact_phone ~ '^[0-9+ ]{9,20}$');
+revoke update on public.profiles from anon, authenticated;
+grant update(nombre,apellidos,theme,silueta,client_color,client_emoji,consent_at,contact_phone)
+  on public.profiles to authenticated;
+
+alter table public.set_logs add column if not exists set_type text not null default 'normal'
+  check (set_type in ('calentamiento','normal','fallo'));
+alter table public.set_logs add column if not exists exercise_id uuid
+  references public.exercises(id) on delete set null;
+create index if not exists set_logs_exercise_idx on public.set_logs(exercise_id);
+
+-- Solicitudes de acceso (registro sin invitación cerrado: solo solicitud)
+create table if not exists public.access_requests(
+  id uuid primary key default gen_random_uuid(),
+  nombre text not null check (length(trim(nombre)) between 1 and 80),
+  email text not null check (email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' and length(email)<=254),
+  mensaje text check (length(mensaje)<=500),
+  status text not null default 'pendiente' check (status in ('pendiente','aceptada','descartada')),
+  created_at timestamptz not null default now());
+create unique index if not exists access_requests_pending_email_idx
+  on public.access_requests(lower(email)) where status='pendiente';
+alter table public.access_requests enable row level security;
+-- App de un solo entrenador: solo el entrenador lee/gestiona solicitudes.
+-- Si algún día hay varios, añadir trainer_id y acotar estas políticas.
+drop policy if exists ar_tr on public.access_requests;
+create policy ar_tr on public.access_requests for select to authenticated using (public.is_trainer());
+drop policy if exists ar_tr_upd on public.access_requests;
+create policy ar_tr_upd on public.access_requests for update to authenticated
+  using (public.is_trainer()) with check (public.is_trainer());
+revoke insert, update, delete on public.access_requests from anon, authenticated;
+grant update(status) on public.access_requests to authenticated;
+
+create or replace function public.request_access(p_nombre text, p_email text, p_mensaje text default null)
+returns void language plpgsql security definer set search_path=public as $$
+begin
+  if length(trim(coalesce(p_nombre,'')))<1 or length(trim(coalesce(p_email,'')))<3 then
+    raise exception 'Datos incompletos';
+  end if;
+  insert into access_requests(nombre,email,mensaje)
+  values(left(trim(p_nombre),80), left(lower(trim(p_email)),254), left(p_mensaje,500))
+  on conflict do nothing;
+end $$;
+
+-- Contacto del entrenador sin teléfono en el repo: solo para sus clientes
+create or replace function public.get_trainer_contact() returns jsonb
+language sql stable security definer set search_path=public as $$
+  select jsonb_build_object('phone', p.contact_phone, 'email', p.email)
+  from profiles p
+  where p.id = coalesce(public.my_trainer(), auth.uid()) and p.role='TRAINER'
+$$;
+
+-- Borrado RGPD de la propia cuenta (la app exige escribir BORRAR)
+create or replace function public.delete_my_account() returns void
+language plpgsql security definer set search_path=public as $$
+begin
+  if auth.uid() is null then raise exception 'No permitido'; end if;
+  if exists(select 1 from profiles where trainer_id=auth.uid()) then
+    raise exception 'Tienes clientes asignados: reasígnalos antes de borrar tu cuenta';
+  end if;
+  delete from invitations where used_by=auth.uid();
+  delete from auth.users where id=auth.uid(); -- cascada: perfil y registros
+end $$;
+
+-- Consentimiento recogido en el registro (metadata de Auth)
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path=public as $$
+begin
+  insert into public.profiles(id,email,nombre,apellidos,consent_at)
+  values(new.id,new.email,left(coalesce(new.raw_user_meta_data->>'nombre',''),80),
+         left(coalesce(new.raw_user_meta_data->>'apellidos',''),120),
+         nullif(new.raw_user_meta_data->>'consent_at','')::timestamptz);
+  return new;
+end $$;
+
+-- save_session v73: persiste set_type y ejercicio sustituido (exercise_id),
+-- validando que la sustitución es un ejercicio de su entrenador.
+create or replace function public.save_session(
+  p_day uuid, p_rpe int, p_obs text, p_rows jsonb,
+  p_started_at timestamptz default now(), p_completed_at timestamptz default now()
+) returns uuid language plpgsql security definer set search_path=public as $$
+declare sid uuid; r jsonb; sub uuid;
+begin
+  if auth.uid() is null or public.client_of_day(p_day) is distinct from auth.uid() then
+    raise exception 'No permitido';
+  end if;
+  if p_rpe is null or p_rpe not between 1 and 10 then raise exception 'RPE no válido'; end if;
+  if p_rows is null or jsonb_typeof(p_rows)<>'array' or jsonb_array_length(p_rows)=0 then
+    raise exception 'Sin series';
+  end if;
+  insert into workout_sessions(client_id,workout_day_id,started_at,completed_at,rpe,observations,completed)
+  values(auth.uid(),p_day,coalesce(p_started_at,now()),coalesce(p_completed_at,now()),p_rpe,left(p_obs,2000),true)
+  on conflict (client_id,workout_day_id) do update
+    set completed_at=excluded.completed_at, rpe=excluded.rpe,
+        observations=excluded.observations, completed=true
+  returning id into sid;
+  for r in select * from jsonb_array_elements(p_rows) loop
+    if public.client_of_wex((r->>'workout_exercise_id')::uuid) is distinct from auth.uid() then
+      raise exception 'Ejercicio no permitido';
+    end if;
+    sub := nullif(r->>'exercise_id','')::uuid;
+    if sub is not null and not exists(
+      select 1 from exercises e where e.id=sub and e.trainer_id=public.my_trainer()) then
+      raise exception 'Sustitución no permitida';
+    end if;
+    insert into set_logs(session_id,workout_exercise_id,set_number,weight,reps,duration_seconds,variant,set_type,exercise_id)
+    values(sid,(r->>'workout_exercise_id')::uuid,(r->>'set_number')::int,
+           (r->>'weight')::numeric,(r->>'reps')::int,(r->>'duration_seconds')::int,r->>'variant',
+           coalesce(nullif(r->>'set_type',''),'normal'), sub)
+    on conflict (session_id,workout_exercise_id,set_number) do update
+      set weight=excluded.weight, reps=excluded.reps,
+          duration_seconds=excluded.duration_seconds, variant=excluded.variant,
+          set_type=excluded.set_type, exercise_id=excluded.exercise_id;
+  end loop;
+  delete from set_logs l where l.session_id=sid and not exists(
+    select 1 from jsonb_array_elements(p_rows) x
+    where (x->>'workout_exercise_id')::uuid=l.workout_exercise_id
+      and (x->>'set_number')::int=l.set_number);
+  return sid;
+end $$;
+
+revoke execute on function public.request_access(text,text,text),
+  public.get_trainer_contact(), public.delete_my_account() from public;
+grant execute on function public.request_access(text,text,text) to anon, authenticated;
+grant execute on function public.get_trainer_contact(), public.delete_my_account() to authenticated;
+revoke execute on function public.get_trainer_contact(), public.delete_my_account() from anon;

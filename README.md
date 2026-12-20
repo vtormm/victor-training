@@ -32,7 +32,7 @@ Si algún resultado contiene datos de B o el cambio de rol funciona, no la uses 
 
 ## Notas
 - Cambios respecto a tu spec: `target_rir` se divide en `rir_min`/`rir_max`; hay una sesión por día programado (evita duplicados); la asignación es por invitación (opción B) vía función `accept_invitation`.
-- Fechas en `Europe/Madrid`. Los datos de salud/entrenamiento de clientes reales están sujetos al RGPD: añade política de privacidad y consentimiento.
+- Fechas en `Europe/Madrid`. Privacidad en lenguaje llano en la app (Perfil) y en `PRIVACIDAD.md`, pendiente de revisión legal antes de captar clientes fuera del círculo actual.
 - Para poner la app en otra URL, revisa el paso 7.
 - Sin cobertura: la app arranca desde caché y finalizar una sesión la deja en cola en el móvil; se sincroniza sola al volver la red.
 
@@ -44,3 +44,27 @@ El cliente ve un reproductor paso a paso con el avatar de Víctor alternando
 pose de inicio/final (ver `poses/README.md`). Sin ejecutar el SQL nuevo, la
 configuración viaja en marcadores compatibles; las columnas documentadas al
 final de `supabase.sql` quedan pendientes de migración con copia previa.
+
+
+## v73 · seguridad, RGPD y entrenar con menos fricción
+- Sin teléfono personal en el repo: el contacto lo guarda el entrenador en su
+  Perfil (columna `contact_phone`, SQL v73 pendiente) y el cliente lo recibe
+  por la RPC `get_trainer_contact`. `config.js` admite un contacto configurable
+  vacío por defecto; no pongas ahí un número personal si el repo es público.
+- Registro solo por invitación. Sin invitación, «Quiero entrenar» es una
+  solicitud (RPC `request_access`, SQL v73 pendiente); hasta ejecutarlo, la app
+  lo dice claramente y no finge que se ha enviado.
+- RGPD en Perfil: privacidad en claro, consentimiento, descargar mis datos
+  (JSON) y borrar mi cuenta escribiendo BORRAR (RPC `delete_my_account`, SQL
+  v73 pendiente; sin ejecutar, avisa y no borra nada).
+- Entrenar: calculadora de discos por lado (barra 20/15/10), tipo de serie
+  calentamiento/normal/al fallo (el calentamiento no suma volumen ni PR),
+  récord personal discreto al finalizar y PR en Ejercicios, sustitución por
+  material ocupado con alternativas definidas por el entrenador (campo en
+  Ejercicios) o por patrón, y circuito con duración total, material y versión
+  fácil/exigente antes de empezar.
+- Persistencia compatible sin migración: tipo de serie y sustitución viajan
+  codificados en `set_logs.variant` y como campos para el SQL v73
+  (`set_type`, `exercise_id`), que queda **pendiente de ejecutar** con copia
+  previa y prueba RLS de dos clientes.
+- Pruebas con mocks (sin red ni datos reales): `node --test tests/v73.test.mjs`.
