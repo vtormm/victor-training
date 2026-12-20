@@ -5,13 +5,13 @@
 <meta name="theme-color" content="#1d4ed8"><link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon.svg">
 <script>try{var t=JSON.parse(localStorage.getItem("vm_theme")||"null");if(t){var r=document.documentElement;for(var k in t.v)r.style.setProperty(k,t.v[k]);if(t.d)r.dataset.mode="dark"}}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=73"></head>
+<link rel="stylesheet" href="style.css?v=74"></head>
 <body><div id="splash" role="status" aria-label="Cargando"><div class="sp-logo">VM</div><div class="sp-name">Víctor Martínez</div><div class="sp-tag">Entrenamiento · Salud · Rendimiento</div><div class="sp-bar"><i></i></div></div><script>setTimeout(function(){var s=document.getElementById("splash");if(s)s.classList.add("out")},8000)</script><header id="top" style="display:none"><span class="logo">VM</span><div class="hb"><b>Víctor Martínez</b><small>Entrenamiento · Salud · Rendimiento</small></div><a class="hp" href="#/perfil" aria-label="Perfil"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></a></header><main id="app"><p class="c muted">Cargando...</p></main><nav id="nav" style="display:none"></nav>
-<script src="supabase.js?v=73"></script><!-- Supabase JS 2.45.4 en local: la app arranca sin cobertura -->
-<script src="config.js"></script><script src="poses.js?v=73"></script><script src="sil.js?v=73"></script><script src="app.js?v=73"></script><script>
-/* v73 Actualización robusta: chequeo al abrir y al volver a primer plano.
+<script src="supabase.js?v=74"></script><!-- Supabase JS 2.45.4 en local: la app arranca sin cobertura -->
+<script src="config.js"></script><script src="poses.js?v=74"></script><script src="sil.js?v=74"></script><script src="app.js?v=74"></script><script>
+/* v74 Actualización robusta: chequeo al abrir y al volver a primer plano.
    Independiente de app.js: si app.js viejo/falla, esto sigue comprobando. */
-(function(){var MY=73,busy=false;
+(function(){var MY=74,busy=false;
 function overlay(){try{if(document.getElementById('vm-upd'))return;var d=document.createElement('div');d.id='vm-upd';d.textContent='Actualizando…';d.style.cssText='position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 18px;border-radius:999px;font:600 15px system-ui;z-index:9999;box-shadow:0 4px 16px rgba(0,0,0,.25)';(document.body||document.documentElement).appendChild(d)}catch(e){}}
 function reloadOnce(tag){try{var k='vm_upd_'+tag;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}overlay();setTimeout(function(){location.reload()},350)}
 function checkVersion(){if(busy)return;busy=true;fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){busy=false;if(j&&+j.version>MY)reloadOnce('v'+j.version)}).catch(function(){busy=false})}

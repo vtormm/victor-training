@@ -68,3 +68,38 @@ final de `supabase.sql` quedan pendientes de migración con copia previa.
   (`set_type`, `exercise_id`), que queda **pendiente de ejecutar** con copia
   previa y prueba RLS de dos clientes.
 - Pruebas con mocks (sin red ni datos reales): `node --test tests/v73.test.mjs`.
+
+## v74 · bucle entrenador↔cliente y progreso
+- **Copiar semana a otro cliente y mesociclo** (en la ficha del cliente):
+  repetir una semana o copiar las siguientes, 1–8 semanas, con progresión
+  editable por semana (+kg, +reps, +series), revisión antes de guardar y
+  confirmación expresa si la fecha destino ya tiene programación (nunca se
+  pisa sin confirmar). La carga objetivo se ve en la sesión («Objetivo X kg»)
+  y viaja en el marcador `[[VM-LOAD:kg]]`; con el SQL v74 también en
+  `target_weight`. Funciona sin migración.
+- **Panel entrenador**: en Clientes, «Esta semana» por cliente (hechas,
+  perdidas, RPE medio, al día o no); en Seguimiento, resumen semanal con
+  cumplimiento, volumen, PR, molestias y check-ins.
+- **Check-in semanal** del cliente (30 s: sueño, energía, molestias, peso
+  opcional), editable durante la semana; el entrenador lo ve en la ficha y
+  en el resumen. Sin migración viaja en `rest_checks` (`vmcheck:...`); tabla
+  definitiva `weekly_checkins` en el SQL v74 pendiente.
+- **Comentarios anclados** a sesión o ejercicio desde la sesión completada,
+  con respuesta del entrenador ahí mismo o por WhatsApp enlazado (sin
+  teléfono en el código: contacto configurable/RPC o selector de WhatsApp).
+  Sin migración, marcadores `[[VM-CMT|...]]` / `[[VM-REPLY|...]]`; tabla
+  definitiva `session_comments` en el SQL v74 pendiente.
+- **Recordatorio amable** si pasan X días sin entrenar (2/3/4/5/7 o
+  desactivado, en Perfil). Es **solo dentro de la app al abrirla**: no hay
+  notificaciones push (en PWA/iOS son frágiles); el canal real de aviso
+  sigue siendo WhatsApp. La preferencia vive en el móvil y, con el SQL v74,
+  también en `profiles.reminder_days`.
+- **Progreso en Ejercicios**: último, mejor (PR), tendencia 4/12 semanas,
+  series por músculo de la semana y gráfica de peso corporal si se apunta
+  en el check-in.
+- **Exportar historial** en CSV y PDF (imprimir/guardar desde el navegador):
+  cliente en Historial/Perfil y entrenador por cliente en su ficha.
+- **Onboarding guiado** de 3 pasos para cliente nuevo sin sesiones
+  (descartable; no vuelve a salir en ese móvil).
+- Pruebas con mocks (sin red ni datos reales):
+  `node --test tests/v73.test.mjs tests/v74.test.mjs`.

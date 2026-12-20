@@ -1,4 +1,4 @@
-const APP_VERSION = 73, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 74, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fd = d => new Date(d).toLocaleDateString('es-ES', { timeZone: tz });
@@ -87,10 +87,10 @@ const CIRCUIT_RE=/\s*\[\[VM-CIRCUIT:(\{.*?\})\]\]\s*$/;
 const dayCfg=d=>{const m=String(d?.title||'').match(CIRCUIT_RE);let c=null;try{c=m?JSON.parse(m[1]):null}catch(e){}
  if(d?.session_type==='circuit')c={...(c||{}),type:'circuit',rounds:d.circuit_rounds||c?.rounds||1,roundRest:d.circuit_round_rest??c?.roundRest??60,kind:d.circuit_kind||c?.kind||'hiit'};
  return c?.type==='circuit'?{type:'circuit',kind:c.kind==='movilidad'?'movilidad':'hiit',rounds:Math.min(12,Math.max(1,+c.rounds||1)),roundRest:Math.min(600,Math.max(0,+c.roundRest||0))}:null};
-const cleanTitle=d=>String(d?.title||'').replace(CIRCUIT_RE,'').trim();
+const cleanTitle=d=>String(d?.title||'').replace(CIRCUIT_RE,'').replace(/\s*\[\[VM-REPLY\|.*$/,'').trim();
 const withCfg=(title,cfg)=>cleanTitle({title})+(cfg?` [[VM-CIRCUIT:${JSON.stringify(cfg)}]]`:'');
 const exRest=x=>{if(x?.rest_seconds!=null)return Math.max(0,+x.rest_seconds||0);const m=String(x?.trainer_notes||'').match(/\[\[VM-REST:(\d+)\]\]/);return m?+m[1]:20};
-const cleanNote=x=>String(x?.trainer_notes||'').replace(/\s*\[\[VM-REST:\d+\]\]\s*/g,' ').trim();
+const cleanNote=x=>String(x?.trainer_notes||'').replace(/\s*\[\[VM-(REST:\d+|LOAD:[\d.]+)\]\]\s*/g,' ').replace(/^\[\[VM-REPLY\|[^\]]*\]\].*$/gm,'').trim();
 const POSE_MAP=[
  [/apertura tor[aá]cica|rotaci[oó]n tor[aá]cica|tor[aá]cica/i,['movilidad-rotacion-toracica-inicio','movilidad-rotacion-toracica-final']],
  [/gato[-\s]?(camello|vaca)/i,['movilidad-gato-vaca-inicio','movilidad-gato-vaca-final']],
@@ -348,7 +348,7 @@ function exModal(lib, x, save) {
   const dtSel = m.querySelector('[name=dtu]'), dtIn = m.querySelector('[name=dt]');
   dtSel.onchange = () => { const v0 = +dtIn.value || 0; dtIn.value = dtSel.value === 'm' ? Math.max(1, Math.round(v0 / 60)) : v0 * 60; dtIn.max = dtSel.value === 'm' ? 60 : 3600; };
   m.querySelector('#xf').onsubmit = async ev => {
-    ev.preventDefault(); const f = new FormData(ev.target), v = k => +f.get(k), mode = f.get('mode'), nt0 = f.get('nt').trim(), nt = (nt0 + ` [[VM-REST:${Math.min(600, Math.max(0, v('rest') || 0))}]]`).trim(), s2 = v('s'), exId = f.get('ex');
+    ev.preventDefault(); const f = new FormData(ev.target), v = k => +f.get(k), mode = f.get('mode'), nt0 = f.get('nt').trim(), keep = (String(x?.trainer_notes || '').match(/\[\[VM-LOAD:[\d.]+\]\]|^\[\[VM-REPLY\|[^\]]*\]\].*$/gm) || []).join('\n'), nt = (nt0 + ` [[VM-REST:${Math.min(600, Math.max(0, v('rest') || 0))}]]` + (keep ? '\n' + keep : '')).trim(), s2 = v('s'), exId = f.get('ex');
     let row;
     if (mode === 'time') {
       const raw = v('dt'), dt = f.get('dtu') === 'm' ? raw * 60 : raw;
@@ -368,7 +368,7 @@ const RPE = [['😴', 'Muy fácil'], ['😄', 'Fácil'], ['🙂', 'Cómodo'], ['
 /* ---------- v73 · PRIVACIDAD Y RGPD (texto en lenguaje llano) ---------- */
 const PRIVACY_HTML = `<h3>Privacidad, en claro</h3><div class="desc rich">
 <p><b>Quién guarda tus datos:</b> Víctor Martínez, tu entrenador. La app usa Supabase (base de datos y cuentas) solo para guardarlos; no se venden ni se usan para publicidad.</p>
-<p><b>Qué se guarda:</b> tu nombre, apellidos y email; tu entrenamiento programado; las series, pesos, repeticiones, esfuerzo (RPE) y observaciones que apuntas; y tus preferencias de la app (tema y figura).</p>
+<p><b>Qué se guarda:</b> tu nombre, apellidos y email; tu entrenamiento programado; las series, pesos, repeticiones, esfuerzo (RPE), observaciones y comentarios que apuntas; tu check-in semanal (sueño, energía, molestias y peso si lo apuntas); y tus preferencias de la app (tema y figura).</p>
 <p><b>Para qué:</b> programar y seguir tu entrenamiento. Nada más. Los datos de entrenamiento pueden decir cosas de tu salud, por eso solo los veis tú y tu entrenador.</p>
 <p><b>Cuánto tiempo:</b> mientras seas cliente. Si pides borrar tu cuenta, se borran tu cuenta y tus registros.</p>
 <p><b>Tus derechos:</b> puedes ver, corregir, descargar (Perfil → Descargar mis datos) y borrar tus datos (Perfil → Borrar mi cuenta). También puedes pedirlo a Víctor directamente. Si algo no te cuadra, puedes reclamar ante la Agencia Española de Protección de Datos.</p>
@@ -385,7 +385,7 @@ async function setConsent(on) {
 async function exportMyData() {
   const grab = async (table, col) => { try { return await allRows(() => sb.from(table).select('*').eq(col, me.id)); } catch (e) { console.error(e); return []; } };
   const data = { exportado_el: new Date().toISOString(), version_app: APP_VERSION, perfil: { nombre: me.nombre, apellidos: me.apellidos, email: me.email, rol: me.role, tema: me.theme, figura: me.silueta },
-    sesiones: await grab('workout_sessions', 'client_id'), descansos: await grab('rest_checks', 'client_id') };
+    sesiones: await grab('workout_sessions', 'client_id'), descansos: await grab('rest_checks', 'client_id'), checkins: await fetchCheckins(me.id) };
   try { data.series = await allRows(() => sb.from('set_logs').select('*,workout_sessions!inner(client_id)').eq('workout_sessions.client_id', me.id)); } catch (e) { console.error(e); data.series = []; }
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mis-datos-entrenamiento.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -544,6 +544,274 @@ window.addEventListener('hashchange', route);
 const TIC = { home: '<path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', dumb: '<path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/>', book: '<path d="M4 19V5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h13"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>' };
 const tIc = k => `<span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">${TIC[k]}</svg></span>`;
 const RPEBAR = '<div class="rpebar"></div><div class="rpel"><span>1 · muy fácil</span><span>10 · máximo</span></div>';
+
+/* ---------- v74 · COPIAR/MESOCICLO, CUMPLIMIENTO, CHECK-IN, COMENTARIOS,
+   RESUMEN, RECORDATORIO, PROGRESO, EXPORTAR Y ONBOARDING ----------
+   Sin migración: copiar usa las tablas actuales; check-in viaja en
+   rest_checks con marcador vmcheck: si weekly_checkins aún no existe;
+   comentarios viajan en observations/trainer_notes con marcadores si
+   session_comments aún no existe; recordatorio y onboarding viven en el
+   móvil. El SQL v74 (final de supabase.sql) crea las tablas/columnas
+   definitivas y queda PENDIENTE de ejecutar con copia y prueba RLS. */
+// v74-helpers-start · funciones puras (probadas en tests/v74.test.mjs con mocks)
+const v74AddDays = (d, n) => { const x = new Date(String(d).slice(0, 10) + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toLocaleDateString('sv-SE'); };
+const v74Monday = d => { const x = new Date(String(d).slice(0, 10) + 'T12:00:00'); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x.toLocaleDateString('sv-SE'); };
+const v74WdIdx = n => { const s = String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'].findIndex(x => s.startsWith(x)); };
+const v74DayDate = (weekStart, dayName) => { const k = v74WdIdx(dayName), s = (new Date(String(weekStart).slice(0, 10) + 'T12:00:00').getDay() + 6) % 7; return k < 0 ? String(weekStart).slice(0, 10) : v74AddDays(weekStart, (k - s + 7) % 7); };
+const v74LoadOf = notes => { const m = String(notes || '').match(/\[\[VM-LOAD:([\d.]+)\]\]/); return m ? +m[1] : null; };
+const v74StripMarkers = t => String(t || '').replace(/\s*\[\[VM-(LOAD:[\d.]+|REST:\d+)\]\]\s*/g, ' ').replace(/^\[\[VM-REPLY\|[^\]]*\]\].*$/gm, '').trim();
+/* Progresión editable de un ejercicio en la semana i (0 = primera copiada).
+   +kg solo si hay carga base conocida (marcador VM-LOAD o último registro);
+   si no, queda nota en claro para que el entrenador la ajuste al revisar. */
+const v74ProgExercise = (x, i, p, baseLoad) => {
+  const sets = Math.min(20, Math.max(1, (+x.sets || 1) + i * (+p.addSets || 0)));
+  const rMin = Math.min(100, (+x.reps_min || 1) + i * (+p.addReps || 0));
+  const rMax = Math.min(100, Math.max(rMin, (+x.reps_max || rMin) + i * (+p.addReps || 0)));
+  const base = v74LoadOf(x.trainer_notes) ?? (baseLoad != null ? +baseLoad : null);
+  const load = (p.addKg && base != null && base > 0) ? Math.round((base + i * +p.addKg) * 100) / 100 : (i === 0 ? base : null);
+  let notes = v74StripMarkers(x.trainer_notes);
+  if (load != null && load > 0) notes = (notes + ` [[VM-LOAD:${load}]]`).trim();
+  else if (p.addKg && i > 0) notes = (notes + ` Progresión: +${Math.round(i * p.addKg * 10) / 10} kg respecto a la primera semana copiada.`).trim();
+  return { exercise_id: x.exercise_id, exercise_order: x.exercise_order, sets, reps_min: x.track_mode === 'time' ? x.reps_min : rMin, reps_max: x.track_mode === 'time' ? x.reps_max : rMax, rir_min: x.rir_min, rir_max: x.rir_max, trainer_notes: notes || null, track_mode: x.track_mode || 'reps', duration_target: x.duration_target ?? null, variant: x.variant ?? null, target_weight: load, _name: x.exercises?.name || '' };
+};
+/* Plan de copia: mode 'repeat' repite la semana origen; 'sequence' copia las
+   semanas siguientes desde el origen (si faltan, repite la última). */
+const v74PlanWeeks = (sourceWeeks, opts) => {
+  const weeks = Math.min(8, Math.max(1, +opts.weeks || 1)), plan = [];
+  for (let i = 0; i < weeks; i++) {
+    const src = opts.mode === 'sequence' ? sourceWeeks[Math.min(i, sourceWeeks.length - 1)] : sourceWeeks[0];
+    plan.push({ week_start: v74AddDays(v74Monday(opts.start), i * 7), source_week_number: src.week_number,
+      days: [...(src.workout_days || [])].sort((a, b) => a.day_order - b.day_order).map(d => ({ day_name: d.day_name, title: String(d.title || '').replace(/\s*\[\[VM-REPLY\|.*$/, ''), day_order: d.day_order,
+        exercises: [...(d.workout_exercises || [])].sort((a, b) => a.exercise_order - b.exercise_order).map(x => v74ProgExercise(x, i, opts, opts.baseLoads?.[x.exercise_id])) })) });
+  }
+  return plan;
+};
+/* Cumplimiento de una semana: hechas / debidas hasta hoy, perdidas y RPE medio */
+const v74Compliance = (week, sessions, todayStr) => {
+  if (!week) return { planned: 0, due: 0, done: 0, missed: 0, pending: 0, rpeAvg: null, pct: null };
+  const doneIds = new Set(sessions.map(s => s.workout_day_id)), days = week.workout_days || [];
+  let due = 0, done = 0, missed = 0;
+  days.forEach(d => { const fecha = v74DayDate(week.week_start, d.day_name), isDone = doneIds.has(d.id);
+    if (isDone) done++;
+    if (fecha < todayStr || (fecha === todayStr && isDone)) { due++; if (!isDone) missed++; } });
+  const wkSes = sessions.filter(s => days.some(d => d.id === s.workout_day_id) && s.rpe);
+  return { planned: days.length, due, done, missed, pending: days.length - done, rpeAvg: wkSes.length ? Math.round(wkSes.reduce((a, s) => a + s.rpe, 0) / wkSes.length * 10) / 10 : null, pct: due ? Math.round(done / due * 100) : null };
+};
+const v74Trend = (pts, weeks, todayStr) => {
+  const clean = (pts || []).filter(p => p.w > 0).sort((a, b) => a.d < b.d ? -1 : 1);
+  if (clean.length < 2) return null;
+  const last = clean[clean.length - 1], cut = v74AddDays(String(last.d).slice(0, 10), -weeks * 7);
+  const before = clean.filter(p => String(p.d).slice(0, 10) <= cut);
+  if (!before.length) return null;
+  const ref = before[before.length - 1];
+  return { pct: ref.w ? Math.round((last.w - ref.w) / ref.w * 1000) / 10 : null, diff: Math.round((last.w - ref.w) * 10) / 10, from: ref.w, to: last.w };
+};
+const v74SetsByMuscle = (logs, weekStart) => {
+  const end = v74AddDays(weekStart, 6), out = {};
+  (logs || []).forEach(l => { const d = String(l.d || '').slice(0, 10); if (d < weekStart || d > end || l.type === 'calentamiento') return; const mg = l.mg || 'Sin especificar'; out[mg] = (out[mg] || 0) + 1; });
+  return out;
+};
+const v74EncodeCheckin = c => 'vmcheck:' + encodeURIComponent(JSON.stringify({ s: c.sleep, e: c.energy, m: c.discomfort || '', n: c.note || '', w: c.weight_kg ?? null }));
+const v74DecodeCheckin = (activity, weekStart, clientId) => {
+  if (!String(activity || '').startsWith('vmcheck:')) return null;
+  try { const o = JSON.parse(decodeURIComponent(String(activity).slice(8))); return { client_id: clientId, week_start: weekStart, sleep: o.s, energy: o.e, discomfort: o.m || '', note: o.n || '', weight_kg: o.w ?? null }; } catch (e) { return null; }
+};
+const v74ParseComments = obs => String(obs || '').split('\n').map(l => { const m = l.match(/^\[\[VM-CMT\|([^\]|]*)\|([^\]]*)\]\]\s?(.*)$/); return m ? { workout_exercise_id: m[1] === '-' ? null : m[1], created_at: m[2], body: m[3], author_role: 'CLIENT' } : null; }).filter(Boolean);
+const v74StripComments = obs => String(obs || '').split('\n').filter(l => !/^\[\[VM-CMT\|/.test(l)).join('\n').trim();
+const v74ParseReplies = text => String(text || '').split('\n').map(l => { const m = l.match(/\[\[VM-REPLY\|([^\]|]*)\|([^\]|]*)\]\]\s?(.*)$/); return m ? { session_id: m[1], workout_exercise_id: m[2] === '-' ? null : m[2], body: m[3], author_role: 'TRAINER' } : null; }).filter(Boolean);
+const v74ReminderDue = (lastDate, todayStr, days) => {
+  if (!days || +days <= 0) return null;
+  if (!lastDate) return { days: null, due: true };
+  const diff = Math.round((new Date(todayStr + 'T12:00:00') - new Date(String(lastDate).slice(0, 10) + 'T12:00:00')) / 864e5);
+  return { days: diff, due: diff >= +days };
+};
+const v74CsvCell = v => { const s = String(v ?? ''); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const v74BuildCsv = rows => rows.map(r => r.map(v74CsvCell).join(';')).join('\r\n');
+const v74PrsInWeek = (logs, weekStart) => {
+  const end = v74AddDays(weekStart, 6), bestBefore = {}, prs = [];
+  const e1 = l => l.w * (1 + Math.min(l.r, 12) / 30);
+  [...(logs || [])].filter(l => l.w > 0 && l.r > 0 && l.type !== 'calentamiento').sort((a, b) => a.d < b.d ? -1 : 1).forEach(l => {
+    const d = String(l.d).slice(0, 10), v = e1(l);
+    if (d < weekStart) { if (!(bestBefore[l.exercise_id] >= v)) bestBefore[l.exercise_id] = v; }
+    else if (d <= end && bestBefore[l.exercise_id] && v > bestBefore[l.exercise_id] + 0.01) { prs.push({ exercise_id: l.exercise_id, name: l.name, w: l.w, r: l.r, d }); bestBefore[l.exercise_id] = v; }
+  });
+  return prs;
+};
+const v74WeightSeries = checkins => (checkins || []).filter(c => c.weight_kg > 0).map(c => ({ d: c.week_start, w: +c.weight_kg, r: 0 })).sort((a, b) => a.d < b.d ? -1 : 1);
+// v74-helpers-end
+
+const loadOf = x => x?.target_weight ?? v74LoadOf(x?.trainer_notes);
+const fmtKg = v => String(Math.round(+v * 100) / 100).replace('.', ',');
+const normCheckin = r => ({ client_id: r.client_id, week_start: String(r.week_start).slice(0, 10), sleep: r.sleep ?? r.sleep_score, energy: r.energy ?? r.energy_score, discomfort: r.discomfort || '', note: r.note || '', weight_kg: r.weight_kg ?? null });
+async function fetchCheckins(cid) {
+  try { return (await allRows(() => sb.from('weekly_checkins').select('*').eq('client_id', cid))).map(normCheckin).sort((a, b) => a.week_start < b.week_start ? 1 : -1); }
+  catch (e) { /* tabla aún no creada: marcador compatible en rest_checks */ }
+  try { const rows = await ok(sb.from('rest_checks').select('check_date,activity').eq('client_id', cid));
+    return rows.map(r => v74DecodeCheckin(r.activity, r.check_date, cid)).filter(Boolean).sort((a, b) => a.week_start < b.week_start ? 1 : -1); }
+  catch (e) { console.error(e); }
+  if (cid === me?.id) { try { return JSON.parse(localStorage.getItem('vm_checkins_' + cid) || '[]'); } catch (e) {} }
+  return [];
+}
+async function fetchAllCheckins() {
+  try { return (await allRows(() => sb.from('weekly_checkins').select('*'))).map(normCheckin); } catch (e) {}
+  try { const rows = await ok(sb.from('rest_checks').select('client_id,check_date,activity'));
+    return rows.map(r => v74DecodeCheckin(r.activity, r.check_date, r.client_id)).filter(Boolean); } catch (e) { console.error(e); return []; }
+}
+async function saveCheckin(c) {
+  const row = { client_id: me.id, week_start: c.week_start, sleep_score: c.sleep, energy_score: c.energy, discomfort: c.discomfort || null, note: c.note || null, weight_kg: c.weight_kg };
+  try { await ok(sb.from('weekly_checkins').upsert(row, { onConflict: 'client_id,week_start' })); return 'server'; } catch (e) { /* fallback compatible */ }
+  try {
+    await ok(sb.from('rest_checks').delete().eq('client_id', me.id).eq('check_date', c.week_start).like('activity', 'vmcheck:%'));
+    await ok(sb.from('rest_checks').insert({ client_id: me.id, check_date: c.week_start, activity: v74EncodeCheckin(c) }));
+    return 'compatible';
+  } catch (e) { console.error(e); }
+  try { const k = 'vm_checkins_' + me.id, list = JSON.parse(localStorage.getItem(k) || '[]').filter(x => x.week_start !== c.week_start); list.push({ ...c, client_id: me.id }); localStorage.setItem(k, JSON.stringify(list)); } catch (e) {}
+  return 'local';
+}
+const CHECKIN_SCALE = [['1', 'Mal'], ['2', 'Regular'], ['3', 'Bien'], ['4', 'Muy bien'], ['5', 'Genial']];
+const checkinCardHtml = (mine) => `<div class="card v74card" id="ckcard"><h3>Check-in de la semana · 30 segundos</h3>
+ ${mine ? `<p class="muted">Hecho esta semana: sueño ${mine.sleep}/5 · energía ${mine.energy}/5${mine.discomfort ? ' · molestias: ' + esc(mine.discomfort) : ''}${mine.weight_kg ? ' · ' + fmtKg(mine.weight_kg) + ' kg' : ''}. Puedes cambiarlo cuando quieras.</p>` : '<p class="muted">Cuéntale a Víctor cómo vas. Solo lo veis tú y él.</p>'}
+ <form id="ckform"><div class="g">
+  <label class="flab">Sueño<select name="sleep" required>${CHECKIN_SCALE.map(([v, l]) => `<option value="${v}" ${mine?.sleep == v ? 'selected' : ''}>${v} · ${l}</option>`).join('')}</select></label>
+  <label class="flab">Energía<select name="energy" required>${CHECKIN_SCALE.map(([v, l]) => `<option value="${v}" ${mine?.energy == v ? 'selected' : ''}>${v} · ${l}</option>`).join('')}</select></label>
+  <label class="flab">Molestias<select name="discomfort">${['Sin molestias', 'Leves', 'Moderadas', 'Fuertes'].map(v => `<option ${mine?.discomfort === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+  <label class="flab">Peso (opcional, kg)<input name="weight" type="number" inputmode="decimal" step="0.1" min="30" max="300" placeholder="Ej. 72,5" value="${mine?.weight_kg ?? ''}"></label></div>
+  <label class="flab">Algo que contar (opcional)<input name="note" maxlength="300" placeholder="Ej. me duele un poco la rodilla derecha" value="${esc(mine?.note || '')}"></label>
+  <button class="v74btn">${mine ? 'Actualizar check-in' : 'Enviar check-in'}</button></form></div>`;
+function bindCheckin() {
+  const f = document.getElementById('ckform'); if (!f) return;
+  f.onsubmit = async ev => { ev.preventDefault(); const fd2 = new FormData(f), w = parseFloat(String(fd2.get('weight')).replace(',', '.'));
+    const btn = f.querySelector('button'); btn.disabled = true;
+    const mode = await saveCheckin({ week_start: monday(today()), sleep: +fd2.get('sleep'), energy: +fd2.get('energy'), discomfort: fd2.get('discomfort'), note: fd2.get('note').trim(), weight_kg: Number.isFinite(w) ? w : null });
+    toast(mode === 'local' ? 'Guardado en este móvil; en el servidor queda pendiente del SQL v74' : 'Check-in guardado. ¡Gracias!');
+    route(); };
+}
+const reminderDays = () => { const v = localStorage.getItem('vm_remind_' + (me?.id || '')); return v === null ? 4 : +v; };
+const reminderCardHtml = (lastDate) => {
+  const r = v74ReminderDue(lastDate, today(), reminderDays());
+  if (!r?.due) return '';
+  return `<div class="card v74card remind"><b>${r.days === null ? 'Cuando quieras, empezamos 💪' : `Hace ${r.days} días de tu último entreno`}</b>
+   <p class="muted">Sin presión: una sesión corta también cuenta. Si esta semana no puedes, díselo a Víctor y lo ajustáis.</p>
+   <div class="v74row"><a class="btn v74btn" href="#/hist">Ver mi historial</a><button type="button" class="ghost v74btn" id="remindoff">No recordármelo</button></div></div>`;
+};
+function bindReminder() { const b = document.getElementById('remindoff'); if (b) b.onclick = () => { try { localStorage.setItem('vm_remind_' + me.id, '0'); } catch (e) {} toast('Recordatorio desactivado. Puedes reactivarlo en Perfil.'); route(); }; }
+function onboardingIfNew(sesCount) {
+  if (me.role !== 'CLIENT' || sesCount > 0) return;
+  const k = 'vm_onb_' + me.id;
+  try { if (localStorage.getItem(k)) return; } catch (e) { return; }
+  const steps = [['1 · Tu semana', 'En Inicio verás tus días: azul es entreno por hacer, verde es hecho y gris es descanso. Toca un día para ver su tarjeta.'],
+    ['2 · Entrenar sin pensar', 'Pulsa «Empezar sesión», toca una serie y anota peso y repeticiones. Al terminarla pulsa «Hecha» y el descanso arranca solo.'],
+    ['3 · Cuéntanos cómo vas', 'Al final dinos cómo de duro ha sido (1–10) y deja un comentario si algo te molesta. Una vez por semana, el check-in de 30 segundos ayuda a Víctor a ajustar tu plan.']];
+  let i = 0;
+  const m = modal(`<div id="onb"></div>`, 'center');
+  new MutationObserver((_, ob) => { if (!document.body.contains(m)) { ob.disconnect(); try { localStorage.setItem(k, new Date().toISOString()); } catch (e) {} } }).observe(document.body, { childList: true });
+  const paint = () => { m.querySelector('#onb').innerHTML = `<p class="muted">Bienvenido/a, ${esc(String(me.nombre).split(' ')[0])} · paso ${i + 1} de 3</p><h3>${steps[i][0]}</h3><p>${steps[i][1]}</p>
+    <div class="v74row"><button type="button" class="ghost v74btn" id="onbskip">Saltar</button><button type="button" class="v74btn" id="onbnext">${i === 2 ? '¡Empezar!' : 'Siguiente'}</button></div>`;
+    const done = () => { try { localStorage.setItem(k, new Date().toISOString()); } catch (e) {} try { sb.from('profiles').update({ onboarded_at: new Date().toISOString() }).eq('id', me.id).then(() => {}, () => {}); } catch (e) {} m.remove(); };
+    m.querySelector('#onbskip').onclick = done;
+    m.querySelector('#onbnext').onclick = () => { if (i < 2) { i++; paint(); } else done(); }; };
+  paint();
+}
+async function fetchHistory(cid) {
+  const [ses, logs, cks] = await Promise.all([
+    allRows(() => sb.from('workout_sessions').select('id,completed_at,rpe,observations,workout_days(day_name,title)').eq('client_id', cid).eq('completed', true)),
+    allRows(() => sb.from('set_logs').select('set_number,weight,reps,duration_seconds,variant,workout_exercises(exercises(name,muscle_group)),workout_sessions!inner(client_id,completed,completed_at,rpe,observations,workout_days(day_name,title))').eq('workout_sessions.client_id', cid).eq('workout_sessions.completed', true)),
+    fetchCheckins(cid)]);
+  return { ses, logs, cks };
+}
+async function exportHistory(cid, name, kind) {
+  const { logs, cks } = await fetchHistory(cid);
+  const rows = [['tipo', 'fecha', 'sesion', 'ejercicio', 'musculo', 'serie', 'peso_kg', 'repeticiones', 'segundos', 'tipo_serie', 'rpe', 'observaciones']];
+  logs.sort((a, b) => a.workout_sessions.completed_at < b.workout_sessions.completed_at ? -1 : 1).forEach(l => rows.push(['serie', fd(l.workout_sessions.completed_at),
+    (l.workout_sessions.workout_days?.day_name || '') + ' — ' + cleanTitle(l.workout_sessions.workout_days || {}), l.workout_exercises?.exercises?.name || '', l.workout_exercises?.exercises?.muscle_group || '',
+    l.set_number, l.weight ?? '', l.reps ?? '', l.duration_seconds ?? '', SET_TYPES[parseVariant(l.variant).type] || 'Normal', l.workout_sessions.rpe ?? '', v74StripComments(l.workout_sessions.observations || '')]));
+  cks.forEach(c => rows.push(['check-in', fd(c.week_start + 'T12:00:00'), 'Semana del ' + fd(c.week_start + 'T12:00:00'), '', '', '', c.weight_kg ?? '', '', '', '', '', `Sueño ${c.sleep}/5 · Energía ${c.energy}/5 · Molestias: ${c.discomfort || '—'}${c.note ? ' · ' + c.note : ''}`]));
+  if (kind === 'csv') {
+    const blob = new Blob(['\ufeff' + v74BuildCsv(rows)], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'historial-entrenamiento.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('CSV descargado'); return;
+  }
+  const w = window.open('', '_blank');
+  if (!w) { toast('El navegador ha bloqueado la ventana. Permite ventanas emergentes e inténtalo otra vez.'); return; }
+  const trs = rows.slice(1).map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+  w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Historial de entrenamiento</title><style>body{font:14px system-ui;margin:24px;color:#111}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:5px 7px;text-align:left;font-size:12px}th{background:#e3edff}@media print{button{display:none}}</style></head><body>
+   <h1>Historial de entrenamiento${name ? ' · ' + esc(name) : ''}</h1><p>Exportado el ${fd(new Date())} desde la app de Víctor Martínez.</p>
+   <button onclick="window.print()">Imprimir / Guardar como PDF</button>
+   <table><thead><tr>${rows[0].map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${trs || '<tr><td colspan="12">Sin registros todavía.</td></tr>'}</tbody></table>
+   <script>setTimeout(function(){window.print()},400)<\/script></body></html>`);
+  w.document.close();
+}
+const exportBtnsHtml = `<div class="v74row"><button type="button" class="ghost v74btn" data-export="csv">Exportar CSV</button><button type="button" class="ghost v74btn" data-export="pdf">PDF / Imprimir</button></div>`;
+function bindExport(cid, name) { document.querySelectorAll('[data-export]').forEach(b => b.onclick = async () => { b.disabled = true; try { await exportHistory(cid, name, b.dataset.export); } catch (e) { console.error(e); toast('No se ha podido exportar.'); } finally { b.disabled = false; } }); }
+
+/* Copiar semana a otro cliente y mesociclo con progresión, con revisión.
+   No pisa una semana existente en la fecha destino sin confirmación expresa. */
+async function copyWeeksModal(srcClientId, srcWeeks) {
+  const clients = await ok(sb.from('profiles').select('id,nombre,apellidos').eq('trainer_id', me.id).order('nombre'));
+  const sorted = [...srcWeeks].sort((a, b) => a.week_number - b.week_number);
+  const m = modal(`<form id="cpf"><h3>Copiar semana / mesociclo</h3>
+   <label class="flab">Semana de origen<select name="src">${sorted.map(w => `<option value="${w.id}">Semana ${w.week_number} · ${fdMes(w.week_start)}</option>`).join('')}</select></label>
+   <label class="flab">Cliente destino<select name="dst">${clients.map(c => `<option value="${c.id}" ${c.id === srcClientId ? 'selected' : ''}>${esc(c.nombre + ' ' + c.apellidos)}${c.id === srcClientId ? ' (este cliente)' : ''}</option>`).join('')}</select></label>
+   <label class="flab">Empieza el lunes<input name="start" type="date" required value="${dAdd(monday(today()), 7)}"></label>
+   <div class="g"><label class="flab">Nº de semanas<input name="weeks" type="number" min="1" max="8" value="1"></label>
+   <label class="flab">Modo<select name="mode"><option value="repeat">Repetir esta semana</option><option value="sequence">Copiar las siguientes semanas</option></select></label></div>
+   <p class="muted">Progresión por semana (editable, 0 = sin cambio):</p>
+   <div class="g"><label class="flab">+ kg / semana<input name="addKg" type="number" step="0.5" min="0" max="20" value="0"></label>
+   <label class="flab">+ reps / semana<input name="addReps" type="number" min="0" max="5" value="0"></label>
+   <label class="flab">+ series / semana<input name="addSets" type="number" min="0" max="2" value="0"></label></div>
+   <button class="v74btn">Revisar antes de guardar</button><div id="cprev"></div></form>`);
+  m.querySelector('#cpf').onsubmit = async ev => {
+    ev.preventDefault(); const f = new FormData(ev.target), prev = m.querySelector('#cprev');
+    const opts = { weeks: +f.get('weeks'), mode: f.get('mode'), start: f.get('start'), addKg: +f.get('addKg') || 0, addReps: +f.get('addReps') || 0, addSets: +f.get('addSets') || 0 };
+    const srcIdx = sorted.findIndex(w => w.id === f.get('src'));
+    const srcIds = (opts.mode === 'sequence' ? sorted.slice(srcIdx, srcIdx + opts.weeks) : [sorted[srcIdx]]).map(w => w.id);
+    prev.innerHTML = '<p class="muted">Preparando revisión…</p>';
+    try {
+      const [full, targetWeeks] = await Promise.all([
+        ok(sb.from('workout_weeks').select('*,workout_days(*,workout_exercises(*,exercises(name)))').in('id', srcIds)),
+        ok(sb.from('workout_weeks').select('id,week_number,week_start').eq('client_id', f.get('dst')))]);
+      const ordered = srcIds.map(id => full.find(w => w.id === id)).filter(Boolean);
+      if (opts.addKg > 0) {
+        const logs = await allRows(() => sb.from('set_logs').select('weight,workout_exercises(exercise_id),workout_sessions!inner(client_id,completed,completed_at)').eq('workout_sessions.client_id', srcClientId).eq('workout_sessions.completed', true));
+        opts.baseLoads = {}; logs.sort((a, b) => a.workout_sessions.completed_at < b.workout_sessions.completed_at ? -1 : 1)
+          .forEach(l => { if (l.weight > 0) opts.baseLoads[l.workout_exercises.exercise_id] = +l.weight; });
+      }
+      const plan = v74PlanWeeks(ordered, opts);
+      const conflicts = plan.map(p => targetWeeks.find(w => String(w.week_start).slice(0, 10) === p.week_start)).filter(Boolean);
+      const exCount = plan.reduce((a, p) => a + p.days.reduce((b, d) => b + d.exercises.length, 0), 0);
+      const sample = plan[plan.length - 1].days[0]?.exercises.slice(0, 3).map(x => `${esc(x._name)}: ${x.sets}×${x.reps_min}–${x.reps_max}${x.target_weight ? ' · ' + fmtKg(x.target_weight) + ' kg' : ''}`).join('<br>') || '';
+      prev.innerHTML = `<div class="card"><b>Revisión</b><p class="muted">${plan.length} semana(s) desde el ${fdMes(plan[0].week_start)} · ${plan.reduce((a, p) => a + p.days.length, 0)} días · ${exCount} ejercicios.<br>
+       Progresión: +${opts.addKg} kg, +${opts.addReps} reps, +${opts.addSets} series por semana.</p>
+       ${sample ? `<p class="muted">Última semana, primer día:<br>${sample}</p>` : ''}
+       ${conflicts.length ? `<p class="err">Ya existe programación en ${conflicts.map(c => 'la semana del ' + fdMes(c.week_start)).join(', ')}. No se pisará nada sin tu confirmación.</p>
+       <label class="checkrow"><input type="checkbox" id="cpreplace"><span>Sustituir esa(s) semana(s). Se borrará su programación y las sesiones registradas en ella.</span></label>` : ''}
+       <button type="button" class="v74btn" id="cpgo">Guardar ${plan.length} semana(s)</button></div>`;
+      prev.querySelector('#cpgo').onclick = async ev2 => {
+        if (conflicts.length && !prev.querySelector('#cpreplace')?.checked) { toast('Marca la casilla de sustitución o cambia la fecha de inicio.'); return; }
+        if (conflicts.length && !confirm('¿Seguro? Se borrará la programación existente en esas fechas y sus sesiones registradas.')) return;
+        ev2.target.disabled = true; let created = 0, maxNum = Math.max(0, ...targetWeeks.map(w => w.week_number));
+        try {
+          for (const p of plan) {
+            const clash = targetWeeks.find(w => String(w.week_start).slice(0, 10) === p.week_start);
+            if (clash) await ok(sb.from('workout_weeks').delete().eq('id', clash.id));
+            const nw = await ok(sb.from('workout_weeks').insert({ client_id: f.get('dst'), week_number: ++maxNum, week_start: p.week_start }).select().single());
+            for (const d of p.days) {
+              const nd = await ok(sb.from('workout_days').insert({ week_id: nw.id, day_name: d.day_name, title: d.title, day_order: d.day_order }).select().single());
+              if (d.exercises.length) {
+                const rows = d.exercises.map(({ _name, ...r }) => ({ ...r, workout_day_id: nd.id }));
+                try { await ok(sb.from('workout_exercises').insert(rows)); }
+                catch (e) { await ok(sb.from('workout_exercises').insert(rows.map(({ target_weight, ...r }) => r))); }
+              }
+            }
+            created++;
+          }
+          m.remove(); toast(`Guardadas ${created} semana(s)`); route();
+        } catch (e) { console.error(e); ev2.target.disabled = false; toast(created ? `Se guardaron ${created} semana(s) y luego hubo un error. Revisa la programación.` : 'No se ha podido guardar. No se ha pisado nada.'); }
+      };
+    } catch (e) { console.error(e); prev.innerHTML = '<p class="err">No se ha podido preparar la revisión.</p>'; }
+  };
+}
+
 const TUTORIAL = `<div class="card tutcard"><div class="tuthead"><svg viewBox="0 0 24 24" aria-hidden="true">${TIC.book}</svg>Aprende a usar la app</div><p class="muted">Toca una sección para ver la explicación. Sin prisa: puedes volver aquí cuando quieras.</p>
  <details class="tut2"><summary>${tIc('home')}Inicio: tu semana<i class="chev"></i></summary><div><h4>La barra de la semana</h4><p>Cada círculo es un día, de lunes a domingo. <b>Azul</b> = entrenamiento aún por hacer. <b>Verde</b> = entrenamiento ya completado. <b>Gris</b> = descanso o día sin entrenamiento. La palabra <b>HOY</b> en azul marca el día de hoy, sin marco alrededor. Toca un día para ver su tarjeta; las flechas ‹ › cambian de semana.</p><h4>Cómo hacer una sesión, paso a paso</h4><ol class="steps"><li>Pulsa <b>EMPEZAR SESIÓN</b> en la tarjeta del día.</li><li>Verás la <b>sesión completa</b>: todos los ejercicios y series de un vistazo. Toca una serie y se abre grande para anotarla.</li><li>En cada ejercicio verás cuántas <b>series</b> y <b>repeticiones</b> tocan. Una repetición es hacer el movimiento una vez. También verás el <b>RIR</b>: las repeticiones que te deberían quedar antes de no poder hacer otra. Ejemplo: RIR 2 significa parar cuando aún podrías hacer 2 más.</li><li>Anota el <b>peso en kilos</b> y las <b>repeticiones</b> que has hecho. Toca el número para escribirlo, o usa los botones <b>−</b> y <b>+</b>. En gris verás lo que hiciste la <b>última vez</b>, para que te sirva de guía. Lo que escribas en la primera serie se copia a las demás; puedes cambiarlo si hiciste otra cosa.</li><li>Dentro de la serie tienes tres botones: <b>Información</b> explica cómo hacer el ejercicio, <b>Vídeo</b> lo muestra en movimiento y <b>Última serie</b> enseña lo que hiciste la vez anterior.</li><li>Al terminar cada serie pulsa <b>Hecha</b>. Empezará el <b>descanso entre series</b>: una cuenta atrás que te avisa al acabar. Puedes pausarla, añadir 30 segundos o cerrarla con la ✕.</li><li>Algunos ejercicios van por <b>tiempo</b> en vez de por repeticiones: pulsa ▶ Empezar y la app cuenta el tiempo por ti.</li><li>Si cambias de material (por ejemplo, de barra a mancuernas), tócalo en «Material» dentro del ejercicio. Al final de cada ejercicio, con los botones <b>+ Serie</b> y <b>− Serie</b> puedes añadir o quitar series.</li><li>Al acabar, la app te pregunta <b>cómo te has sentido</b> del 1 al 10. Eso es el <b>RPE</b>: 1 es muy fácil y 10 es el máximo esfuerzo. Escribe una nota si quieres y pulsa <b>FINALIZAR SESIÓN</b>.</li></ol><div class="tip">Hasta que pulses FINALIZAR SESIÓN, tu entrenador no ve la sesión.</div><p>Si sales a mitad, lo escrito se guarda en tu móvil y lo encontrarás al volver. Si en el gimnasio no hay cobertura, finaliza igual: la sesión queda guardada en tu móvil y se envía sola cuando vuelva la conexión. Puedes corregir una sesión hasta 3 días después de terminarla.</p></div></details>
  <details class="tut2"><summary>${tIc('dumb')}Circuito guiado: HIIT y movilidad<i class="chev"></i></summary><div><p>Algunas sesiones son un <b>circuito guiado</b>: la app te enseña un ejercicio cada vez, con el avatar de Víctor haciendo el movimiento, y te dice cuánto tiempo o cuántas repeticiones tocan. Al terminar, descansas lo que marque la pantalla y pasas al siguiente, ronda a ronda.</p><ol class="steps"><li>Antes de empezar verás cuánto dura en total, qué material necesitas y una versión más fácil y otra más exigente de cada ejercicio. Pulsa <b>EMPEZAR</b> y sigue la pantalla: ejercicio grande, tiempo o repeticiones, y qué viene después.</li><li>Si el ejercicio va por <b>repeticiones</b>, hazlas a tu ritmo y pulsa <b>Hecha</b>.</li><li>Puedes <b>pausar</b>, <b>saltar</b> un ejercicio o <b>terminar aquí</b> y guardar lo hecho.</li><li>En <b>movilidad y estiramientos</b> el ritmo es tranquilo: mantén la postura y respira despacio.</li><li>Al acabar, dinos cómo te has sentido y pulsa <b>FINALIZAR SESIÓN</b>.</li></ol></div></details>
@@ -558,6 +826,8 @@ const TUTORIAL = `<div class="card tutcard"><div class="tuthead"><svg viewBox="0
    <div class="defit"><div class="dh"><b>Descanso</b><span>Dos cosas distintas</span></div><p>El <b>día de descanso</b> es un día sin entrenamiento, para recuperarte. El <b>descanso entre series</b> es la pausa corta dentro de la sesión, con su cuenta atrás.</p></div>
    <div class="defit"><div class="dh"><b>Volumen</b><span>Cuánto trabajo haces</span></div><p>En Inicio verás los kilos totales que mueves en la semana. Sirve para ver si tu entrenamiento crece poco a poco.</p></div>
  </div></details>
+ <details class="tut2"><summary>${tIc('book')}Check-in, comentarios y recordatorio<i class="chev"></i></summary><div><p>Una vez por semana, en <b>Inicio</b>, tienes el <b>check-in de 30 segundos</b>: sueño, energía, molestias y peso si quieres apuntarlo. Puedes cambiarlo durante la semana; solo lo veis tú y Víctor, y le ayuda a ajustar tu entrenamiento.</p><p>Al terminar una sesión puedes dejar un <b>comentario</b> en la sesión o en un ejercicio concreto (por ejemplo, si algo te dolió). Víctor te responde ahí mismo o por WhatsApp.</p><p>Si pasan varios días sin entrenar, la app te lo recuerda con un mensaje amable <b>al abrirla</b> (no envía notificaciones). Puedes cambiar los días o desactivarlo en <b>Perfil</b>.</p></div></details>
+ <details class="tut2"><summary>${tIc('clock')}Tu progreso y exportar tu historial<i class="chev"></i></summary><div><p>En <b>Ejercicios</b> verás tu último peso, tu mejor peso (PR), la tendencia de las últimas 4 y 12 semanas, las series por músculo de esta semana y, si apuntas tu peso en el check-in, su gráfica.</p><p>Tu historial es tuyo: en <b>Historial</b> o <b>Perfil</b> puedes <b>exportarlo en CSV</b> (para Excel) o <b>imprimirlo / guardarlo como PDF</b> desde el navegador.</p></div></details>
  <details class="tut2"><summary>${tIc('user')}Perfil y la app en tu móvil<i class="chev"></i></summary><div><p>En <b>Perfil</b> puedes cambiar el aspecto de la app (fondo claro u oscuro y color), la figura de hombre o mujer que se ve en Ejercicios, leer esta ayuda, contactar con tu entrenador, ver la privacidad, descargar o borrar tus datos y cerrar sesión.</p><p>La app está pensada para usarse con una mano y sin hacer zoom: todo se toca con botones grandes. Cuando haya una versión nueva, se actualizará sola al abrirla; no tienes que hacer nada.</p></div></details></div>`;
 async function perfil() {
   const t = me.role === 'TRAINER';
@@ -572,6 +842,8 @@ async function perfil() {
      <label class="checkrow"><input type="checkbox" id="consent" ${me.consent_at || localStorage.getItem(consentKey()) ? 'checked' : ''}><span>Acepto que se guarde mi entrenamiento para programarlo y seguirlo.</span></label>
      <button type="button" id="exportbtn" class="ghost pfbtn">Descargar mis datos</button>
      <button type="button" id="deletebtn" class="ghost pfbtn dangerbtn">Borrar mi cuenta</button></div>
+   ${t ? '' : `<div class="card pfcard"><h3 class="pftitle">Recordatorio amable</h3><p class="muted pfdesc">Si pasan estos días sin entrenar, te lo recordamos al abrir la app. Sin notificaciones push: solo un mensaje dentro de la app.</p><label class="flab">Recordarme si no entreno en<select id="remindsel">${[[0,'Nunca (desactivado)'],[2,'2 días'],[3,'3 días'],[4,'4 días'],[5,'5 días'],[7,'7 días']].map(([v,l]) => `<option value="${v}" ${reminderDays() === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+   <div class="card pfcard"><h3 class="pftitle">Exportar mi historial</h3><p class="muted pfdesc">Tus sesiones, series y check-ins, para guardarlos o compartirlos.</p>${exportBtnsHtml}</div>`}
    <div class="card pfcard"><h3 class="pftitle">Salir</h3><p class="muted pfdesc">Cierra tu cuenta en este móvil. Tus entrenamientos quedan guardados.</p><button type="button" id="lo" class="ghost pfbtn">Cerrar sesión</button></div><p class="muted" style="text-align:center;font-size:13px;margin:14px 0 4px">Versión ${APP_VERSION} de la app</p>`);
   $app.onclick = async e => {
     const sv = e.target.dataset.s;
@@ -613,17 +885,73 @@ async function perfil() {
       : email ? `<a class="btn pfbtn" href="mailto:${esc(email)}">Escribir un email</a>`
       : '<p class="muted">Víctor aún no ha publicado su contacto en la app. Escríbele por donde habléis normalmente.</p>';
   })();
+  const rs = document.getElementById('remindsel');
+  if (rs) rs.onchange = async () => { try { localStorage.setItem('vm_remind_' + me.id, rs.value); } catch (e) {} try { await ok(sb.from('profiles').update({ reminder_days: +rs.value }).eq('id', me.id)); } catch (e) { /* columna SQL v74 pendiente: queda en el móvil */ } toast(+rs.value ? 'Recordatorio activado' : 'Recordatorio desactivado'); };
+  bindExport(me.id, me.nombre + ' ' + me.apellidos);
   document.getElementById('lo').onclick = () => sb.auth.signOut();
 }
 async function ver(h) {
-  const s = await ok(sb.from('workout_sessions').select('*,profiles(nombre,apellidos),workout_days(day_name,title,workout_exercises(id,exercise_order,sets,reps_min,reps_max,track_mode,duration_target,exercises(name))),set_logs(*)').eq('id', h[1]).single());
+  const s = await ok(sb.from('workout_sessions').select('*,profiles(nombre,apellidos),workout_days(id,day_name,title,workout_exercises(id,exercise_order,sets,reps_min,reps_max,track_mode,duration_target,trainer_notes,exercises(name))),set_logs(*)').eq('id', h[1]).single());
   const ex = [...s.workout_days.workout_exercises].sort((a, b) => a.exercise_order - b.exercise_order);
   const can = me.role === 'CLIENT' && s.completed && Date.now() - new Date(s.completed_at) < 3 * 864e5;
   html(`<a class="backlink" href="${me.role === 'TRAINER' ? '#/seg' : '#/hist'}">← Volver</a><h2>${esc(s.workout_days.day_name)} — ${esc(cleanTitle(s.workout_days))}</h2>
    <p class="muted">${me.role === 'TRAINER' ? esc(s.profiles.nombre + ' ' + s.profiles.apellidos) + ' · ' : ''}${s.completed_at ? fd(s.completed_at) : 'En curso'} · RPE ${s.rpe ?? '—'}/10</p>
    ${can ? `<a class="btn" href="#/sesion/${s.workout_day_id}">✏️ Editar sesión</a><p class="muted c"><small>Editable hasta el ${fd(new Date(s.completed_at).getTime() + 3 * 864e5)}</small></p>` : ''}
-   ${s.observations ? `<div class="card">“${esc(s.observations)}”</div>` : ''}
-   ${ex.map(x => { const logs = s.set_logs.filter(l => l.workout_exercise_id === x.id).sort((a, b) => a.set_number - b.set_number), variant = parseVariant(logs.find(l => l.variant)?.variant).base; return `<div class="card"><b>${esc(x.exercises.name)}</b> <small class="muted">${x.track_mode === 'time' ? `${x.sets} × ${fmtTime(x.duration_target)}` : `${x.sets} × ${x.reps_min}–${x.reps_max}`}${variant && VARIANTS[variant] ? ' · ' + esc(VARIANTS[variant]) : ''}</small>${logs.map(l => `<div class="set">Serie ${l.set_number}${parseVariant(l.variant).type !== 'normal' ? ' · ' + SET_TYPES[parseVariant(l.variant).type] : ''}: ${x.track_mode === 'time' ? `<b>${fmtTime(l.duration_seconds)}</b>` : `<b>${+l.weight} kg</b> × ${l.reps}`}</div>`).join('') || '<div class="muted">Sin registros</div>'}</div>`; }).join('')}`);
+   ${v74StripComments(s.observations) ? `<div class="card">“${esc(v74StripComments(s.observations))}”</div>` : ''}
+   ${ex.map(x => { const logs = s.set_logs.filter(l => l.workout_exercise_id === x.id).sort((a, b) => a.set_number - b.set_number), variant = parseVariant(logs.find(l => l.variant)?.variant).base; return `<div class="card"><b>${esc(x.exercises.name)}</b> <small class="muted">${x.track_mode === 'time' ? `${x.sets} × ${fmtTime(x.duration_target)}` : `${x.sets} × ${x.reps_min}–${x.reps_max}`}${variant && VARIANTS[variant] ? ' · ' + esc(VARIANTS[variant]) : ''}</small>${logs.map(l => `<div class="set">Serie ${l.set_number}${parseVariant(l.variant).type !== 'normal' ? ' · ' + SET_TYPES[parseVariant(l.variant).type] : ''}: ${x.track_mode === 'time' ? `<b>${fmtTime(l.duration_seconds)}</b>` : `<b>${+l.weight} kg</b> × ${l.reps}`}</div>`).join('') || '<div class="muted">Sin registros</div>'}</div>`; }).join('')}
+   <div class="card v74card" id="cmtcard"><h3>Comentarios de esta sesión</h3><div id="cmtlist"><p class="muted">Cargando…</p></div>
+   <form id="cmtform"><label class="flab">Sobre<select name="anchor"><option value="">Toda la sesión</option>${ex.map(x => `<option value="${x.id}">${esc(x.exercises.name)}</option>`).join('')}</select></label>
+   <label class="flab">${me.role === 'TRAINER' ? 'Tu respuesta' : 'Tu comentario'}<textarea name="body" maxlength="500" required placeholder="${me.role === 'TRAINER' ? 'Responde a tu cliente…' : 'Ej. en la última serie me molestó el hombro'}"></textarea></label>
+   <button class="v74btn">${me.role === 'TRAINER' ? 'Responder aquí' : 'Enviar comentario'}</button></form>
+   <div id="cmtwa"></div></div>`);
+  const exName = id => ex.find(x => x.id === id)?.exercises.name || '';
+  const paintComments = async () => {
+    let list = null;
+    try { list = (await ok(sb.from('session_comments').select('*').eq('session_id', s.id).order('created_at'))).map(r => ({ workout_exercise_id: r.workout_exercise_id, body: r.body, author_role: r.author_role, created_at: r.created_at })); }
+    catch (e) { /* tabla SQL v74 pendiente: marcadores compatibles */
+      list = [...v74ParseComments(s.observations),
+        ...v74ParseReplies(s.workout_days.title).filter(r => r.session_id === s.id),
+        ...ex.flatMap(x => v74ParseReplies(x.trainer_notes).filter(r => r.session_id === s.id))];
+    }
+    const el = document.getElementById('cmtlist'); if (!el) return;
+    el.innerHTML = list.length ? list.map(c => `<div class="cmtitem"><b>${c.author_role === 'TRAINER' ? 'Víctor' : esc(s.profiles.nombre)}</b>${c.workout_exercise_id ? ` <small class="muted">· ${esc(exName(c.workout_exercise_id))}</small>` : ' <small class="muted">· sesión</small>'}<br>${esc(c.body)}</div>`).join('')
+      : '<p class="muted">Sin comentarios todavía.</p>';
+  };
+  paintComments();
+  (async () => { /* WhatsApp enlazado sin teléfono en el código */
+    const wa = document.getElementById('cmtwa'); if (!wa) return;
+    const txt = encodeURIComponent('Hola, sobre mi sesión del ' + (s.completed_at ? fd(s.completed_at) : '') + ' (' + cleanTitle(s.workout_days) + '): ');
+    if (me.role === 'TRAINER') { wa.innerHTML = `<a class="btn ghost v74btn" href="https://api.whatsapp.com/send?text=${txt}" target="_blank" rel="noopener">Responder por WhatsApp</a>`; return; }
+    let phone = CONTACT_PHONE;
+    try { const r = await sb.rpc('get_trainer_contact'); if (!r.error && r.data?.phone) phone = String(r.data.phone).replace(/\D/g, ''); } catch (e) {}
+    if (phone) wa.innerHTML = `<a class="btn ghost v74btn" href="https://wa.me/${phone.length === 9 ? '34' + phone : phone}?text=${txt}" target="_blank" rel="noopener">Escribir a Víctor por WhatsApp</a>`;
+  })();
+  document.getElementById('cmtform').onsubmit = async ev => {
+    ev.preventDefault(); const f = new FormData(ev.target), body = f.get('body').trim(), anchor = f.get('anchor') || null;
+    if (!body) return; const btn = ev.target.querySelector('button'); btn.disabled = true;
+    try {
+      try { await ok(sb.from('session_comments').insert({ session_id: s.id, client_id: s.client_id, workout_exercise_id: anchor, author_id: me.id, author_role: me.role, body })); }
+      catch (e) { /* fallback compatible sin migración */
+        if (me.role === 'CLIENT') {
+          const marker = `[[VM-CMT|${anchor || '-'}|${new Date().toISOString()}]] ` + body.replace(/\n/g, ' ');
+          const obs = ((s.observations || '') + '\n' + marker).trim();
+          if (obs.length > 2000) throw new Error('obs-long');
+          await ok(sb.from('workout_sessions').update({ observations: obs }).eq('id', s.id)); s.observations = obs;
+        } else if (anchor) {
+          const x = ex.find(y => y.id === anchor);
+          const kept = String(x.trainer_notes || '').split('\n').filter(l => !l.includes(`[[VM-REPLY|${s.id}|`)).join('\n').trim();
+          x.trainer_notes = (kept + `\n[[VM-REPLY|${s.id}|${anchor}]] ` + body.replace(/\n/g, ' ')).trim();
+          await ok(sb.from('workout_exercises').update({ trainer_notes: x.trainer_notes }).eq('id', anchor));
+        } else {
+          const base = cleanTitle(s.workout_days), circ = String(s.workout_days.title).match(CIRCUIT_RE)?.[0] || '';
+          s.workout_days.title = base + circ + ` [[VM-REPLY|${s.id}|-]] ` + body.replace(/\n/g, ' ');
+          await ok(sb.from('workout_days').update({ title: s.workout_days.title }).eq('id', s.workout_days.id));
+        }
+      }
+      ev.target.reset(); toast(me.role === 'TRAINER' ? 'Respuesta guardada' : 'Comentario enviado'); paintComments();
+    } catch (e) { console.error(e); toast(e.message === 'obs-long' ? 'La sesión ya tiene muchos comentarios. Escríbele por WhatsApp.' : 'No se ha podido guardar el comentario.'); }
+    finally { btn.disabled = false; }
+  };
 }
 async function exView(cid, back) {
   const L = await allRows(() => sb.from('set_logs').select('weight,reps,variant,workout_exercises(exercise_id,exercises(name,category,muscle_group)),workout_sessions!inner(started_at,client_id,completed)').eq('workout_sessions.client_id', cid).eq('workout_sessions.completed', true));
@@ -649,7 +977,7 @@ async function exView(cid, back) {
     const W = 300, H = 140, l = 34, r = 10, t = 16, b = 24, v = pts.map(p => p.w), hi = Math.max(...v), lo = Math.min(...v), pad = hi === lo ? 5 : (hi - lo) * .15, mx = hi + pad, mn = Math.max(0, lo - pad);
     const t0 = new Date(pts[0].d).getTime(), t1 = new Date(pts[pts.length - 1].d).getTime(), X = i => l + (t1 > t0 ? (new Date(pts[i].d).getTime() - t0) / (t1 - t0) * (W - l - r) : (W - l - r) / 2), Y = w => t + (mx - w) / (mx - mn) * (H - t - b);
     const grid = [mn, (mn + mx) / 2, mx].map(w => `<line x1="${l}" x2="${W - r}" y1="${Y(w)}" y2="${Y(w)}" stroke="#e5eaf3"/><text x="${l - 4}" y="${Y(w) + 3}" text-anchor="end" font-size="9" fill="#6b7280">${Math.round(w * 10) / 10}</text>`).join('');
-    const dots = pts.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p.w)}" r="4" style="fill:var(--b)"><title>${fd(p.d)}: ${unit === 'kg' ? p.w + ' kg × ' + p.r : p.w + ' reps'}</title></circle>${pts.length <= 8 ? `<text x="${X(i)}" y="${Y(p.w) - 8}" text-anchor="middle" font-size="9" fill="#1f2937">${p.w}</text>` : ''}`).join('');
+    const dots = pts.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p.w)}" r="4" style="fill:var(--b)"><title>${fd(p.d)}: ${unit === 'kg' ? p.w + ' kg' + (p.r ? ' × ' + p.r : '') : p.w + ' reps'}</title></circle>${pts.length <= 8 ? `<text x="${X(i)}" y="${Y(p.w) - 8}" text-anchor="middle" font-size="9" fill="#1f2937">${p.w}</text>` : ''}`).join('');
     const xl = pts.map((p, i) => pts.length <= 6 || i === 0 || i === pts.length - 1 ? `<text x="${X(i)}" y="${H - 6}" text-anchor="middle" font-size="9" fill="#6b7280">${fdShort(p.d)}</text>` : '').join('');
     return `<svg viewBox="0 0 ${W} ${H}" class="chart">${grid}<polyline fill="none" style="stroke:var(--b)" stroke-width="2.5" points="${pts.map((p, i) => X(i) + ',' + Y(p.w)).join(' ')}"/>${dots}${xl}</svg>`;
   };
@@ -664,7 +992,9 @@ async function exView(cid, back) {
     }
     pts = wp;
     const last = pts[pts.length - 1], best = Math.max(...pts.map(p => p.w)), dl = Math.round((last.w - pts[0].w) * 10) / 10, rm = Math.max(...pts.map(p => p.w * (1 + Math.min(p.r, 12) / 30))) /* Epley se infla en series largas: tope 12 reps */;
-    return `<p class="muted"><small>${pts.length > 1 ? `<span class="tag ${dl < 0 ? 'neg' : ''}">${dl > 0 ? '+' : ''}${dl} kg</span> · ` : ''}Último: ${last.w} kg · Mejor (PR): ${best} kg · 1RM est.: ${Math.round(rm)} kg · ${fd(last.d)}</small></p>${chart(pts)}${pts.slice().reverse().map(p => `<div class="set">${fd(p.d)} — <b>${p.w} kg</b> × ${p.r}</div>`).join('')}`;
+    const t4 = v74Trend(pts, 4, today()), t12 = v74Trend(pts, 12, today());
+    const trendTxt = [t4 ? `4 sem: ${t4.diff > 0 ? '+' : ''}${fmtKg(t4.diff)} kg (${t4.pct > 0 ? '+' : ''}${fmtKg(t4.pct)}%)` : '', t12 ? `12 sem: ${t12.diff > 0 ? '+' : ''}${fmtKg(t12.diff)} kg (${t12.pct > 0 ? '+' : ''}${fmtKg(t12.pct)}%)` : ''].filter(Boolean).join(' · ');
+    return `<p class="muted"><small>${pts.length > 1 ? `<span class="tag ${dl < 0 ? 'neg' : ''}">${dl > 0 ? '+' : ''}${dl} kg</span> · ` : ''}Último: ${last.w} kg · Mejor (PR): ${best} kg · 1RM est.: ${Math.round(rm)} kg · ${fd(last.d)}${trendTxt ? '<br>Tendencia · ' + trendTxt : ''}</small></p>${chart(pts)}${pts.slice().reverse().map(p => `<div class="set">${fd(p.d)} — <b>${p.w} kg</b> × ${p.r}</div>`).join('')}`;
   };
   const items = Object.entries(g).sort((a, b) => a[1].n.localeCompare(b[1].n)).map(([id, e]) => {
     const variants = Object.keys(e.byVariant).filter(v2 => v2);
@@ -680,7 +1010,11 @@ async function exView(cid, back) {
    <p class="muted c silhint">En azul, los músculos con registros. Toca la figura o un nombre.</p>
    <div class="mgchips" id="mgChips">${chipsHtml('front')}</div>
    <p class="muted c" id="mgLabel"></p></div>`;
-  html(`${back ? `<a href="${back}">← Volver</a>` : ''}<h2>Ejercicios</h2><p class="muted exsub">Toca un músculo para ver tu progresión.</p>${silhouette}<p class="muted">Cada punto es tu mejor serie de la sesión.</p><div id="exList">${items.join('') || '<div class="card empty"><b>Todavía no hay registros</b>Completa tu primera sesión y aquí verás tu progresión.</div>'}</div>`);
+  const byMuscle = v74SetsByMuscle(L.map(l => ({ d: l.workout_sessions.started_at, mg: l.workout_exercises.exercises.muscle_group, type: parseVariant(l.variant).type })), monday(today()));
+  const muscleCard = Object.keys(byMuscle).length ? `<div class="card v74card"><h3>Series por músculo esta semana</h3><div class="chips">${Object.entries(byMuscle).sort((a, b) => b[1] - a[1]).map(([mg, n]) => `<span class="chip done">${esc(mg)} · ${n}</span>`).join('')}</div></div>` : '';
+  const wSeries = v74WeightSeries(await fetchCheckins(cid));
+  const weightCard = wSeries.length ? `<div class="card v74card"><h3>Peso corporal</h3><p class="muted"><small>Último: ${fmtKg(wSeries[wSeries.length - 1].w)} kg · ${fd(wSeries[wSeries.length - 1].d)} (del check-in semanal, opcional)</small></p>${wSeries.length > 1 ? chart(wSeries) : ''}</div>` : '';
+  html(`${back ? `<a href="${back}">← Volver</a>` : ''}<h2>Ejercicios</h2><p class="muted exsub">Toca un músculo para ver tu progresión.</p>${silhouette}<p class="muted">Cada punto es tu mejor serie de la sesión.</p>${muscleCard}${weightCard}<div id="exList">${items.join('') || '<div class="card empty"><b>Todavía no hay registros</b>Completa tu primera sesión y aquí verás tu progresión.</div>'}</div>`);
   let activeMg = null, bodyView = 'front';
   const redrawBody = () => { document.getElementById('bodyFront').innerHTML = bodySvg('front', hasData, activeMg, sil); document.getElementById('bodyBack').innerHTML = bodySvg('back', hasData, activeMg, sil); };
   const setMg = mg => {
@@ -722,8 +1056,14 @@ const T = {
     const [cl, ws, ses] = await Promise.all([
       ok(sb.from('profiles').select('id,nombre,apellidos,email,client_color,client_emoji').eq('trainer_id', me.id).order('nombre')),
       ok(sb.from('workout_weeks').select('id,client_id,week_number,week_start,workout_days(id,day_name,title,day_order)')),
-      allRows(() => sb.from('workout_sessions').select('client_id,workout_day_id,completed_at,workout_days(day_name,title)').eq('completed', true).order('completed_at', { ascending: false }))]);
-    html(`<h2>Hola, ${esc(me.nombre)}</h2><div class="row"><h3>Mis clientes</h3><button id="inv">+ Invitar</button></div>
+      allRows(() => sb.from('workout_sessions').select('client_id,workout_day_id,completed_at,rpe,workout_days(day_name,title)').eq('completed', true).order('completed_at', { ascending: false }))]);
+    const wkMon = monday(today());
+    const panel = cl.map(c => { const cws = ws.filter(w => w.client_id === c.id), my = ses.filter(x => x.client_id === c.id);
+      const wk = cws.find(w => String(w.week_start).slice(0, 10) <= today() && today() <= dAdd(String(w.week_start).slice(0, 10), 6));
+      return { c, wk, cp: v74Compliance(wk, my, today()) }; });
+    const panelHtml = cl.length ? `<div class="card v74card"><div class="row"><h3>Esta semana</h3><a href="#/seg">Resumen semanal ›</a></div>
+     ${panel.map(({ c, wk, cp }) => `<a class="v74prow" href="#/c/${c.id}"><span>${tagBadge(c)}<b>${esc(c.nombre + ' ' + c.apellidos)}</b></span><span class="muted">${!wk ? 'Sin semana programada' : `${cp.done}/${cp.planned} sesiones${cp.missed ? ` · <b class="neg">perdidas ${cp.missed}</b>` : ''}${cp.rpeAvg ? ` · RPE medio ${fmtKg(cp.rpeAvg)}` : ''} · ${cp.missed ? '⚠ no cumplió todo' : cp.due && cp.done >= cp.due ? '✓ al día' : 'en curso'}`}</span></a>`).join('')}</div>` : '';
+    html(`<h2>Hola, ${esc(me.nombre)}</h2>${panelHtml}<div class="row"><h3>Mis clientes</h3><button id="inv">+ Invitar</button></div>
      ${cl.map(c => {
        const cws = ws.filter(w => w.client_id === c.id), my = ses.filter(s => s.client_id === c.id), st = stat(cws, my), ad = adherence(cws, my);
        return `<a class="card link" href="#/c/${c.id}"><div class="row"><span>${tagBadge(c)}<b>${esc(c.nombre + ' ' + c.apellidos)}</b></span>${ad.pct !== null ? `<span class="tag ${ad.pct < 70 ? 'neg' : ''}">${ad.pct}%${ad.streak >= 2 ? ' · 🔥' + ad.streak : ''}</span>` : ''}</div>${st.w ? `Semana ${st.w.week_number} · ${st.done}/${st.days.length} sesiones` : 'Sin programación'}
@@ -744,6 +1084,7 @@ const T = {
       ok(sb.from('profiles').select('*').eq('id', id).single()),
       ok(sb.from('workout_weeks').select('*,workout_days(id,day_name,title,day_order)').eq('client_id', id).order('week_number', { ascending: false })),
       allRows(() => sb.from('workout_sessions').select('id,workout_day_id,completed_at,rpe,observations,workout_days(day_name,title)').eq('client_id', id).eq('completed', true).order('completed_at', { ascending: false }))]);
+    const cks = await fetchCheckins(id);
     const vol = await allRows(() => sb.from('set_logs').select('weight,reps,duration_seconds,variant,workout_exercises(exercises(category,muscle_group)),workout_sessions!inner(client_id,completed,started_at,workout_day_id)').eq('workout_sessions.client_id', id).eq('workout_sessions.completed', true));
     const ad = adherence(ws, ses);
     const cw = ws.find(x => x.week_start <= today() && today() <= dAdd(x.week_start, 6)), sw = h[2] === 's' ? ws.find(x => x.week_number === +h[3]) : null, st = stat(ws, ses, sw), rp = ses.slice(0, 3).map(s => s.rpe).filter(Boolean), ra = rp.length ? rp.reduce((a, b) => a + b, 0) / rp.length : 0;
@@ -756,11 +1097,15 @@ const T = {
       <div class="tile"><small>Última sesión</small><b>${ses[0] ? fdShort(ses[0].completed_at) : '—'}</b></div>
       <div class="tile" ${ad.pct !== null && ad.pct < 70 ? 'style="background:#fbe4e4"' : ''}><small>Cumplimiento</small><b>${ad.pct !== null ? ad.pct + '%' : '—'}</b></div>
       <div class="tile"><small>Racha actual</small><b>${ad.streak ? '🔥 ' + ad.streak : '—'}</b></div></div>
+     ${reminderCardHtml(ses[0]?.completed_at)}${checkinCardHtml(cks.find(c => c.week_start === monday(today())))}
      ${volumeCard(vol, st.w, ws)}
      ${st.w ? `<div class="chips">${st.days.map(d => `<span class="chip ${st.doneSet.has(d.id) ? 'done' : 'pend'}">${esc(d.day_name)}</span>`).join('')}</div>` : ''}
      ${st.next ? `<div class="card next"><small class="muted">Próxima sesión</small><br><b>${esc(st.next.day_name)} · ${esc(st.next.title)}</b></div>` : ''}
      ${cm.length ? '<h3>💬 Últimos comentarios</h3>' + cm.map(s => `<div class="card cmt"><small class="muted">${fd(s.completed_at)} · ${esc(cleanTitle(s.workout_days))}</small><br>“${esc(s.observations)}”</div>`).join('') : ''}
+     ${(() => { const ck = cks.find(c => c.week_start === monday(today())); return ck ? `<div class="card v74card"><h3>Check-in de esta semana</h3><p class="muted">Sueño ${ck.sleep}/5 · Energía ${ck.energy}/5 · Molestias: ${esc(ck.discomfort || '—')}${ck.weight_kg ? ' · ' + fmtKg(ck.weight_kg) + ' kg' : ''}${ck.note ? '<br>“' + esc(ck.note) + '”' : ''}</p></div>` : `<div class="card v74card"><p class="muted">Sin check-in esta semana todavía.${cks[0] ? ' Último: semana del ' + fdMes(cks[0].week_start) + '.' : ''}</p></div>`; })()}
      <h3>📅 Programación</h3><div class="progact"><button data-a="new">+ Semana</button>${ws[0] ? '<button data-a="copy" class="ghost">Copiar última</button>' : ''}</div>
+     ${ws[0] ? '<div class="progact"><button data-a="copyweeks" class="ghost">Copiar a otro cliente / mesociclo</button></div>' : ''}
+     <div class="card v74card"><h3>Exportar historial de ${esc(p.nombre)}</h3>${exportBtnsHtml}</div>
      ${ws.map(w => `<div class="card row wkrow ${w.id === cw?.id ? 'cur' : ''}"><a class="grow" href="#/w/${w.id}"><div class="wkt1"><b>Semana ${w.week_number}</b>${w.id === cw?.id ? '<span class="tag">actual</span>' : ''}</div><small class="muted">${fdMes(w.week_start)} – ${fdMes(dAdd(w.week_start, 6))} · ${w.workout_days.length} ${w.workout_days.length === 1 ? 'día' : 'días'}</small></a><button class="sm ghost ic" data-del="${w.id}" title="Eliminar semana" aria-label="Eliminar semana">🗑</button></div>`).join('') || '<div class="card empty"><b>Sin semanas todavía</b>Crea la primera con “+ Semana”.</div>'}
      <div class="row"><h3>📈 Sesiones</h3><a href="#/c/${id}/ej">📊 Progresión por ejercicio →</a></div>
      ${ses.map(s => `<a class="card link" href="#/ver/${s.id}"><span class="rpe-dot" style="background:${rc(s.rpe)}">${s.rpe}</span><b>${fd(s.completed_at)}</b> · ${esc(s.workout_days.day_name + ' — ' + s.workout_days.title)}${s.observations ? `<br><small class="muted">${esc(s.observations.slice(0, 90))}</small>` : ''}</a>`).join('') || '<div class="card empty"><b>Sin sesiones completadas</b>Cuando entrene, aparecerán aquí.</div>'}`);
@@ -792,8 +1137,10 @@ const T = {
           location.hash = '#/w/' + nw.id; return;
         }
         if (a === 'copy') { const latest = [...ws].sort((x, y) => x.week_start < y.week_start ? 1 : -1)[0]; const nid = await ok(sb.rpc('copy_week', { p_week: latest.id })); location.hash = '#/w/' + nid; }
+        if (a === 'copyweeks') { await copyWeeksModal(id, ws); }
       } catch (er) { console.error(er); toast('No se ha podido completar la acción.'); } finally { if (ab) ab.disabled = false; }
     };
+    bindExport(id, p.nombre + ' ' + p.apellidos);
   },
   async w(h) {
     const id = h[1];
@@ -809,7 +1156,7 @@ const T = {
     html(`<a class="backlink" href="#/c/${w.client_id}">← ${esc(w.profiles.nombre)}</a><div class="row"><span class="wk"><a class="${pv ? '' : 'off'}" href="#/w/${(pv || w).id}">‹</a><b>Semana ${w.week_number}</b><a class="${nx ? '' : 'off'}" href="#/w/${(nx || w).id}">›</a></span><button data-a="addday">+ Día</button></div>
      <p class="muted">${shortD(w.week_start)} – ${shortD(dAdd(w.week_start, 6))}</p>${wkStrip}${monFix}
      ${days.map((d, i) => { const dn = dnSet.has(d.id), dd = dayDate(d.day_name); return `<div class="card dcard ${dn ? 'done' : 'pend'}"><div class="dhead"><div class="dtitle"><b>${esc(d.day_name)}${dd ? ' · ' + shortD(dd) : ''}</b><span>${esc(cleanTitle(d))}${dayCfg(d) ? ` · ${dayCfg(d).kind === 'movilidad' ? 'Movilidad' : 'HIIT'} · ${dayCfg(d).rounds} rondas` : ''}</span></div><span class="dst ${dn ? 'ok' : ''}">${dn ? '✓ Completada' : 'Pendiente'}</span><details class="dmenu"><summary aria-label="Más acciones del día">⋯</summary><div class="dmenu-list">${i > 0 ? `<button type="button" data-a="dayup" data-d="${d.id}">↑ Subir día</button>` : ''}${i < days.length - 1 ? `<button type="button" data-a="daydn" data-d="${d.id}">↓ Bajar día</button>` : ''}<button type="button" data-a="edday" data-d="${d.id}">Editar día</button><button type="button" data-a="dup" data-d="${d.id}">Duplicar día</button><button type="button" data-a="tpl" data-d="${d.id}">Guardar como sesión base</button><button type="button" class="danger" data-a="delday" data-id="${d.id}">Eliminar día</button></div></details></div>
-      ${d.workout_exercises.map((x, i) => `<div class="ex ${cc(x.exercises.category)}"><div class="exn"><b>${i + 1}. ${esc(x.exercises.name)}</b></div><div class="exd"><small>${x.track_mode === 'time' ? `${x.sets} series × ${fmtTime(x.duration_target)}` : `${x.sets} × ${x.reps_min}–${x.reps_max} · RIR ${x.rir_min}–${x.rir_max}`}${x.variant && VARIANTS[x.variant] ? ' · ' + esc(VARIANTS[x.variant]) : ''}${cleanNote(x) ? ' · ' + esc(cleanNote(x)) : ''}</small><div class="acts"><button class="sm ghost" data-a="up" data-id="${x.id}" data-d="${d.id}" aria-label="Subir">↑</button><button class="sm ghost" data-a="dn" data-id="${x.id}" data-d="${d.id}" aria-label="Bajar">↓</button><button class="sm ghost" data-a="ed" data-id="${x.id}" data-d="${d.id}">Editar</button><button class="sm ghost" data-a="del" data-id="${x.id}" aria-label="Quitar">✕</button></div></div></div>`).join('')}
+      ${d.workout_exercises.map((x, i) => `<div class="ex ${cc(x.exercises.category)}"><div class="exn"><b>${i + 1}. ${esc(x.exercises.name)}</b></div><div class="exd"><small>${x.track_mode === 'time' ? `${x.sets} series × ${fmtTime(x.duration_target)}` : `${x.sets} × ${x.reps_min}–${x.reps_max} · RIR ${x.rir_min}–${x.rir_max}`}${x.variant && VARIANTS[x.variant] ? ' · ' + esc(VARIANTS[x.variant]) : ''}${loadOf(x) ? ' · Objetivo ' + fmtKg(loadOf(x)) + ' kg' : ''}${cleanNote(x) ? ' · ' + esc(cleanNote(x)) : ''}</small><div class="acts"><button class="sm ghost" data-a="up" data-id="${x.id}" data-d="${d.id}" aria-label="Subir">↑</button><button class="sm ghost" data-a="dn" data-id="${x.id}" data-d="${d.id}" aria-label="Bajar">↓</button><button class="sm ghost" data-a="ed" data-id="${x.id}" data-d="${d.id}">Editar</button><button class="sm ghost" data-a="del" data-id="${x.id}" aria-label="Quitar">✕</button></div></div></div>`).join('')}
       <button class="addex" data-a="addex" data-d="${d.id}">+ Ejercicio</button></div>`; }).join('') || '<p class="muted">Añade los días de entrenamiento.</p>'}`);
     const find = did => days.find(d => d.id === did);
     $app.onclick = async e => {
@@ -869,12 +1216,31 @@ const T = {
     const cid = h && h[1];
     const avatarOf = c => `<div class="av ${cid ? '' : 'sm'}" ${c.client_color ? `style="background:${CLIENT_TAGS[c.client_color]}"` : ''}>${c.client_emoji ? esc(c.client_emoji) : esc(((c.nombre[0] || '') + (c.apellidos[0] || '')).toUpperCase())}</div>`;
     if (!cid) {
-      const [cl, ses] = await Promise.all([
+      const wkMon = monday(today()), wkEnd = dAdd(wkMon, 6);
+      const [cl, ses, wsAll, logs, cks] = await Promise.all([
         ok(sb.from('profiles').select('id,nombre,apellidos,client_color,client_emoji').eq('trainer_id', me.id).order('nombre')),
-        allRows(() => sb.from('workout_sessions').select('client_id,completed_at').eq('completed', true).order('completed_at', { ascending: false }))
-      ]);
-      const last = {}; ses.forEach(s => { last[s.client_id] ??= s.completed_at; });
-      html(`<h2>Seguimiento</h2><div class="tiles cats">${cl.map(c => `<a class="tile clientTile" href="#/seg/${c.id}" ${c.client_color ? `style="border-top:4px solid ${CLIENT_TAGS[c.client_color]}"` : ''}>${avatarOf(c)}<b>${esc(c.nombre + ' ' + c.apellidos)}</b><small class="muted">${last[c.id] ? fd(last[c.id]) : 'Sin sesiones'}</small></a>`).join('') || '<p class="muted">Aún no tienes clientes.</p>'}</div>`);
+        allRows(() => sb.from('workout_sessions').select('client_id,workout_day_id,completed_at,rpe,observations').eq('completed', true).order('completed_at', { ascending: false })),
+        ok(sb.from('workout_weeks').select('id,client_id,week_number,week_start,workout_days(id,day_name,title,day_order)')),
+        allRows(() => sb.from('set_logs').select('weight,reps,variant,workout_exercises(exercise_id,exercises(name)),workout_sessions!inner(client_id,completed,started_at)').eq('workout_sessions.completed', true)),
+        fetchAllCheckins()]);
+      const last = {}; ses.forEach(x => { last[x.client_id] ??= x.completed_at; });
+      const rows = cl.map(c => {
+        const my = ses.filter(x => x.client_id === c.id), wk = wsAll.filter(w => w.client_id === c.id).find(w => String(w.week_start).slice(0, 10) <= today() && today() <= dAdd(String(w.week_start).slice(0, 10), 6));
+        const cp = v74Compliance(wk, my, today());
+        const myLogs = logs.filter(l => l.workout_sessions.client_id === c.id).map(l => ({ d: dOf(l.workout_sessions.started_at), w: +l.weight || 0, r: l.reps || 0, type: parseVariant(l.variant).type, exercise_id: l.workout_exercises.exercise_id, name: l.workout_exercises.exercises?.name || '' }));
+        const vol = myLogs.filter(l => l.d >= wkMon && l.d <= wkEnd && l.type !== 'calentamiento').reduce((a, l) => a + l.w * l.r, 0);
+        const prs = v74PrsInWeek(myLogs, wkMon);
+        const ck = cks.find(x => x.client_id === c.id && x.week_start === wkMon);
+        const molestias = [ck && ck.discomfort && ck.discomfort !== 'Sin molestias' ? `check-in: ${ck.discomfort}${ck.note ? ' · ' + ck.note : ''}` : '',
+          ...my.filter(x => dOf(x.completed_at) >= wkMon && v74StripComments(x.observations)).map(x => v74StripComments(x.observations))].filter(Boolean);
+        return { c, wk, cp, vol, prs, ck, molestias };
+      });
+      const totDue = rows.reduce((a, r) => a + r.cp.due, 0), totDone = rows.reduce((a, r) => a + Math.min(r.cp.done, r.cp.due || r.cp.done), 0);
+      html(`<h2>Seguimiento</h2>
+       <div class="card v74card"><h3>Resumen de la semana · ${fdMes(wkMon)} – ${fdMes(wkEnd)}</h3>
+        <p class="muted">Cumplimiento: <b>${totDone}/${totDue}</b> sesiones debidas · Volumen total: <b>${Math.round(rows.reduce((a, r) => a + r.vol, 0)).toLocaleString('es-ES')} kg</b> · Récords (PR): <b>${rows.reduce((a, r) => a + r.prs.length, 0)}</b> · Check-ins: <b>${rows.filter(r => r.ck).length}/${cl.length}</b></p>
+        ${rows.map(r => `<a class="v74prow" href="#/seg/${r.c.id}"><span>${avatarOf(r.c)}<b>${esc(r.c.nombre + ' ' + r.c.apellidos)}</b></span><span class="muted">${!r.wk ? 'Sin semana' : `${r.cp.done}/${r.cp.planned} sesiones${r.cp.missed ? ` · perdidas ${r.cp.missed}` : ''}${r.cp.rpeAvg ? ` · RPE ${fmtKg(r.cp.rpeAvg)}` : ''}`} · ${Math.round(r.vol).toLocaleString('es-ES')} kg${r.prs.length ? ` · PR: ${esc(r.prs.map(x => x.name + ' ' + x.w + '×' + x.r).join(', '))}` : ''}<br>${r.ck ? `Check-in: sueño ${r.ck.sleep}/5 · energía ${r.ck.energy}/5` : 'Sin check-in'}${r.molestias.length ? ` · ⚠ ${esc(r.molestias.join(' · '))}` : ''}</span></a>`).join('') || '<p class="muted">Aún no tienes clientes.</p>'}</div>
+       <div class="tiles cats">${cl.map(c => `<a class="tile clientTile" href="#/seg/${c.id}" ${c.client_color ? `style="border-top:4px solid ${CLIENT_TAGS[c.client_color]}"` : ''}>${avatarOf(c)}<b>${esc(c.nombre + ' ' + c.apellidos)}</b><small class="muted">${last[c.id] ? fd(last[c.id]) : 'Sin sesiones'}</small></a>`).join('')}</div>`);
       return;
     }
     const [p, s] = await Promise.all([
@@ -1116,11 +1482,12 @@ const C = {
   async home(h) {
     const hr = +new Date().toLocaleString('es-ES', { timeZone: tz, hour: 'numeric', hour12: false }), sal = hr < 13 ? 'Buenos días' : hr < 21 ? 'Buenas tardes' : 'Buenas noches';
     if (!me.trainer_id) return html(`<div class="hero"><small>${sal}</small><h2>${esc(me.nombre)}</h2><p>Aún no tienes entrenador asignado. Abre el enlace de invitación que te ha enviado Víctor.</p></div>`);
-    const [ws, ses, vol, rc] = await Promise.all([
+    const [ws, ses, vol, rc, cks] = await Promise.all([
       ok(sb.from('workout_weeks').select('*,workout_days(id,day_name,title,day_order,workout_exercises(exercise_order,sets,reps_min,reps_max,track_mode,duration_target,exercises(name)))').eq('client_id', me.id)),
       allRows(() => sb.from('workout_sessions').select('id,workout_day_id,completed_at,rpe').eq('client_id', me.id).eq('completed', true).order('completed_at', { ascending: false })),
       allRows(() => sb.from('set_logs').select('weight,reps,duration_seconds,variant,workout_exercises(exercises(category,muscle_group)),workout_sessions!inner(client_id,completed,started_at,workout_day_id)').eq('workout_sessions.client_id', me.id).eq('workout_sessions.completed', true)),
-      ok(sb.from('rest_checks').select('check_date,activity').eq('client_id', me.id)).catch(() => [])]);
+      ok(sb.from('rest_checks').select('check_date,activity').eq('client_id', me.id)).catch(() => []),
+      fetchCheckins(me.id)]);
     const RC = new Set((rc || []).map(r => r.check_date + '|' + r.activity));
     const dOnly = v => String(v || '').slice(0, 10), cw = ws.find(x => dOnly(x.week_start) <= today() && today() <= dAdd(dOnly(x.week_start), 6)), wn = h && h[0] === 'sem' ? +h[1] : 0, sorted = [...ws].sort((a, b) => a.week_number - b.week_number), ad = adherence(ws, ses);
     const st = stat(ws, ses, wn ? ws.find(x => x.week_number === wn) : null), sid = Object.fromEntries(ses.map(s => [s.workout_day_id, s.id]));
@@ -1160,6 +1527,7 @@ const C = {
       const mark = () => { let b = 0, bd = 1e9; const mid = carMid(); cs.forEach((c, k) => { const r = c.getBoundingClientRect(), dd = Math.abs(r.left + r.width / 2 - mid); if (dd < bd) { bd = dd; b = k; } }); [...dots.children].forEach((o, k) => o.classList.toggle('on', k === b)); bt.forEach(x => x.classList.toggle('sel', items[b] && +x.dataset.wd === items[b].wd)); };
       car.addEventListener('scroll', mark, { passive: true }); mark();
     }
+    bindCheckin(); bindReminder(); onboardingIfNew(ses.length);
     $app.onclick = async e => {
       const rb = e.target.closest('[data-rest]');
       if (rb) {
@@ -1178,7 +1546,8 @@ const C = {
     const rc = v => `hsl(${130 - (v - 1) * 13} 55% 85%)`, g = {};
     s.forEach(x => { if (!x.workout_days) return; const wn = x.workout_days.workout_weeks?.week_number ?? '—'; (g[wn] ??= []).push(x); });
     const weeks = Object.keys(g).sort((a, b) => b - a);
-    html(`<h2>Historial</h2>${weeks.map(wn => `<h3 class="histweek">Semana ${wn}</h3>${g[wn].map(x => `<a class="card link" href="#/ver/${x.id}"><span class="rpe-dot" style="background:${rc(x.rpe)}">${x.rpe}</span><b>${fd(x.completed_at)}</b> · ${esc(x.workout_days.day_name + ' — ' + x.workout_days.title)}</a>`).join('')}`).join('') || '<div class="card empty"><b>Aún no has completado sesiones</b>Cuando finalices la primera, aparecerá aquí.</div>'}`);
+    html(`<h2>Historial</h2><div class="card v74card"><h3>Exportar mi historial</h3>${exportBtnsHtml}</div>${weeks.map(wn => `<h3 class="histweek">Semana ${wn}</h3>${g[wn].map(x => `<a class="card link" href="#/ver/${x.id}"><span class="rpe-dot" style="background:${rc(x.rpe)}">${x.rpe}</span><b>${fd(x.completed_at)}</b> · ${esc(x.workout_days.day_name + ' — ' + x.workout_days.title)}</a>`).join('')}`).join('') || '<div class="card empty"><b>Aún no has completado sesiones</b>Cuando finalices la primera, aparecerá aquí.</div>'}`);
+    bindExport(me.id, me.nombre + ' ' + me.apellidos);
   },
   async ej() { return exView(me.id); },
   async sesion(h) {
@@ -1215,7 +1584,7 @@ const C = {
      ${ex.map((x, xi) => x.track_mode === 'time' ? `<div class="card excard" data-excard="${xi}"><div class="exhead"><span class="exnum">${xi + 1}</span><div class="extitle"><b data-exname="${x.id}">${esc(x.exercises.name)}</b><small>${x.sets} × ${fmtTime(x.duration_target)}${x.exercises.muscle_group ? ' · ' + esc(x.exercises.muscle_group) : ''}</small></div></div>
       ${cleanNote(x) ? `<p class="quote">${esc(cleanNote(x))}</p>` : ''}${vPicker(x)}
       <div class="sets" data-x="${x.id}">${Array.from({ length: nr(x) }, (_, i) => timeRow(x, i + 1)).join('')}</div>${setBtns(x)}</div>`
-       : `<div class="card excard" data-excard="${xi}"><div class="exhead"><span class="exnum">${xi + 1}</span><div class="extitle"><b data-exname="${x.id}">${esc(x.exercises.name)}</b><small>${x.sets} × ${x.reps_min}–${x.reps_max} reps · RIR ${x.rir_min}–${x.rir_max}${x.exercises.muscle_group ? ' · ' + esc(x.exercises.muscle_group) : ''}</small></div></div>
+       : `<div class="card excard" data-excard="${xi}"><div class="exhead"><span class="exnum">${xi + 1}</span><div class="extitle"><b data-exname="${x.id}">${esc(x.exercises.name)}</b><small>${x.sets} × ${x.reps_min}–${x.reps_max} reps · RIR ${x.rir_min}–${x.rir_max}${loadOf(x) ? ' · Objetivo ' + fmtKg(loadOf(x)) + ' kg' : ''}${x.exercises.muscle_group ? ' · ' + esc(x.exercises.muscle_group) : ''}</small></div></div>
       ${cleanNote(x) ? `<p class="quote">${esc(cleanNote(x))}</p>` : ''}${vPicker(x)}
       <div class="sets" data-x="${x.id}">${Array.from({ length: nr(x) }, (_, i) => repRow(x, i + 1)).join('')}</div>${setBtns(x)}</div>`).join('')}
      <div class="card endcard"><b>¿Cómo te has sentido?</b><div class="rpe">${Array.from({ length: 10 }, (_, i) => `<label><input type="radio" name="rpe" value="${i + 1}" ${s?.rpe === i + 1 ? 'checked' : ''}><span style="--h:${130 - i * 13}">${RPE[i][0]}<small>${i + 1}</small></span></label>`).join('')}</div><p id="rl" class="rl muted">${s?.rpe ? RPE[s.rpe - 1].join(' ') + ' (' + s.rpe + '/10)' : 'Toca cómo ha sido de duro'}</p></div>

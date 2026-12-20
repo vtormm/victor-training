@@ -522,3 +522,70 @@ revoke execute on function public.request_access(text,text,text),
 grant execute on function public.request_access(text,text,text) to anon, authenticated;
 grant execute on function public.get_trainer_contact(), public.delete_my_account() to authenticated;
 revoke execute on function public.get_trainer_contact(), public.delete_my_account() from anon;
+
+-- ============ v74 · CHECK-IN, COMENTARIOS, RECORDATORIO, ONBOARDING (PENDIENTE) ============
+-- ⚠ NO ejecutado todavía. La app v74 funciona SIN este bloque con fallbacks
+-- compatibles: copiar semana/mesociclo usa las tablas actuales (carga objetivo
+-- en marcador [[VM-LOAD:kg]] de trainer_notes), el check-in viaja en
+-- rest_checks (actividad vmcheck:...) si weekly_checkins no existe, los
+-- comentarios viajan en observations ([[VM-CMT|...]]) y respuestas en
+-- trainer_notes/title ([[VM-REPLY|...]]) si session_comments no existe, y
+-- recordatorio/onboarding viven en el móvil. Ejecutar solo con copia previa,
+-- verificando lo [INFERIDO] y repitiendo la prueba RLS de dos clientes.
+-- Idempotente. Tras ejecutarlo, migrar marcadores a tablas es trabajo
+-- posterior; la app ya lee/escribe las tablas nuevas con prioridad.
+alter table public.profiles add column if not exists onboarded_at timestamptz;
+alter table public.profiles add column if not exists reminder_days int
+  check (reminder_days is null or reminder_days between 0 and 14);
+grant update(onboarded_at, reminder_days) on public.profiles to authenticated;
+alter table public.workout_exercises add column if not exists target_weight numeric(6,2)
+  check (target_weight is null or target_weight between 0 and 1000);
+alter table public.template_exercises add column if not exists target_weight numeric(6,2)
+  check (target_weight is null or target_weight between 0 and 1000);
+
+-- Check-in semanal del cliente (una fila por semana, editable)
+create table if not exists public.weekly_checkins(
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.profiles(id) on delete cascade,
+  week_start date not null,
+  sleep_score int not null check (sleep_score between 1 and 5),
+  energy_score int not null check (energy_score between 1 and 5),
+  discomfort text check (length(discomfort) <= 60),
+  note text check (length(note) <= 300),
+  weight_kg numeric(5,1) check (weight_kg is null or weight_kg between 30 and 300),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(client_id, week_start));
+create index if not exists weekly_checkins_client_idx on public.weekly_checkins(client_id, week_start desc);
+alter table public.weekly_checkins enable row level security;
+drop policy if exists ck_cl on public.weekly_checkins;
+create policy ck_cl on public.weekly_checkins for all to authenticated
+  using (client_id = auth.uid()) with check (client_id = auth.uid());
+drop policy if exists ck_tr on public.weekly_checkins;
+create policy ck_tr on public.weekly_checkins for select to authenticated
+  using (public.is_trainer_of(client_id));
+
+-- Comentarios anclados a sesión o ejercicio; respuesta del entrenador ahí mismo
+create table if not exists public.session_comments(
+  id uuid primary key default gen_random_uuid(),
+  session_id uuid not null references public.workout_sessions(id) on delete cascade,
+  client_id uuid not null references public.profiles(id) on delete cascade,
+  workout_exercise_id uuid references public.workout_exercises(id) on delete set null,
+  author_id uuid not null references public.profiles(id) on delete cascade,
+  author_role text not null check (author_role in ('CLIENT','TRAINER')),
+  body text not null check (length(trim(body)) between 1 and 500),
+  created_at timestamptz not null default now());
+create index if not exists session_comments_session_idx on public.session_comments(session_id, created_at);
+alter table public.session_comments enable row level security;
+drop policy if exists sc_sel on public.session_comments;
+create policy sc_sel on public.session_comments for select to authenticated
+  using (client_id = auth.uid() or public.is_trainer_of(client_id));
+drop policy if exists sc_ins_cl on public.session_comments;
+create policy sc_ins_cl on public.session_comments for insert to authenticated
+  with check (author_id = auth.uid() and author_role = 'CLIENT'
+    and client_id = auth.uid() and public.client_of_session(session_id) = auth.uid());
+drop policy if exists sc_ins_tr on public.session_comments;
+create policy sc_ins_tr on public.session_comments for insert to authenticated
+  with check (author_id = auth.uid() and author_role = 'TRAINER'
+    and public.is_trainer_of(client_id)
+    and public.client_of_session(session_id) = client_id);

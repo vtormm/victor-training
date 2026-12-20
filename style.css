@@ -1391,3 +1391,17 @@ button.danger{background:#b91c1c;color:#fff;width:100%}
 .subnote .linkbtn{min-height:44px}
 .matwrap{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 .clist .eh{display:block;color:var(--m);font-size:14px;line-height:1.5;margin-top:4px}
+
+/* v74 · check-in, comentarios, panel, exportar: minimalista, pulsación >=44px */
+.v74card h3{margin:0 0 8px}
+.v74btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.v74row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.v74row .v74btn{flex:1;margin:0}
+.v74prow{display:flex;flex-direction:column;gap:2px;padding:12px 4px;min-height:44px;border-top:1px solid var(--bd,#e5eaf3);text-decoration:none;color:inherit}
+.v74prow:first-of-type{border-top:0}
+.v74prow .neg{color:#b91c1c}
+.cmtitem{padding:10px 0;border-top:1px solid var(--bd,#e5eaf3);line-height:1.45}
+.cmtitem:first-child{border-top:0}
+#ckform select,#ckform input,#cmtform select,#cmtform textarea,#cpf select,#cpf input{min-height:44px}
+.remind{border-left:5px solid var(--b)}
+:root[data-mode="dark"] .v74prow,:root[data-mode="dark"] .cmtitem{border-color:#262626}

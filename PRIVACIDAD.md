@@ -8,7 +8,9 @@ actual; no sustituye asesoramiento jurídico.
   base de datos) solo para guardar los datos; no se venden ni se usan para
   publicidad.
 - **Datos:** nombre, apellidos, email, entrenamiento programado, series,
-  pesos, repeticiones, esfuerzo (RPE), observaciones y preferencias de la app.
+  pesos, repeticiones, esfuerzo (RPE), observaciones, comentarios,
+  check-in semanal (sueño, energía, molestias y peso si el cliente lo
+  apunta) y preferencias de la app.
 - **Finalidad:** programar y seguir el entrenamiento. Solo lo ven el cliente y
   su entrenador.
 - **Conservación:** mientras dure la relación de cliente. Al borrar la cuenta
