@@ -620,3 +620,51 @@ create policy tp_tr on public.trainer_payments for all to authenticated
     and public.is_trainer_of(client_id));
 revoke all on public.trainer_payments from anon;
 grant select, insert, update, delete on public.trainer_payments to authenticated;
+
+
+-- ============ v80 · FICHA DEL CLIENTE, SOLO ENTRENADOR (PENDIENTE) ============
+-- ⚠ NO ejecutado todavía. La app v80 funciona SIN este bloque: la ficha
+-- manual y las notas privadas se guardan solo en el móvil del entrenador,
+-- y los datos opcionales del cliente quedan en su móvil, avisándolo.
+-- Privacidad: el cliente solo lee/edita su propio perfil; su entrenador
+-- lee los perfiles de sus clientes (política p_sel existente). La tabla
+-- trainer_client_profiles, con notas privadas y pago enlazado en la UI,
+-- solo la lee/escribe el entrenador dueño: ningún cliente la ve.
+alter table public.profiles add column if not exists training_goal text
+  check (training_goal is null or length(training_goal) <= 160);
+alter table public.profiles add column if not exists training_days_per_week int
+  check (training_days_per_week is null or training_days_per_week between 1 and 7);
+alter table public.profiles add column if not exists training_place text
+  check (training_place is null or length(training_place) <= 120);
+alter table public.profiles add column if not exists equipment text
+  check (equipment is null or length(equipment) <= 240);
+alter table public.profiles add column if not exists limitations text
+  check (limitations is null or length(limitations) <= 500);
+grant update(training_goal, training_days_per_week, training_place, equipment, limitations)
+  on public.profiles to authenticated;
+
+create table if not exists public.trainer_client_profiles(
+  id uuid primary key default gen_random_uuid(),
+  trainer_id uuid not null references public.profiles(id) on delete cascade,
+  client_id uuid not null references public.profiles(id) on delete cascade,
+  phone_manual text check (phone_manual is null or phone_manual ~ '^[0-9+ ]{9,20}$'),
+  goal text check (goal is null or length(goal) <= 160),
+  start_date date,
+  days_per_week int check (days_per_week is null or days_per_week between 1 and 7),
+  training_place text check (training_place is null or length(training_place) <= 120),
+  equipment text check (equipment is null or length(equipment) <= 240),
+  limitations text check (limitations is null or length(limitations) <= 500),
+  private_notes text check (private_notes is null or length(private_notes) <= 2000),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(trainer_id, client_id));
+create index if not exists trainer_client_profiles_trainer_idx
+  on public.trainer_client_profiles(trainer_id);
+alter table public.trainer_client_profiles enable row level security;
+drop policy if exists tcp_tr on public.trainer_client_profiles;
+create policy tcp_tr on public.trainer_client_profiles for all to authenticated
+  using (trainer_id = auth.uid() and public.is_trainer())
+  with check (trainer_id = auth.uid() and public.is_trainer()
+    and public.is_trainer_of(client_id));
+revoke all on public.trainer_client_profiles from anon;
+grant select, insert, update, delete on public.trainer_client_profiles to authenticated;

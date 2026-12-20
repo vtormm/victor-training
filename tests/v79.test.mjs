@@ -27,8 +27,8 @@ test('borrador restaura hechas, 0 kg y circuito reps reales',()=>{
  assert.match(app,/raw\?\.done/);assert.match(app,/peso corporal, deja 0 kg/);
  assert.match(app,/actualReps/);assert.match(css,/\.circuit \.cbtns\{position:sticky/);
 });
-test('versiones v79 alineadas',()=>{
- assert.match(app,/APP_VERSION = 79/);assert.equal(JSON.parse(read('version.json')).version,79);
- assert.match(read('index.html'),/app\.js\?v=79/);assert.match(read('index.html'),/MY=79/);
- assert.match(read('service-worker.js'),/vm-v79/);
+test('versiones v80 alineadas',()=>{
+ assert.match(app,/APP_VERSION = 80/);assert.equal(JSON.parse(read('version.json')).version,80);
+ assert.match(read('index.html'),/app\.js\?v=80/);assert.match(read('index.html'),/MY=80/);
+ assert.match(read('service-worker.js'),/vm-v80/);
 });

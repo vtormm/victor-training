@@ -1,4 +1,4 @@
-const APP_VERSION = 79, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 80, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fd = d => new Date(d).toLocaleDateString('es-ES', { timeZone: tz });
@@ -97,6 +97,17 @@ const aliasOf=c=>{try{return localStorage.getItem('vm_alias_'+me.id+'_'+c.id)||'
 const displayName=c=>aliasOf(c)||((c.nombre||'')+' '+(c.apellidos||'')).trim();
 const inviteCode=v=>{const s=String(v||'').trim();try{return new URL(s).searchParams.get('invite')||s}catch(e){const m=s.match(/invite=([^&\s]+)/);return m?decodeURIComponent(m[1]):s}};
 const payStatus=(expected,paid,due,todayStr)=>paid>=expected&&expected>0?'Pagado':paid>0?(due&&due<todayStr?'Vencido':'Parcial'):(due&&due<todayStr?'Vencido':'Pendiente');
+const phoneDigits=v=>String(v||'').replace(/\D/g,'');
+const phoneIntl=v=>{const d=phoneDigits(v);return d.length===9?'34'+d:d};
+const eurFmt=v=>(+v||0).toLocaleString('es-ES',{style:'currency',currency:'EUR'});
+const clientFileKey=cid=>'vm_clientfile_'+me.id+'_'+cid;
+const readClientFileLocal=cid=>{try{return JSON.parse(localStorage.getItem(clientFileKey(cid))||'{}')}catch(e){return {}}};
+const mergeClientFile=(p,manual={},derived={})=>({
+ phone:p?.contact_phone||manual.phone_manual||'', phoneSource:p?.contact_phone?'Lo puso el cliente':manual.phone_manual?'Apuntado por ti':'',
+ goal:p?.training_goal||manual.goal||'', days:p?.training_days_per_week||manual.days_per_week||derived.days||null,
+ place:p?.training_place||manual.training_place||'', equipment:p?.equipment||manual.equipment||'',
+ limitations:p?.limitations||manual.limitations||derived.limitations||'',
+ start:manual.start_date||derived.start||'', privateNotes:manual.private_notes||''});
 const POSE_MAP=[
  [/apertura tor[aá]cica|rotaci[oó]n tor[aá]cica|tor[aá]cica/i,['movilidad-rotacion-toracica-inicio','movilidad-rotacion-toracica-final']],
  [/gato[-\s]?(camello|vaca)/i,['movilidad-gato-vaca-inicio','movilidad-gato-vaca-final']],
@@ -375,7 +386,7 @@ const RPE = [['😴', 'Muy fácil'], ['😄', 'Fácil'], ['🙂', 'Cómodo'], ['
 /* ---------- v73 · PRIVACIDAD Y RGPD (texto en lenguaje llano) ---------- */
 const PRIVACY_HTML = `<h3>Privacidad, en claro</h3><div class="desc rich">
 <p><b>Quién guarda tus datos:</b> Víctor Martínez, tu entrenador. La app usa Supabase (base de datos y cuentas) solo para guardarlos; no se venden ni se usan para publicidad.</p>
-<p><b>Qué se guarda:</b> tu nombre, apellidos y email; tu entrenamiento programado; las series, pesos, repeticiones, esfuerzo (RPE), observaciones y comentarios que apuntas; tu check-in semanal (sueño, energía, molestias y peso si lo apuntas); y tus preferencias de la app (tema y figura).</p>
+<p><b>Qué se guarda:</b> tu nombre, apellidos y email; si los rellenas, tu teléfono, objetivo, días por semana, dónde entrenas, material y lesiones o limitaciones que quieras compartir con Víctor; tu entrenamiento programado; las series, pesos, repeticiones, esfuerzo (RPE), observaciones y comentarios que apuntas; tu check-in semanal (sueño, energía, molestias y peso si lo apuntas); y tus preferencias de la app (tema y figura).</p>
 <p><b>Para qué:</b> programar y seguir tu entrenamiento. Nada más. Los datos de entrenamiento pueden decir cosas de tu salud, por eso solo los veis tú y tu entrenador.</p>
 <p><b>Cuánto tiempo:</b> mientras seas cliente. Si pides borrar tu cuenta, se borran tu cuenta y tus registros.</p>
 <p><b>Tus derechos:</b> puedes ver, corregir, descargar (Perfil → Descargar mis datos) y borrar tus datos (Perfil → Borrar mi cuenta). También puedes pedirlo a Víctor directamente. Si algo no te cuadra, puedes reclamar ante la Agencia Española de Protección de Datos.</p>
@@ -391,7 +402,7 @@ async function setConsent(on) {
 }
 async function exportMyData() {
   const grab = async (table, col) => { try { return await allRows(() => sb.from(table).select('*').eq(col, me.id)); } catch (e) { console.error(e); return []; } };
-  const data = { exportado_el: new Date().toISOString(), version_app: APP_VERSION, perfil: { nombre: me.nombre, apellidos: me.apellidos, email: me.email, rol: me.role, tema: me.theme, figura: me.silueta },
+  const data = { exportado_el: new Date().toISOString(), version_app: APP_VERSION, perfil: { nombre: me.nombre, apellidos: me.apellidos, email: me.email, rol: me.role, tema: me.theme, figura: me.silueta, telefono: me.contact_phone||null, objetivo: me.training_goal||null, dias_por_semana: me.training_days_per_week||null, donde_entrenas: me.training_place||null, material: me.equipment||null, limitaciones_compartidas: me.limitations||null },
     sesiones: await grab('workout_sessions', 'client_id'), descansos: await grab('rest_checks', 'client_id'), checkins: await fetchCheckins(me.id) };
   try { data.series = await allRows(() => sb.from('set_logs').select('*,workout_sessions!inner(client_id)').eq('workout_sessions.client_id', me.id)); } catch (e) { console.error(e); data.series = []; }
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -709,7 +720,7 @@ function onboardingIfNew(sesCount) {
   try { if (localStorage.getItem(k)) return; } catch (e) { return; }
   const steps = [['1 · Tu semana', 'En Inicio verás tus días: azul es entreno por hacer, verde es hecho y gris es descanso. Toca un día para ver su tarjeta.'],
     ['2 · Entrenar sin pensar', 'Pulsa «Empezar sesión», toca una serie y anota peso y repeticiones. Al terminarla pulsa «Hecha» y el descanso arranca solo.'],
-    ['3 · Cuéntanos cómo vas', 'Al final dinos cómo de duro ha sido (1–10) y deja un comentario si algo te molesta. Una vez por semana, el check-in de 30 segundos ayuda a Víctor a ajustar tu plan.']];
+    ['3 · Cuéntanos cómo vas', 'Al final dinos cómo de duro ha sido (1–10) y deja un comentario si algo te molesta. Una vez por semana, el check-in de 30 segundos ayuda a Víctor a ajustar tu plan. En Perfil puedes dejar, si quieres, tu teléfono, objetivo, material y limitaciones para que solo los vea Víctor.']];
   let i = 0;
   const m = modal(`<div id="onb"></div>`, 'center');
   new MutationObserver((_, ob) => { if (!document.body.contains(m)) { ob.disconnect(); try { localStorage.setItem(k, new Date().toISOString()); } catch (e) {} } }).observe(document.body, { childList: true });
@@ -842,6 +853,16 @@ async function perfil() {
   html(`<div class="pflist"><div class="hero pf"><div class="av" aria-hidden="true">${esc(((me.nombre[0] || '') + (me.apellidos[0] || '')).toUpperCase())}</div><div class="pfwho"><h2>${esc(me.nombre + ' ' + me.apellidos)}</h2><small>${esc(me.email)}</small><span class="pfrole">${t ? 'Entrenador' : 'Tu cuenta de entrenamiento'}</span></div></div>
    <div class="card pfcard"><h3 class="pftitle">Aspecto de la app</h3><p class="muted pfdesc">Elige el fondo y el color principal. Se guarda solo, al momento.</p><p class="pflab" id="pflab-fondo">Fondo</p><div class="segtab" role="group" aria-labelledby="pflab-fondo"><button type="button" class="segtabbtn ${normTheme(me.theme).startsWith('pro_') ? '' : 'on'}" data-tm="light" aria-pressed="${!normTheme(me.theme).startsWith('pro_')}">Claro</button><button type="button" class="segtabbtn ${normTheme(me.theme).startsWith('pro_') ? 'on' : ''}" data-tm="dark" aria-pressed="${normTheme(me.theme).startsWith('pro_')}">Oscuro</button></div><p class="pflab" id="pflab-color">Color principal</p><div class="sw" id="sw" role="group" aria-labelledby="pflab-color">${swatchesHtml(normTheme(me.theme))}</div></div>
    ${t ? '' : `<div class="card pfcard"><h3 class="pftitle">Figura de Ejercicios</h3><p class="muted pfdesc">La figura que se ve en la pestaña Ejercicios para mostrar los músculos que trabajas.</p><div class="segtab" role="group" aria-label="Figura"><button type="button" class="segtabbtn ${me.silueta === 'chica' ? '' : 'on'}" data-s="chico" aria-pressed="${me.silueta !== 'chica'}">Hombre</button><button type="button" class="segtabbtn ${me.silueta === 'chica' ? 'on' : ''}" data-s="chica" aria-pressed="${me.silueta === 'chica'}">Mujer</button></div></div>`}
+   ${t ? '' : `<div class="card pfcard"><h3 class="pftitle">Datos para tu entrenamiento</h3><p class="muted pfdesc">Opcional. Solo los ve Víctor, para contactarte y adaptar tu plan. No los ven otros clientes. Puedes dejarlos en blanco o borrarlos cuando quieras.</p>
+    <form id="clientdataform">
+     <label class="flab">Tu teléfono / WhatsApp<input name="phone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="Ej. 600 123 123" value="${esc(me.contact_phone || '')}"></label>
+     <label class="flab">Tu objetivo<input name="goal" maxlength="160" placeholder="Ej. perder grasa y ganar fuerza" value="${esc(me.training_goal || '')}"></label>
+     <label class="flab">Días que puedes entrenar por semana<input name="days" type="number" inputmode="numeric" min="1" max="7" placeholder="Ej. 5" value="${esc(me.training_days_per_week || '')}"></label>
+     <label class="flab">Dónde entrenas<input name="place" maxlength="120" placeholder="Ej. gimnasio, casa, parque" value="${esc(me.training_place || '')}"></label>
+     <label class="flab">Material que tienes<input name="equipment" maxlength="240" placeholder="Ej. máquinas, mancuernas, banda" value="${esc(me.equipment || '')}"></label>
+     <label class="flab">Lesiones o limitaciones que quieras compartir<textarea name="limitations" maxlength="500" rows="3" placeholder="Solo si quieres contarlo. Ej. me molesta el hombro derecho">${esc(me.limitations || '')}</textarea></label>
+     <button type="submit" class="pfbtn">Guardar mis datos</button>
+    </form></div>`}
    ${t ? '' : TUTORIAL}
     ${t ? `<div class="card pfcard"><h3 class="pftitle">Tu contacto para clientes</h3><p class="muted pfdesc">El teléfono que verán tus clientes en su Perfil. Se guarda en tu cuenta, no en el código de la app.</p><label class="flab">Teléfono / WhatsApp<input id="myphone" inputmode="tel" autocomplete="tel" placeholder="Ej. 600 123 123" value="${esc(me.contact_phone || '')}"></label><button type="button" id="savephone" class="pfbtn">Guardar contacto</button></div>`
       : `<div class="card pfcard" id="contactcard"><h3 class="pftitle">Habla con tu entrenador</h3><p class="muted pfdesc">¿Dudas con tu entrenamiento o con la app? Escríbele a <b>Víctor Martínez</b>.</p><div id="contactbody"><p class="muted">Buscando su contacto…</p></div></div>`}
@@ -881,6 +902,17 @@ async function perfil() {
     try { await ok(sb.from('profiles').update({ contact_phone: phone || null }).eq('id', me.id)); me.contact_phone = phone; toast('Contacto guardado'); }
     catch (e) { console.error(e); toast('Aún no se puede guardar: falta ejecutar el SQL v73. Tu número no va en el código.'); }
     finally { sp.disabled = false; }
+  };
+  const cdf = document.getElementById('clientdataform');
+  if (cdf) cdf.onsubmit = async ev => {
+    ev.preventDefault(); const f = new FormData(ev.target), btn = cdf.querySelector('button'); btn.disabled = true;
+    const row = { contact_phone: phoneDigits(f.get('phone')) || null, training_goal: String(f.get('goal') || '').trim() || null,
+      training_days_per_week: f.get('days') ? Math.min(7, Math.max(1, +f.get('days') || 0)) : null,
+      training_place: String(f.get('place') || '').trim() || null, equipment: String(f.get('equipment') || '').trim() || null,
+      limitations: String(f.get('limitations') || '').trim() || null };
+    try { await ok(sb.from('profiles').update(row).eq('id', me.id)); Object.assign(me, row); toast('Datos guardados. Solo los ve Víctor.'); }
+    catch (e) { console.error(e); try { localStorage.setItem('vm_clientdata_' + me.id, JSON.stringify(row)); } catch (er) {} Object.assign(me, row); toast('Guardado en este móvil; Víctor lo verá cuando se active el SQL v80.'); }
+    finally { btn.disabled = false; }
   };
   const cb = document.getElementById('contactbody');
   if (cb) (async () => {
@@ -1098,7 +1130,60 @@ const T = {
     const ad = adherence(ws, ses);
     const cw = ws.find(x => x.week_start <= today() && today() <= dAdd(x.week_start, 6)), sw = h[2] === 's' ? ws.find(x => x.week_number === +h[3]) : null, st = stat(ws, ses, sw), rp = ses.slice(0, 3).map(s => s.rpe).filter(Boolean), ra = rp.length ? rp.reduce((a, b) => a + b, 0) / rp.length : 0;
     const pct = st.days?.length ? Math.round(st.done / st.days.length * 100) : 0, ini = ((p.nombre[0] || '') + (p.apellidos[0] || '')).toUpperCase(), rc = v => `hsl(${130 - (v - 1) * 13} 55% 85%)`, cm = ses.filter(s => s.observations).slice(0, 3);
+    let manualFile = {}, fileServer = true;
+    try { manualFile = (await ok(sb.from('trainer_client_profiles').select('*').eq('trainer_id', me.id).eq('client_id', id).maybeSingle())) || {}; }
+    catch (e) { fileServer = false; manualFile = readClientFileLocal(id); }
+    const monthKey = today().slice(0, 7), monthFirst = monthKey + '-01'; let payRow = null, payServer = true;
+    try { payRow = await ok(sb.from('trainer_payments').select('*').eq('trainer_id', me.id).eq('client_id', id).eq('month', monthFirst).maybeSingle()); }
+    catch (e) { payServer = false; try { payRow = (JSON.parse(localStorage.getItem('vm_payments_' + me.id) || '[]').find(r => r.client_id === id && r.month === monthFirst)) || null; } catch (er) {} }
+    const earliestWeek = ws.length ? String(ws[ws.length - 1].week_start).slice(0, 10) : '';
+    const latestCk = cks[0] || null;
+    const file = mergeClientFile(p, manualFile, { days: st.days?.length || null, start: earliestWeek,
+      limitations: latestCk?.discomfort && latestCk.discomfort !== 'Sin molestias' ? 'Check-in: ' + latestCk.discomfort : '' });
+    const payExpected = (+payRow?.expected_cents || 0) / 100, payPaid = (+payRow?.paid_cents || 0) / 100;
+    const payState = payExpected ? payStatus(payExpected, payPaid, payRow?.due_date, today()) : 'Sin importe';
+    const monthName = new Date(monthFirst + 'T12:00:00').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+    const intl = phoneIntl(file.phone);
+    const fileRow = (label, value) => `<div class="cfrow"><span>${label}</span><b>${value || '—'}</b></div>`;
+    const clientFileHtml = `${secHead('Ficha del cliente','Contacto, pago y datos para trabajar. Solo lo ves tú.')}
+     <div class="card clientfile">
+      ${fileServer ? '' : '<p class="muted">Ficha aún no activada en servidor: tus notas y datos manuales se guardan solo en este móvil hasta ejecutar el SQL v80.</p>'}
+      ${fileRow('Nombre', esc((p.nombre + ' ' + p.apellidos).trim()))}
+      ${fileRow('Alias en tus listas', esc(aliasOf(p) || 'Sin alias'))}
+      ${fileRow('Correo', p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : '—')}
+      ${fileRow('Teléfono', file.phone ? `${esc(file.phone)} <small class="muted">· ${esc(file.phoneSource)}</small>` : 'Sin teléfono todavía')}
+      ${file.phone ? `<div class="progact cfactions"><a class="btn" href="tel:+${intl}">Llamar</a><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/${intl}">WhatsApp</a></div>` : '<p class="muted">Puedes apuntarlo abajo o pedirle que lo rellene en su Perfil.</p>'}
+      ${fileRow('Alta en la app', p.created_at ? fd(p.created_at) : '—')}
+      ${fileRow('Inicio', file.start ? fd(file.start + 'T12:00:00') : '—')}
+      ${fileRow('Objetivo', esc(file.goal))}
+      ${fileRow('Días por semana', file.days ? esc(file.days) : '—')}
+      ${fileRow('Dónde entrena', esc(file.place))}
+      ${fileRow('Material', esc(file.equipment))}
+      ${fileRow('Lesiones / limitaciones compartidas', esc(file.limitations))}
+      <div class="cfrow"><span>Pago · ${esc(monthName)}</span><b><span class="tag pay-${payState.toLowerCase()}">${payState}</span>${payExpected ? ` ${eurFmt(payPaid)} de ${eurFmt(payExpected)} · falta ${eurFmt(Math.max(0, payExpected - payPaid))}` : ''}</b></div>
+      ${payRow?.due_date || payRow?.paid_at || payRow?.method ? `<p class="muted">${payRow.due_date ? 'Vence ' + fd(payRow.due_date + 'T12:00:00') : ''}${payRow.paid_at ? ' · Último pago ' + fd(payRow.paid_at + 'T12:00:00') : ''}${payRow.method ? ' · ' + esc(payRow.method) : ''}${payServer ? '' : ' · guardado en este móvil'}</p>` : ''}
+      <a class="btn ghost cfpaylink" href="#/pagos/${monthKey}">Abrir Pagos de este mes</a>
+      ${fileRow('Última sesión', ses[0] ? fd(ses[0].completed_at) + ' · ' + esc(cleanTitle(ses[0].workout_days)) : '—')}
+      ${fileRow('Último check-in', latestCk ? 'Semana del ' + fd(latestCk.week_start + 'T12:00:00') + ` · sueño ${latestCk.sleep}/5 · energía ${latestCk.energy}/5` : '—')}
+      ${fileRow('Cumplimiento', ad.pct !== null ? ad.pct + '%' : '—')}
+      ${file.privateNotes ? `<div class="cfnotes"><span>Notas privadas</span><p>${esc(file.privateNotes)}</p></div>` : ''}
+      <details class="cfedit"><summary>Editar ficha y notas privadas</summary>
+       <form id="clientfileform">
+        <label class="flab">Alias privado<input name="alias" maxlength="40" value="${esc(aliasOf(p))}" placeholder="Ej. Cliente A"></label>
+        <label class="flab">Teléfono apuntado por ti<input name="phone" inputmode="tel" maxlength="20" value="${esc(manualFile.phone_manual || '')}" placeholder="${p.contact_phone ? 'El cliente ya puso el suyo' : 'Ej. 600 123 123'}"></label>
+        <label class="flab">Objetivo<input name="goal" maxlength="160" value="${esc(manualFile.goal || '')}" placeholder="${esc(p.training_goal || 'Ej. perder grasa y ganar fuerza')}"></label>
+        <div class="g"><label class="flab">Fecha de inicio<input name="start" type="date" value="${esc(manualFile.start_date || '')}"></label>
+        <label class="flab">Días por semana<input name="days" type="number" min="1" max="7" value="${esc(manualFile.days_per_week || '')}"></label></div>
+        <label class="flab">Dónde entrena<input name="place" maxlength="120" value="${esc(manualFile.training_place || '')}" placeholder="${esc(p.training_place || 'Ej. gimnasio')}"></label>
+        <label class="flab">Material<input name="equipment" maxlength="240" value="${esc(manualFile.equipment || '')}" placeholder="${esc(p.equipment || 'Ej. máquinas y mancuernas')}"></label>
+        <label class="flab">Lesiones / limitaciones que te ha compartido<textarea name="limitations" maxlength="500" rows="3">${esc(manualFile.limitations || '')}</textarea></label>
+        <label class="flab">Notas privadas, solo para ti<textarea name="notes" maxlength="2000" rows="4" placeholder="Horarios, preferencias, cosas a vigilar…">${esc(manualFile.private_notes || '')}</textarea></label>
+        <button>Guardar ficha</button>
+       </form>
+      </details>
+     </div>`;
     html(`<a class="backlink" href="#/">← Clientes</a><div class="hero pf"><div class="av" ${p.client_color ? `style="background:${CLIENT_TAGS[p.client_color]}"` : ''}>${p.client_emoji ? esc(p.client_emoji) : esc(ini)}<button class="avedit" data-a="tagedit" title="Identificar a este cliente">✏️</button></div><div><h2>${esc(p.nombre + ' ' + p.apellidos)}</h2><small>${esc(p.email)}</small></div></div>
+     ${clientFileHtml}
      <div class="wsel">${ws.slice().reverse().map(w => `<a class="wp ${w.id === st.w?.id ? 'on' : ''}" href="#/c/${id}/s/${w.week_number}">S${w.week_number}${w.id === cw?.id ? '<i></i>' : ''}</a>`).join('')}</div>${ws.length ? '<small class="muted">● semana actual · toca una semana para verla arriba</small>' : ''}
      <div class="tiles"><div class="tile"><small>Semana${st.w && st.w.id === cw?.id ? ' · actual' : ''}</small><b>${st.w ? st.w.week_number : '—'}</b></div>
       <div class="tile"><small>Sesiones</small><b>${st.w ? st.done + '/' + st.days.length : '—'}</b><div class="bar"><i style="width:${pct}%"></i></div></div>
@@ -1117,6 +1202,19 @@ const T = {
      ${ws.map(w => `<div class="card row wkrow ${w.id === cw?.id ? 'cur' : ''}"><a class="grow" href="#/w/${w.id}"><div class="wkt1"><b>Semana ${w.week_number}</b>${w.id === cw?.id ? '<span class="tag">actual</span>' : ''}</div><small class="muted">${fdMes(w.week_start)} – ${fdMes(dAdd(w.week_start, 6))} · ${w.workout_days.length} ${w.workout_days.length === 1 ? 'día' : 'días'}</small></a><button class="sm ghost ic" data-del="${w.id}" title="Eliminar semana" aria-label="Eliminar semana">🗑</button></div>`).join('') || '<div class="card empty"><b>Sin semanas todavía</b>Crea la primera con “+ Semana”.</div>'}
      ${secHead('Sesiones recientes','Las últimas 10 sesiones completadas.')}<div class="row"><h3>📈 Sesiones</h3><a href="#/c/${id}/ej">📊 Progresión por ejercicio →</a></div>
      ${ses.slice(0,10).map(s => `<a class="card link" href="#/ver/${s.id}"><span class="rpe-dot" style="background:${rc(s.rpe)}">${s.rpe}</span><b>${fd(s.completed_at)}</b> · ${esc(s.workout_days.day_name + ' — ' + cleanTitle(s.workout_days))}${s.observations ? `<br><small class="muted">${esc(stripMarkers(s.observations).slice(0, 90))}</small>` : ''}</a>`).join('') || '<div class="card empty"><b>Sin sesiones completadas</b>Cuando entrene, aparecerán aquí.</div>'}`);
+    document.getElementById('clientfileform').onsubmit = async ev => {
+      ev.preventDefault(); const f = new FormData(ev.target), btn = ev.target.querySelector('button'); btn.disabled = true;
+      try { const alias = String(f.get('alias') || '').trim(); alias ? localStorage.setItem('vm_alias_' + me.id + '_' + id, alias) : localStorage.removeItem('vm_alias_' + me.id + '_' + id); } catch (e) {}
+      const row = { trainer_id: me.id, client_id: id, phone_manual: phoneDigits(f.get('phone')) || null,
+        goal: String(f.get('goal') || '').trim() || null, start_date: f.get('start') || null,
+        days_per_week: f.get('days') ? Math.min(7, Math.max(1, +f.get('days') || 0)) : null,
+        training_place: String(f.get('place') || '').trim() || null, equipment: String(f.get('equipment') || '').trim() || null,
+        limitations: String(f.get('limitations') || '').trim() || null, private_notes: String(f.get('notes') || '').trim() || null,
+        updated_at: new Date().toISOString() };
+      try { await ok(sb.from('trainer_client_profiles').upsert(row, { onConflict: 'trainer_id,client_id' })); toast('Ficha guardada. Solo la ves tú.'); }
+      catch (e) { console.error(e); try { localStorage.setItem(clientFileKey(id), JSON.stringify(row)); } catch (er) {} toast('Ficha guardada solo en este móvil hasta ejecutar el SQL v80.'); }
+      route();
+    };
     $app.onclick = async e => {
       if (e.target.closest('[data-a="tagedit"]')) {
         const m = modal(`<h3>Identificar a ${esc(p.nombre)}</h3><p class="muted">Solo lo ves tú, te ayuda a reconocerlo rápido en tus listas.</p>

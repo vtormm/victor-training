@@ -19,10 +19,10 @@ test('tarjetas redondeadas separadas ganan a la fila cuadrada v70, claro y oscur
   // la regla cuadrada antigua sigue existiendo pero la v77 va después
   assert.ok(css.lastIndexOf('a.card.link.histcard') > css.lastIndexOf('.card.link{background:transparent'));
 });
-test('versiones v79 alineadas', () => {
-  assert.match(app, /APP_VERSION = 79/);
-  assert.equal(JSON.parse(read('version.json')).version, 79);
-  assert.match(read('index.html'), /app\.js\?v=79/);
-  assert.match(read('index.html'), /MY=79/);
-  assert.match(read('service-worker.js'), /vm-v79/);
+test('versiones v80 alineadas', () => {
+  assert.match(app, /APP_VERSION = 80/);
+  assert.equal(JSON.parse(read('version.json')).version, 80);
+  assert.match(read('index.html'), /app\.js\?v=80/);
+  assert.match(read('index.html'), /MY=80/);
+  assert.match(read('service-worker.js'), /vm-v80/);
 });

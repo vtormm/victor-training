@@ -1624,3 +1624,17 @@ a.card.link.histcard,:root[data-mode="dark"] a.card.link.histcard:not(.pend):not
 :root[data-mode="dark"] #splash{background:#0a0a0a;color:#fff}
 @media(max-width:430px){.wnav{min-width:44px;min-height:48px}.wdi{min-height:86px}}
 @media(max-width:360px){.lvrow{grid-template-columns:78px 1fr}.sechead h3{font-size:19px}}
+
+/* ===== v80 · Ficha completa del cliente, solo entrenador ===== */
+.clientfile{padding:18px;margin-bottom:14px}
+.cfrow{display:grid;grid-template-columns:minmax(118px,.9fr) 1.4fr;gap:12px;align-items:start;padding:11px 0;border-bottom:1px solid var(--bd)}
+.cfrow>span,.cfnotes>span{color:var(--m);font-size:14px;font-weight:700}
+.cfrow>b{font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+.cfrow a{color:inherit}
+.cfactions{margin:12px 0}.cfactions .btn{flex:1;min-height:52px;display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:14px}
+.cfpaylink{width:100%;min-height:52px;display:flex;align-items:center;justify-content:center;margin:12px 0;text-decoration:none;border-radius:14px}
+.cfnotes{padding:12px 0;border-bottom:1px solid var(--bd)}.cfnotes p{margin:6px 0 0;white-space:pre-wrap;line-height:1.55}
+.cfedit{margin-top:12px}.cfedit>summary{min-height:52px;display:flex;align-items:center;font-weight:800;cursor:pointer}
+.cfedit .flab textarea,.pflist .flab textarea{width:100%;margin-top:6px;padding:12px 14px;border:1px solid var(--bd);border-radius:12px;background:var(--inputbg,var(--card));color:var(--d);font:inherit;resize:vertical}
+.cfedit form>button{width:100%;min-height:56px;margin-top:14px;border-radius:14px}
+@media(max-width:390px){.cfrow{grid-template-columns:1fr;gap:3px;padding:10px 0}}
