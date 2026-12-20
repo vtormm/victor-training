@@ -39,15 +39,15 @@ test('circuito: duración, material y fácil/difícil', () => {
   assert.deepEqual(H.materialOf(ex[0]), ['Banda elástica']);
   assert.match(H.easyHard(ex[1])[0], /rodillas/);
 });
-test('versiones alineadas (v82)', () => {
+test('versiones alineadas (v83)', () => {
   const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-  assert.match(src, /APP_VERSION = 82/);
-  assert.equal(JSON.parse(read('version.json')).version, 82);
-  assert.match(read('index.html'), /app\.js\?v=82/);
-  assert.match(read('index.html'), /style.css\?v=82/);
-  assert.match(read('index.html'), /MY=82/);
-  assert.match(read('service-worker.js'), /vm-v82/);
-  assert.match(read('service-worker.js'), /app\.js\?v=82/);
+  assert.match(src, /APP_VERSION = 83/);
+  assert.equal(JSON.parse(read('version.json')).version, 83);
+  assert.match(read('index.html'), /app\.js\?v=83/);
+  assert.match(read('index.html'), /style.css\?v=83/);
+  assert.match(read('index.html'), /MY=83/);
+  assert.match(read('service-worker.js'), /vm-v83/);
+  assert.match(read('service-worker.js'), /app\.js\?v=83/);
 });
 test('sin teléfono personal en el repo', () => {
   const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');

@@ -14,7 +14,7 @@ test('check-in en Inicio e invitación manual',()=>{
 });
 test('pagos solo entrenador con fallback y SQL RLS',()=>{
  assert.match(app,/async pagos\(h\)/);assert.match(app,/Solo lo ves tú/);
- assert.match(app,/Pagos aún no activado en servidor/);
+ assert.match(app,/Por ahora, Pagos se guarda solo en este móvil/);
  assert.match(sql,/create table if not exists public\.trainer_payments/);
  assert.match(sql,/trainer_id = auth\.uid\(\) and public\.is_trainer\(\)/);
 });
@@ -27,8 +27,8 @@ test('borrador restaura hechas, 0 kg y circuito reps reales',()=>{
  assert.match(app,/raw\?\.done/);assert.match(app,/peso corporal, deja 0 kg/);
  assert.match(app,/actualReps/);assert.match(css,/\.circuit \.cbtns\{position:sticky/);
 });
-test('versiones v82 alineadas',()=>{
- assert.match(app,/APP_VERSION = 82/);assert.equal(JSON.parse(read('version.json')).version,82);
- assert.match(read('index.html'),/app\.js\?v=82/);assert.match(read('index.html'),/MY=82/);
- assert.match(read('service-worker.js'),/vm-v82/);
+test('versiones v83 alineadas',()=>{
+ assert.match(app,/APP_VERSION = 83/);assert.equal(JSON.parse(read('version.json')).version,83);
+ assert.match(read('index.html'),/app\.js\?v=83/);assert.match(read('index.html'),/MY=83/);
+ assert.match(read('service-worker.js'),/vm-v83/);
 });

@@ -1660,3 +1660,25 @@ a.card.link.histcard,:root[data-mode="dark"] a.card.link.histcard:not(.pend):not
 .clientdata-actions{display:flex;gap:10px;margin-top:14px}
 .clientdata-actions .pfbtn{flex:1;margin:0;min-height:54px}
 @media(max-width:360px){.clientdata-actions{flex-direction:column-reverse}}
+
+/* ===== v83 · revisión entrenador real ===== */
+nav a{font-size:10.5px;padding:7px 1px;letter-spacing:-.02em}
+nav a span{overflow:visible;text-overflow:clip;white-space:nowrap}
+.clientcard{display:block}.clientcard-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.clientcard-name{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.clientcard-name b{overflow-wrap:anywhere;line-height:1.25}
+.clientcard-pct{flex:none;white-space:nowrap}
+.v74prow>span:first-child{min-width:0;overflow-wrap:anywhere}
+.mod{max-height:calc(100dvh - 24px);overflow:auto;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+.mod>button[data-x]{position:static;width:100%;min-height:52px;margin-top:14px}
+#lvf>button{width:100%;min-height:56px;margin-top:14px}
+.paymonth{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:12px 0}
+.paymonth button{min-height:48px;margin:0;padding:8px 6px;white-space:nowrap}
+.paymonth b{text-align:center;text-transform:capitalize;white-space:nowrap}
+.paytiles{grid-template-columns:repeat(3,1fr);gap:8px}
+.paytiles .tile{padding:10px 8px;min-height:0}
+.paytiles .tile b{font-size:19px!important;white-space:nowrap}
+.hero.pf .av{flex:none;aspect-ratio:1}
+.avedit{width:32px;height:32px;min-width:32px;aspect-ratio:1;border-radius:50%;padding:0;line-height:1;flex:none}
+.pdfopen{width:100%;min-height:56px;display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:14px;margin-top:12px}
+@media(max-width:390px){nav a{font-size:10px}.paytiles .tile b{font-size:17px!important}}

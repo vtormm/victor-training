@@ -17,20 +17,20 @@ test('cliente puede compartir datos opcionales solo con Víctor',()=>{
  for(const t of ['Datos para tu entrenamiento','Tu teléfono / WhatsApp','Tu objetivo','Dónde entrenas','Material que tienes','Lesiones o limitaciones que quieras compartir','No los ven otros clientes'])
   assert.ok(app.includes(t),t);
  assert.match(app,/training_goal/); assert.match(app,/training_days_per_week/);
- assert.match(app,/Guardado en este móvil; Víctor lo verá cuando se active el SQL v80/);
+ assert.match(app,/Guardado solo en este móvil por ahora/);
 });
 
 test('fallback local y SQL privado sin ejecutar',()=>{
  assert.match(app,/readClientFileLocal\(id\)/);
- assert.match(app,/Ficha guardada solo en este móvil hasta ejecutar el SQL v80/);
+ assert.match(app,/Ficha guardada solo en este móvil por ahora/);
  assert.match(sql,/create table if not exists public\.trainer_client_profiles/);
  assert.match(sql,/trainer_id = auth\.uid\(\) and public\.is_trainer\(\)/);
  assert.match(sql,/public\.is_trainer_of\(client_id\)/);
  assert.match(sql,/grant update\(training_goal, training_days_per_week, training_place, equipment, limitations\)/);
 });
 
-test('versiones v82 alineadas',()=>{
- assert.match(app,/APP_VERSION = 82/);assert.equal(JSON.parse(read('version.json')).version,82);
- assert.match(read('index.html'),/app\.js\?v=82/);assert.match(read('index.html'),/MY=82/);
- assert.match(read('service-worker.js'),/vm-v82/);
+test('versiones v83 alineadas',()=>{
+ assert.match(app,/APP_VERSION = 83/);assert.equal(JSON.parse(read('version.json')).version,83);
+ assert.match(read('index.html'),/app\.js\?v=83/);assert.match(read('index.html'),/MY=83/);
+ assert.match(read('service-worker.js'),/vm-v83/);
 });

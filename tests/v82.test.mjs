@@ -19,11 +19,11 @@ test('al guardar se repliega y reconoce fallback local',()=>{
  assert.match(app,/localStorage\.getItem\('vm_clientdata_' \+ me\.id\)/);
  assert.match(app,/Object\.assign\(me, row\); await perfil\(\);/);
  assert.match(app,/clientdatacard'\)\?\.scrollIntoView/);
- assert.match(app,/Guardado en este móvil; Víctor lo verá cuando se active el SQL v80/);
+ assert.match(app,/Guardado solo en este móvil por ahora/);
 });
 
-test('versiones v82 alineadas',()=>{
- assert.match(app,/APP_VERSION = 82/);assert.equal(JSON.parse(read('version.json')).version,82);
- assert.match(read('index.html'),/app\.js\?v=82/);assert.match(read('index.html'),/MY=82/);
- assert.match(read('service-worker.js'),/vm-v82/);
+test('versiones v83 alineadas',()=>{
+ assert.match(app,/APP_VERSION = 83/);assert.equal(JSON.parse(read('version.json')).version,83);
+ assert.match(read('index.html'),/app\.js\?v=83/);assert.match(read('index.html'),/MY=83/);
+ assert.match(read('service-worker.js'),/vm-v83/);
 });

@@ -1,4 +1,4 @@
-const APP_VERSION = 82, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 83, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fd = d => new Date(d).toLocaleDateString('es-ES', { timeZone: tz });
@@ -173,7 +173,7 @@ const stat = (ws, ses, wk) => {
 
 const CATS = { sup_anterior: ['Tren superior · anterior', 'k-sup'], sup_posterior: ['Tren superior · posterior', 'k-sp'], inf_anterior: ['Tren inferior · anterior', 'k-ant'], inf_posterior: ['Tren inferior · posterior', 'k-pos'], funcional: ['Funcional (sin máquina)', 'k-fun'], movilidad: ['Movilidad', 'k-mov'], cardio: ['Cardio', 'k-car'] };
 /* v73 · contacto configurable, sin teléfono en el repo: lo sirve la RPC
-   get_trainer_contact (SQL pendiente) o, si Víctor lo decide, config.js.
+   get_trainer_contact (pendiente) o, si Víctor lo decide, config.js.
    Por defecto vacío: la app no muestra ningún número. */
 const CONTACT_PHONE = String(CFG.CONTACT_PHONE || '').replace(/\D/g, '');
 const CONTACT_EMAIL = String(CFG.CONTACT_EMAIL || '').trim();
@@ -185,7 +185,7 @@ const VARIANTS = { maquina: 'Máquina', barra: 'Barra', mancuerna: 'Peso libre',
 const SET_TYPES = { calentamiento: 'Calentamiento', normal: 'Normal', fallo: 'Al fallo' };
 /* Persistencia compatible sin migración: el tipo de serie y el ejercicio
    sustituido viajan codificados en variant ("barra|fallo|sub:<id>") y además
-   como campos set_type/exercise_id para cuando se ejecute el SQL v73.
+   como campos set_type/exercise_id para cuando se ejecute el la actualización de servidor.
    parseVariant siempre devuelve el material base para el resto de la app. */
 const parseVariant = v => {
   const parts = String(v || '').split('|'), base = VARIANTS[parts[0]] ? parts[0] : '';
@@ -395,7 +395,7 @@ const privacyModal = () => modal(PRIVACY_HTML);
 const consentKey = () => 'vm_consent_' + (me?.id || 'anon');
 async function setConsent(on) {
   try { localStorage.setItem(consentKey(), on ? new Date().toISOString() : ''); } catch (e) {}
-  /* Columna consent_at: SQL v73 pendiente. Si aún no existe, queda en el móvil
+  /* Columna consent_at: la actualización de servidor pendiente. Si aún no existe, queda en el móvil
      y se reintentará; no se finge que está guardado en el servidor. */
   try { await ok(sb.from('profiles').update({ consent_at: on ? new Date().toISOString() : null }).eq('id', me.id)); return true; }
   catch (e) { console.error(e); return false; }
@@ -425,7 +425,7 @@ function deleteAccountFlow() {
     } catch (e) {
       console.error(e); ev.target.disabled = false; ev.target.textContent = 'Borrar mi cuenta y mis datos';
       E.textContent = /delete_my_account|schema cache|PGRST202/i.test(e.message || '') || e.code === 'PGRST202'
-        ? 'El borrado automático aún no está activado en el servidor (falta ejecutar el SQL v73). Pídeselo a Víctor y lo borrará él; no se ha borrado nada todavía.'
+        ? 'El borrado automático aún no está disponible. Pídeselo a Víctor y lo borrará él; no se ha borrado nada todavía.'
         : 'No se ha podido borrar. Inténtalo de nuevo o pídeselo a Víctor.';
     }
   };
@@ -570,7 +570,7 @@ const RPEBAR = '<div class="rpebar"></div><div class="rpel"><span>1 · muy fáci
    rest_checks con marcador vmcheck: si weekly_checkins aún no existe;
    comentarios viajan en observations/trainer_notes con marcadores si
    session_comments aún no existe; recordatorio y onboarding viven en el
-   móvil. El SQL v74 (final de supabase.sql) crea las tablas/columnas
+   móvil. El la actualización de servidor  crea las tablas/columnas
    definitivas y queda PENDIENTE de ejecutar con copia y prueba RLS. */
 // v74-helpers-start · funciones puras (probadas en tests/v74.test.mjs con mocks)
 const v74AddDays = (d, n) => { const x = new Date(String(d).slice(0, 10) + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toLocaleDateString('sv-SE'); };
@@ -702,7 +702,7 @@ function bindCheckin() {
   f.onsubmit = async ev => { ev.preventDefault(); const fd2 = new FormData(f), w = parseFloat(String(fd2.get('weight')).replace(',', '.'));
     const btn = f.querySelector('button'); btn.disabled = true;
     const mode = await saveCheckin({ week_start: monday(today()), sleep: +fd2.get('sleep'), energy: +fd2.get('energy'), discomfort: fd2.get('discomfort'), note: fd2.get('note').trim(), weight_kg: Number.isFinite(w) ? w : null });
-    toast(mode === 'local' ? 'Guardado en este móvil; en el servidor queda pendiente del SQL v74' : 'Check-in guardado. ¡Gracias!');
+    toast(mode === 'local' ? 'Guardado solo en este móvil por ahora.' : 'Check-in guardado. ¡Gracias!');
     route(); };
 }
 const reminderDays = () => { const v = localStorage.getItem('vm_remind_' + (me?.id || '')); return v === null ? 4 : +v; };
@@ -884,21 +884,25 @@ function buildPdfBytes(model){
 // v81-pdf-helpers-end
 const weekPdfBtnsHtml=`<div class="v74row weekpdfbtns"><button type="button" data-weekpdf="share">Compartir PDF</button><button type="button" class="ghost" data-weekpdf="download">Descargar PDF</button></div>`;
 async function exportWeekPdf({client,weekId,goal='',mode='download'}){
+ toast('Generando PDF…');
  if(!weekId)throw new Error('Sin semana');
  const [week,cks]=await Promise.all([
-  ok(sb.from('workout_weeks').select('id,client_id,week_number,week_start,profiles(nombre,apellidos,training_goal),workout_days(id,day_name,title,day_order,workout_exercises(id,exercise_order,sets,reps_min,reps_max,rir_min,rir_max,track_mode,duration_target,trainer_notes,variant,exercises(name,muscle_group,description,video_url)))').eq('id',weekId).single()),
+  ok(sb.from('workout_weeks').select('*,profiles(nombre,apellidos),workout_days(*,workout_exercises(*,exercises(name,muscle_group,description,video_url)))').eq('id',weekId).single()),
   fetchCheckins(client.id).catch(()=>[])]);
  const profile={id:client.id,nombre:week.profiles?.nombre||client.nombre||'',apellidos:week.profiles?.apellidos||client.apellidos||''};
  const label=displayName(profile)||profile.nombre||'Cliente';
  const localGoal=readClientFileLocal(client.id).goal||'';
- const model=buildWeekPdfModel({clientLabel:label,goal:goal||week.profiles?.training_goal||localGoal,week,checkinDone:cks.some(c=>c.week_start===pdfMonday(week.week_start))});
+ const model=buildWeekPdfModel({clientLabel:label,goal:goal||localGoal,week,checkinDone:cks.some(c=>c.week_start===pdfMonday(week.week_start))});
  const file=new File([buildPdfBytes(model)],model.fileName,{type:'application/pdf'});
  if(mode==='share'&&navigator.share&&navigator.canShare?.({files:[file]})){
   try{await navigator.share({files:[file],title:model.title,text:'Te paso tu semana de entrenamiento en PDF.'});toast('PDF compartido');return}
   catch(e){if(e?.name==='AbortError')return;console.error(e)}
  }
- const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=model.fileName;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
- toast(mode==='share'?'PDF descargado: ábrelo y compártelo por WhatsApp':'PDF descargado');
+ const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=model.fileName;a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove();
+ const m=modal(`<h3>PDF listo</h3><p class="muted">Si no se ha descargado solo, toca el botón y guárdalo o compártelo desde ahí.</p><a class="btn pfbtn pdfopen" href="${url}" download="${model.fileName}" target="_blank" rel="noopener">Abrir / descargar PDF</a>`);
+ m.querySelector('.pdfopen').onclick=()=>toast('Abriendo PDF…');
+ setTimeout(()=>URL.revokeObjectURL(url),120000);
+ toast(mode==='share'?'PDF listo: ábrelo y compártelo por WhatsApp':'PDF listo para descargar');
 }
 
 /* Copiar semana a otro cliente y mesociclo con progresión, con revisión.
@@ -1021,7 +1025,7 @@ async function perfil() {
       : `<div class="card pfcard" id="contactcard"><h3 class="pftitle">Habla con tu entrenador</h3><p class="muted pfdesc">¿Dudas con tu entrenamiento o con la app? Escríbele a <b>Víctor Martínez</b>.</p><div id="contactbody"><p class="muted">Buscando su contacto…</p></div></div>`}
     <div class="card pfcard"><h3 class="pftitle">Privacidad y tus datos</h3><p class="muted pfdesc">Qué se guarda, para qué, y cómo descargar o borrar tus datos.</p>
      <button type="button" id="privbtn" class="ghost pfbtn">Ver privacidad en claro</button>
-     <label class="checkrow"><input type="checkbox" id="consent" ${me.consent_at || localStorage.getItem(consentKey()) ? 'checked' : ''}><span>Acepto que se guarde mi entrenamiento para programarlo y seguirlo.</span></label>
+     ${t ? '<p class="muted pfdesc">El consentimiento de salud lo acepta cada cliente en su cuenta; en la tuya de entrenador no hace falta marcarlo.</p>' : `<label class="checkrow"><input type="checkbox" id="consent" ${me.consent_at || localStorage.getItem(consentKey()) ? 'checked' : ''}><span>Acepto que se guarde mi entrenamiento para programarlo y seguirlo.</span></label>`}
      <button type="button" id="exportbtn" class="ghost pfbtn">Descargar mis datos</button>
      <button type="button" id="deletebtn" class="ghost pfbtn dangerbtn">Borrar mi cuenta</button></div>
    ${t ? '' : `<div class="card pfcard"><h3 class="pftitle">Recordatorio amable</h3><p class="muted pfdesc">Si pasan estos días sin entrenar, te lo recordamos al abrir la app. Sin notificaciones push: solo un mensaje dentro de la app.</p><label class="flab">Recordarme si no entreno en<select id="remindsel">${[[0,'Nunca (desactivado)'],[2,'2 días'],[3,'3 días'],[4,'4 días'],[5,'5 días'],[7,'7 días']].map(([v,l]) => `<option value="${v}" ${reminderDays() === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
@@ -1047,13 +1051,13 @@ async function perfil() {
   document.getElementById('privbtn').onclick = privacyModal;
   document.getElementById('exportbtn').onclick = async ev => { ev.target.disabled = true; try { await exportMyData(); toast('Datos descargados'); } catch (e) { console.error(e); toast('No se han podido descargar.'); } finally { ev.target.disabled = false; } };
   document.getElementById('deletebtn').onclick = deleteAccountFlow;
-  document.getElementById('consent').onchange = async ev => { const saved = await setConsent(ev.target.checked); toast(saved ? 'Preferencia guardada' : 'Guardado en este móvil; en el servidor queda pendiente del SQL v73'); };
+  const consentEl=document.getElementById('consent'); if(consentEl) consentEl.onchange = async ev => { const saved = await setConsent(ev.target.checked); toast(saved ? 'Preferencia guardada' : 'Guardado solo en este móvil por ahora.'); };
   const sp = document.getElementById('savephone');
   if (sp) sp.onclick = async () => {
     const phone = document.getElementById('myphone').value.replace(/\D/g, '');
     sp.disabled = true;
     try { await ok(sb.from('profiles').update({ contact_phone: phone || null }).eq('id', me.id)); me.contact_phone = phone; toast('Contacto guardado'); }
-    catch (e) { console.error(e); toast('Aún no se puede guardar: falta ejecutar el SQL v73. Tu número no va en el código.'); }
+    catch (e) { console.error(e); toast('Aún no se puede guardar en tu cuenta. Inténtalo más tarde.'); }
     finally { sp.disabled = false; }
   };
   const cdf = document.getElementById('clientdataform'), cdEdit = document.getElementById('clientdataedit');
@@ -1069,7 +1073,7 @@ async function perfil() {
       limitations: String(f.get('limitations') || '').trim() || null };
     let msg = 'Datos guardados. Solo los ve Víctor.';
     try { await ok(sb.from('profiles').update(row).eq('id', me.id)); try { localStorage.removeItem('vm_clientdata_' + me.id); } catch (er) {} }
-    catch (e) { console.error(e); try { localStorage.setItem('vm_clientdata_' + me.id, JSON.stringify(row)); } catch (er) {} msg = 'Guardado en este móvil; Víctor lo verá cuando se active el SQL v80.'; }
+    catch (e) { console.error(e); try { localStorage.setItem('vm_clientdata_' + me.id, JSON.stringify(row)); } catch (er) {} msg = 'Guardado solo en este móvil por ahora.'; }
     Object.assign(me, row); await perfil(); document.getElementById('clientdatacard')?.scrollIntoView({ block: 'center' }); toast(msg);
   };
   const cb = document.getElementById('contactbody');
@@ -1084,7 +1088,7 @@ async function perfil() {
       : '<p class="muted">Víctor aún no ha publicado su contacto en la app. Escríbele por donde habléis normalmente.</p>';
   })();
   const rs = document.getElementById('remindsel');
-  if (rs) rs.onchange = async () => { try { localStorage.setItem('vm_remind_' + me.id, rs.value); } catch (e) {} try { await ok(sb.from('profiles').update({ reminder_days: +rs.value }).eq('id', me.id)); } catch (e) { /* columna SQL v74 pendiente: queda en el móvil */ } toast(+rs.value ? 'Recordatorio activado' : 'Recordatorio desactivado'); };
+  if (rs) rs.onchange = async () => { try { localStorage.setItem('vm_remind_' + me.id, rs.value); } catch (e) {} try { await ok(sb.from('profiles').update({ reminder_days: +rs.value }).eq('id', me.id)); } catch (e) { /* columna la actualización de servidor pendiente: queda en el móvil */ } toast(+rs.value ? 'Recordatorio activado' : 'Recordatorio desactivado'); };
   bindExport(me.id, me.nombre + ' ' + me.apellidos);
   document.getElementById('lo').onclick = () => sb.auth.signOut();
 }
@@ -1106,7 +1110,7 @@ async function ver(h) {
   const paintComments = async () => {
     let list = null;
     try { list = (await ok(sb.from('session_comments').select('*').eq('session_id', s.id).order('created_at'))).map(r => ({ workout_exercise_id: r.workout_exercise_id, body: r.body, author_role: r.author_role, created_at: r.created_at })); }
-    catch (e) { /* tabla SQL v74 pendiente: marcadores compatibles */
+    catch (e) { /* tabla la actualización de servidor pendiente: marcadores compatibles */
       list = [...v74ParseComments(s.observations),
         ...v74ParseReplies(s.workout_days.title).filter(r => r.session_id === s.id),
         ...ex.flatMap(x => v74ParseReplies(x.trainer_notes).filter(r => r.session_id === s.id))];
@@ -1265,7 +1269,7 @@ const T = {
     html(`<h2>Hola, ${esc(me.nombre)}</h2>${secHead('Resumen de la semana','Quién va al día y quién necesita un toque.')}${panelHtml}${secHead('Mis clientes','Toca un cliente para programar y seguir su semana.')}<div class="row"><h3>Clientes</h3><button id="inv">+ Invitar</button></div>
      ${cl.map(c => {
        const cws = ws.filter(w => w.client_id === c.id), my = ses.filter(s => s.client_id === c.id), st = stat(cws, my), ad = adherence(cws, my);
-       return `<a class="card link" href="#/c/${c.id}"><div class="row"><span>${tagBadge(c)}<b>${esc(displayName(c))}</b></span>${ad.pct !== null ? `<span class="tag ${ad.pct < 70 ? 'neg' : ''}">${ad.pct}%${ad.streak >= 2 ? ' · 🔥' + ad.streak : ''}</span>` : ''}</div>${st.w ? `Semana ${st.w.week_number} · ${st.done}/${st.days.length} sesiones` : 'Sin programación'}
+       return `<a class="card link clientcard" href="#/c/${c.id}"><div class="row clientcard-head"><span class="clientcard-name">${tagBadge(c)}<b>${esc(displayName(c))}</b></span>${ad.pct !== null ? `<span class="tag clientcard-pct ${ad.pct < 70 ? 'neg' : ''}">${ad.pct}%${ad.streak >= 2 ? ' · 🔥' + ad.streak : ''}</span>` : ''}</div>${st.w ? `Semana ${st.w.week_number} · ${st.done}/${st.days.length} sesiones` : 'Sin programación'}
         <br><small>Última: ${my[0] ? esc(dn(my[0].completed_at) + ' · ' + my[0].workout_days.title) : '—'}</small><br><small>Próxima: ${st.next ? esc(st.next.day_name + ' · ' + cleanTitle(st.next)) : '—'}</small></a>`;
      }).join('') || '<div class="card empty"><b>Aún no tienes clientes</b>Pulsa “+ Invitar” y envía el enlace.</div>'}`);
     document.getElementById('inv').onclick = async ev => { const ib = ev.currentTarget; if (ib.disabled) return; ib.disabled = true;
@@ -1305,7 +1309,7 @@ const T = {
     const fileRow = (label, value) => `<div class="cfrow"><span>${label}</span><b>${value || '—'}</b></div>`;
     const clientFileHtml = `${secHead('Ficha del cliente','Contacto, pago y datos para trabajar. Solo lo ves tú.')}
      <div class="card clientfile">
-      ${fileServer ? '' : '<p class="muted">Ficha aún no activada en servidor: tus notas y datos manuales se guardan solo en este móvil hasta ejecutar el SQL v80.</p>'}
+      ${fileServer ? '' : '<p class="muted">Por ahora, tus notas y datos manuales se guardan solo en este móvil.</p>'}
       ${fileRow('Nombre', esc((p.nombre + ' ' + p.apellidos).trim()))}
       ${fileRow('Alias en tus listas', esc(aliasOf(p) || 'Sin alias'))}
       ${fileRow('Correo', p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : '—')}
@@ -1371,7 +1375,7 @@ const T = {
         limitations: String(f.get('limitations') || '').trim() || null, private_notes: String(f.get('notes') || '').trim() || null,
         updated_at: new Date().toISOString() };
       try { await ok(sb.from('trainer_client_profiles').upsert(row, { onConflict: 'trainer_id,client_id' })); toast('Ficha guardada. Solo la ves tú.'); }
-      catch (e) { console.error(e); try { localStorage.setItem(clientFileKey(id), JSON.stringify(row)); } catch (er) {} toast('Ficha guardada solo en este móvil hasta ejecutar el SQL v80.'); }
+      catch (e) { console.error(e); try { localStorage.setItem(clientFileKey(id), JSON.stringify(row)); } catch (er) {} toast('Ficha guardada solo en este móvil por ahora.'); }
       route();
     };
     $app.onclick = async e => {
@@ -1379,7 +1383,7 @@ const T = {
         const m = modal(`<h3>Identificar a ${esc(p.nombre)}</h3><p class="muted">Solo lo ves tú, te ayuda a reconocerlo rápido en tus listas.</p>
          <div class="sw">${Object.entries(CLIENT_TAGS).map(([k, hex]) => `<button class="swb ${p.client_color === k ? 'on' : ''}" data-tag="client_color" data-v="${k}" style="background:${hex}"></button>`).join('')}</div>
          <label class="flab">Alias privado en tus listas<input id="aliasin" maxlength="40" value="${esc(aliasOf(p))}" placeholder="Ej. Cliente A"></label><button type="button" id="aliassave">Guardar alias</button><div class="emo">${EMOJIS.map(em => `<button class="emob ${p.client_emoji === em ? 'on' : ''}" data-tag="client_emoji" data-v="${em}">${em}</button>`).join('')}</div>`);
-        m.querySelector('#aliassave').onclick=()=>{try{const v=m.querySelector('#aliasin').value.trim();v?localStorage.setItem('vm_alias_'+me.id+'_'+id,v):localStorage.removeItem('vm_alias_'+me.id+'_'+id)}catch(e){} m.remove();toast('Alias guardado solo en este móvil');route()};
+        m.querySelector('#aliassave').onclick=()=>{try{const v=m.querySelector('#aliasin').value.trim();v?localStorage.setItem('vm_alias_'+me.id+'_'+id,v):localStorage.removeItem('vm_alias_'+me.id+'_'+id)}catch(e){} m.remove();toast('Alias guardado solo en este móvil por ahora.');route()};
         m.addEventListener('click', async ev => {
           const tg = ev.target.dataset.tag; if (!tg) return;
           try { await ok(sb.from('profiles').update({ [tg]: ev.target.dataset.v }).eq('id', id)); m.remove(); route(); } catch (er) { console.error(er); toast('No se ha podido guardar la etiqueta.'); }
@@ -1408,7 +1412,7 @@ const T = {
       } catch (er) { console.error(er); toast('No se ha podido completar la acción.'); } finally { if (ab) ab.disabled = false; }
     };
     bindExport(id, displayName(p));
-    $app.querySelectorAll('[data-weekpdf]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await exportWeekPdf({client:p,weekId:document.getElementById('weekpdfsel')?.value,goal:file.goal,mode:b.dataset.weekpdf})}catch(e){console.error(e);toast('No se ha podido crear el PDF.')}finally{b.disabled=false}});
+    $app.querySelectorAll('[data-weekpdf]').forEach(b=>b.onclick=async()=>{const old=b.textContent;b.disabled=true;b.setAttribute('aria-busy','true');b.textContent='Generando PDF…';try{await exportWeekPdf({client:p,weekId:document.getElementById('weekpdfsel')?.value,goal:file.goal,mode:b.dataset.weekpdf})}catch(e){console.error(e);toast('No se ha podido crear el PDF. Comprueba tu conexión e inténtalo otra vez.')}finally{b.disabled=false;b.removeAttribute('aria-busy');b.textContent=old}});
   },
   async w(h) {
     const id = h[1];
@@ -1430,7 +1434,7 @@ const T = {
     $app.onclick = async e => {
       const b = e.target.closest('[data-a]'); if (!b) return; b.closest('details.dmenu')?.removeAttribute('open'); const { a, id: xid, d: did } = b.dataset;
       try {
-        if (a === 'pdfshare' || a === 'pdfdownload') { b.disabled=true; try{await exportWeekPdf({client:{id:w.client_id,nombre:w.profiles.nombre,apellidos:w.profiles.apellidos},weekId:id,mode:a==='pdfshare'?'share':'download'})}finally{b.disabled=false} return; }
+        if (a === 'pdfshare' || a === 'pdfdownload') { const old=b.textContent;b.disabled=true;b.setAttribute('aria-busy','true');b.textContent='Generando PDF…'; try{await exportWeekPdf({client:{id:w.client_id,nombre:w.profiles.nombre,apellidos:w.profiles.apellidos},weekId:id,mode:a==='pdfshare'?'share':'download'})}catch(e){console.error(e);toast('No se ha podido crear el PDF. Comprueba tu conexión e inténtalo otra vez.')}finally{b.disabled=false;b.removeAttribute('aria-busy');b.textContent=old} return; }
         if (a === 'fixmon') { await ok(sb.from('workout_weeks').update({ week_start: monday(w.week_start) }).eq('id', id)); toast('Semana movida al lunes.'); route(); return; }
         if (a === 'edday') {
           const d0 = find(did), m = modal(`<form id="ed"><h3>Editar día</h3><select name="n">${['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].map(x => `<option ${x === d0.day_name ? 'selected' : ''}>${x}</option>`).join('')}</select><input name="t" value="${esc(cleanTitle(d0))}" maxlength="80" required placeholder="Título (ej. Pierna + empuje)"><label>Tipo de sesión<select name="stype"><option value="gym">Gimnasio (series, peso y reps)</option><option value="circuit" ${dayCfg(d0) ? 'selected' : ''}>Circuito guiado HIIT / movilidad</option></select></label><div class="g"><label>Si es circuito: HIIT o movilidad<select name="ckind"><option value="hiit" ${dayCfg(d0)?.kind !== 'movilidad' ? 'selected' : ''}>HIIT</option><option value="movilidad" ${dayCfg(d0)?.kind === 'movilidad' ? 'selected' : ''}>Movilidad / estiramientos</option></select></label><label>Rondas<input name="rounds" type="number" inputmode="numeric" min="1" max="12" value="${dayCfg(d0)?.rounds || 3}"></label><label>Descanso entre rondas (s)<input name="roundRest" type="number" inputmode="numeric" min="0" max="600" value="${dayCfg(d0)?.roundRest ?? 60}"></label></div><button>Guardar</button></form>`);
@@ -1503,10 +1507,10 @@ const T = {
     const exp=rows.reduce((a,r)=>a+(+r.expected_cents||0),0)/100, paid=rows.reduce((a,r)=>a+(+r.paid_cents||0),0)/100;
     const monthName=new Date(first+'T12:00:00').toLocaleDateString('es-ES',{month:'long',year:'numeric'});
     html(`<h2>Pagos</h2><p class="muted">Solo lo ves tú. Apunta a mano quién ha pagado este mes; tus clientes no ven este apartado.</p>
-     ${server?'':'<div class="card queuewarn">Pagos aún no activado en servidor: de momento se guarda solo en este móvil. Cuando ejecutemos el SQL pasará a tu cuenta.</div>'}
-     <div class="row"><button class="ghost" id="pmprev">‹ Mes anterior</button><b>${esc(monthName)}</b><button class="ghost" id="pmnext">Mes siguiente ›</button></div>
+     ${server?'':'<div class="card queuewarn">Por ahora, Pagos se guarda solo en este móvil.</div>'}
+     <div class="paymonth"><button class="ghost" id="pmprev">‹ Anterior</button><b>${esc(monthName)}</b><button class="ghost" id="pmnext">Siguiente ›</button></div>
      ${secHead('Resumen del mes','Esperado, pagado y lo que falta.')}
-     <div class="tiles"><div class="tile"><small>Esperado</small><b>${eur(exp)}</b></div><div class="tile"><small>Pagado</small><b>${eur(paid)}</b></div><div class="tile"><small>Falta</small><b>${eur(Math.max(0,exp-paid))}</b></div></div>
+     <div class="tiles paytiles"><div class="tile"><small>Esperado</small><b>${eur(exp)}</b></div><div class="tile"><small>Pagado</small><b>${eur(paid)}</b></div><div class="tile"><small>Falta</small><b>${eur(Math.max(0,exp-paid))}</b></div></div>
      ${secHead('Por cliente','Toca Registrar pago para apuntar un ingreso, aunque sea parcial.')}
      ${cl.map(c=>{const r=byId[c.id]||{},e=(+r.expected_cents||0)/100,pd=(+r.paid_cents||0)/100,st=e?payStatus(e,pd,r.due_date,today()):'Sin importe';return `<div class="card paycard"><div class="row"><b>${esc(displayName(c))}</b><span class="tag pay-${st.toLowerCase()}">${st}</span></div><p class="muted">${e?`Esperado ${eur(e)} · Pagado ${eur(pd)} · Falta ${eur(Math.max(0,e-pd))}${r.due_date?' · Vence '+fd(r.due_date+'T12:00:00'):''}${r.paid_at?' · Último pago '+fd(r.paid_at+'T12:00:00'):''}${r.method?' · '+esc(r.method):''}`:'Aún sin importe para este mes.'}${r.note?'<br>'+esc(r.note):''}</p><div class="progact"><button data-pay="${c.id}">Registrar pago</button><button class="ghost" data-payedit="${c.id}">Importe / vencimiento</button></div></div>`}).join('')||'<div class="card empty"><b>Aún no tienes clientes</b>Cuando tengas clientes aparecerán aquí.</div>'}`);
     const shift=n=>{const d=new Date(first+'T12:00:00');d.setMonth(d.getMonth()+n);location.hash='#/pagos/'+d.toLocaleDateString('sv-SE').slice(0,7)};
