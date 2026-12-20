@@ -1,4 +1,4 @@
-const APP_VERSION = 75, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 76, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fd = d => new Date(d).toLocaleDateString('es-ES', { timeZone: tz });
@@ -977,8 +977,9 @@ async function exView(cid, back) {
   const chart = (pts, unit = 'kg') => {
     const W = 300, H = 140, l = 34, r = 10, t = 16, b = 24, v = pts.map(p => p.w), hi = Math.max(...v), lo = Math.min(...v), pad = hi === lo ? 5 : (hi - lo) * .15, mx = hi + pad, mn = Math.max(0, lo - pad);
     const t0 = new Date(pts[0].d).getTime(), t1 = new Date(pts[pts.length - 1].d).getTime(), X = i => l + (t1 > t0 ? (new Date(pts[i].d).getTime() - t0) / (t1 - t0) * (W - l - r) : (W - l - r) / 2), Y = w => t + (mx - w) / (mx - mn) * (H - t - b);
-    const grid = [mn, (mn + mx) / 2, mx].map(w => `<line x1="${l}" x2="${W - r}" y1="${Y(w)}" y2="${Y(w)}" stroke="#e5eaf3"/><text x="${l - 4}" y="${Y(w) + 3}" text-anchor="end" font-size="9" fill="#6b7280">${Math.round(w * 10) / 10}</text>`).join('');
-    const dots = pts.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p.w)}" r="4" style="fill:var(--b)"><title>${fd(p.d)}: ${unit === 'kg' ? p.w + ' kg' + (p.r ? ' × ' + p.r : '') : p.w + ' reps'}</title></circle>${pts.length <= 8 ? `<text x="${X(i)}" y="${Y(p.w) - 8}" text-anchor="middle" font-size="9" fill="#1f2937">${p.w}</text>` : ''}`).join('');
+    const grid = [lo, hi].filter((w, i, a) => a.indexOf(w) === i).map(w => `<line x1="${l}" x2="${W - r}" y1="${Y(w)}" y2="${Y(w)}" stroke="#e5eaf3"/><text x="${l - 4}" y="${Y(w) + 3}" text-anchor="end" font-size="9" fill="#6b7280">${fmtKg(w)}</text>`).join('');
+    const bestI = v.indexOf(hi), labI = [...new Set([0, bestI, pts.length - 1])];
+    const dots = pts.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p.w)}" r="${labI.includes(i) ? 4 : 3}" style="fill:var(--b)"><title>${fd(p.d)}: ${unit === 'kg' ? fmtKg(p.w) + ' kg' + (p.r ? ' × ' + p.r : '') : p.w + ' reps'}</title></circle>${labI.includes(i) ? `<text class="chartlab" x="${Math.min(W - r - 14, Math.max(l + 14, X(i)))}" y="${Math.max(11, Y(p.w) - 9)}" text-anchor="middle" font-size="10" font-weight="700">${fmtKg(p.w)}</text>` : ''}`).join('');
     const xl = pts.map((p, i) => pts.length <= 6 || i === 0 || i === pts.length - 1 ? `<text x="${X(i)}" y="${H - 6}" text-anchor="middle" font-size="9" fill="#6b7280">${fdShort(p.d)}</text>` : '').join('');
     return `<svg viewBox="0 0 ${W} ${H}" class="chart">${grid}<polyline fill="none" style="stroke:var(--b)" stroke-width="2.5" points="${pts.map((p, i) => X(i) + ',' + Y(p.w)).join(' ')}"/>${dots}${xl}</svg>`;
   };
@@ -989,20 +990,20 @@ async function exView(cid, back) {
     const wp = pts.filter(p => p.w > 0);
     if (!wp.length) {
       const rp = pts.map(p => ({ d: p.d, w: p.r, r: p.r })), last = rp[rp.length - 1], best = Math.max(...rp.map(p => p.w)), dl = last.w - rp[0].w;
-      return `<p class="muted"><small>${rp.length > 1 ? `<span class="tag ${dl < 0 ? 'neg' : ''}">${dl > 0 ? '+' : ''}${dl} reps</span> · ` : ''}Peso corporal · Última: ${last.w} reps · Mejor: ${best} reps · ${fd(last.d)}</small></p>${chart(rp, 'reps')}${rp.slice().reverse().map(p => `<div class="set">${fd(p.d)} — <b>${p.w} reps</b></div>`).join('')}`;
+      return `<div class="exstats"><div><small>Última</small><b>${last.w} reps</b><span>${fd(last.d)}</span></div><div><small>Mejor</small><b>${best} reps</b><span>Peso corporal</span></div><div><small>Desde el inicio</small><b>${dl > 0 ? '+' : ''}${dl} reps</b><span>${rp.length} sesiones</span></div></div>${chart(rp, 'reps')}<div class="exhist">${rp.slice().reverse().map(p => `<div class="exhrow"><span>${fd(p.d)}</span><b>${p.w} reps</b></div>`).join('')}</div>`;
     }
     pts = wp;
     const last = pts[pts.length - 1], best = Math.max(...pts.map(p => p.w)), dl = Math.round((last.w - pts[0].w) * 10) / 10, rm = Math.max(...pts.map(p => p.w * (1 + Math.min(p.r, 12) / 30))) /* Epley se infla en series largas: tope 12 reps */;
     const t4 = v74Trend(pts, 4, today()), t12 = v74Trend(pts, 12, today());
     const trendTxt = [t4 ? `4 sem: ${t4.diff > 0 ? '+' : ''}${fmtKg(t4.diff)} kg (${t4.pct > 0 ? '+' : ''}${fmtKg(t4.pct)}%)` : '', t12 ? `12 sem: ${t12.diff > 0 ? '+' : ''}${fmtKg(t12.diff)} kg (${t12.pct > 0 ? '+' : ''}${fmtKg(t12.pct)}%)` : ''].filter(Boolean).join(' · ');
-    return `<p class="muted"><small>${pts.length > 1 ? `<span class="tag ${dl < 0 ? 'neg' : ''}">${dl > 0 ? '+' : ''}${dl} kg</span> · ` : ''}Último: ${last.w} kg · Mejor (PR): ${best} kg · 1RM est.: ${Math.round(rm)} kg · ${fd(last.d)}${trendTxt ? '<br>Tendencia · ' + trendTxt : ''}</small></p>${chart(pts)}${pts.slice().reverse().map(p => `<div class="set">${fd(p.d)} — <b>${p.w} kg</b> × ${p.r}</div>`).join('')}`;
+    return `<div class="exstats"><div><small>Último</small><b>${fmtKg(last.w)} kg</b><span>${fd(last.d)}</span></div><div><small>PR</small><b>${fmtKg(best)} kg</b><span>1RM est. ${Math.round(rm)} kg</span></div><div><small>Desde el inicio</small><b>${dl > 0 ? '+' : ''}${fmtKg(dl)} kg</b><span>${pts.length} sesiones</span></div></div>${trendTxt ? `<p class="extrend">Tendencia · ${trendTxt}</p>` : ''}${chart(pts)}<div class="exhist">${pts.slice().reverse().map(p => `<div class="exhrow"><span>${fd(p.d)}</span><b>${fmtKg(p.w)} kg <small>× ${p.r}</small></b></div>`).join('')}</div>`;
   };
   const items = Object.entries(g).sort((a, b) => a[1].n.localeCompare(b[1].n)).map(([id, e]) => {
     const variants = Object.keys(e.byVariant).filter(v2 => v2);
     const chips = variants.length > 0 ? `<div class="vchips"><button class="vchip on" data-v="">Todas</button>${variants.filter(v2 => VARIANTS[v2]).map(v2 => `<button class="vchip" data-v="${esc(v2)}">${esc(VARIANTS[v2])}</button>`).join('')}</div>` : '';
     const all = ptsOf(e.byVariant, ''), wp = all.filter(x2 => x2.w > 0), last = wp[wp.length - 1] || all[all.length - 1];
     const sum = last ? (wp.length ? `Último ${last.w}&nbsp;kg · PR ${Math.max(...wp.map(x2 => x2.w))}&nbsp;kg` : `Peso corporal · Última ${last.r}&nbsp;reps`) : '';
-    return `<details class="card it ${cc(e.c)}" data-exid="${id}" data-mg="${esc(e.mg)}"><summary class="exsum"><b>${esc(e.n)}</b><small>${sum}</small></summary>${chips}<div class="vbody">${bodyHtml(all)}</div></details>`;
+    return `<details class="card it ${cc(e.c)}" data-exid="${id}" data-mg="${esc(e.mg)}"><summary class="exsum"><span class="exsum-main"><b>${esc(e.n)}</b><small>${sum}</small></span></summary>${chips}<div class="vbody">${bodyHtml(all)}</div></details>`;
   });
   const zonesOf = view => [...new Set((SIL[sil] || SIL.chico).z[view].map(([k]) => k))].filter(k => hasData.has(k));
   const chipsHtml = view => zonesOf(view).map(k => `<button type="button" class="mgchip" data-mgchip="${esc(k)}" aria-pressed="false">${esc(k)}</button>`).join('');

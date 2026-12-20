@@ -112,3 +112,7 @@ final de `supabase.sql` quedan pendientes de migración con copia previa.
 - Figura frontal/posterior contenida con clipPath: no asoma la otra figura.
 - Sin cambios de SQL ni Supabase. Pruebas:
   `node --test tests/v73.test.mjs tests/v74.test.mjs tests/v75.test.mjs`.
+
+## v76 · Ejercicios minimalista
+
+Tarjetas de ejercicio separadas con nombre completo y último/PR en segunda línea, chips compactos, gráfica solo con etiquetas de inicio/PR/último, resumen en bloques e historial alineado. Texto de la interfaz no seleccionable (salvo campos y textos copiables) y pulsación de botones más marcada.

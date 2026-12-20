@@ -90,15 +90,15 @@ test('exportar CSV con comillas y separador de Excel', () => {
   assert.equal(csv, 'fecha;observaciones\r\n20/12/2026;"bien; ""ok"""');
 });
 
-test('versiones v75 alineadas y SQL v74 pendiente versionado', () => {
+test('versiones v76 alineadas y SQL v74 pendiente versionado', () => {
   const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-  assert.match(src, /APP_VERSION = 75/);
-  assert.equal(JSON.parse(read('version.json')).version, 75);
-  assert.match(read('index.html'), /app\.js\?v=75/);
-  assert.match(read('index.html'), /style\.css\?v=75/);
-  assert.match(read('index.html'), /MY=75/);
-  assert.match(read('service-worker.js'), /vm-v75/);
-  assert.match(read('service-worker.js'), /app\.js\?v=75/);
+  assert.match(src, /APP_VERSION = 76/);
+  assert.equal(JSON.parse(read('version.json')).version, 76);
+  assert.match(read('index.html'), /app\.js\?v=76/);
+  assert.match(read('index.html'), /style.css\?v=76/);
+  assert.match(read('index.html'), /MY=76/);
+  assert.match(read('service-worker.js'), /vm-v76/);
+  assert.match(read('service-worker.js'), /app\.js\?v=76/);
   const sql = read('supabase.sql');
   assert.match(sql, /v74 · CHECK-IN, COMENTARIOS/);
   assert.match(sql, /create table if not exists public\.weekly_checkins/);

@@ -1444,3 +1444,46 @@ button.danger{background:#b91c1c;color:#fff;width:100%}
 .bodywrap{display:block;overflow:hidden;contain:paint}
 .bodywrap>div{width:100%;min-width:0;overflow:hidden}
 .bodysvg{display:block;width:100%;height:min(460px,58dvh);overflow:hidden}
+
+
+/* ===== v76 · Ejercicios minimalista, sin selección de texto, pulsación marcada ===== */
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,[contenteditable="true"],.allow-select,.copyable{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+#exList{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+#exList details.card.it{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:0 16px;margin:0;overflow:hidden}
+#exList .exsum{display:flex;align-items:center;gap:12px;min-height:64px;padding:12px 0;list-style:none;cursor:pointer}
+#exList .exsum-main{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+#exList .exsum b{font-size:17px;line-height:1.25;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+#exList .exsum small{color:var(--m);font-size:14px;font-weight:600;white-space:normal;text-align:left}
+#exList details[open]{padding-bottom:14px}
+#exList .vbody{border-top:1px solid var(--bd);padding-top:12px}
+.mgchips{gap:8px;padding:2px 2px 12px}
+.mgchip{min-height:44px;padding:8px 15px;font-size:15px}
+.vchips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.vchip{min-height:44px;padding:8px 15px;border-radius:999px;font-size:15px;font-weight:700}
+.exstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 8px}
+.exstats>div{background:var(--sf);border-radius:14px;padding:10px 8px;text-align:center;min-width:0}
+.exstats small,.exstats span{display:block;color:var(--m);font-size:12px;line-height:1.3}
+.exstats b{display:block;font-size:17px;line-height:1.3;margin:2px 0;white-space:nowrap}
+.extrend{color:var(--m);font-size:14px;margin:4px 2px 0}
+.chart{margin:8px 0 4px}
+.chart .chartlab{fill:var(--d)}
+.exhist{margin-top:6px}
+.exhrow{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px;padding:8px 2px;border-top:1px solid var(--bd);font-size:15px}
+.exhrow span{color:var(--m)}
+.exhrow b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.exhrow b small{color:var(--m);font-weight:600}
+/* Pulsación más marcada en todo lo tocable */
+button,.btn,a,.tile,.wdi,.segtabbtn,.swb,.rpe span,summary,[role="button"],.setrow,.srow,.exhead,.histweek,.clientTile,.catTile,.link,.mgchip,.vchip,.exhrow{
+  -webkit-tap-highlight-color:transparent;
+  transition:transform .18s cubic-bezier(.2,.9,.3,1.4),filter .18s ease,background-color .18s ease,box-shadow .18s ease,opacity .18s ease}
+button:active,.btn:active,a:active,.tile:active,.wdi:active,.segtabbtn:active,.swb:active,
+.rpe label:active span,summary:active,[role="button"]:active,.setrow:active,.srow:active,
+.exhead:active,.histweek:active,.clientTile:active,.catTile:active,.link:active,nav a:active,.mgchip:active,.vchip:active{
+  transform:scale(.94);filter:brightness(.82);box-shadow:0 0 0 4px color-mix(in srgb,var(--b) 55%,transparent) inset}
+@media (prefers-reduced-motion:reduce){
+  button,.btn,a,.tile,.wdi,.segtabbtn,.swb,.rpe span,summary,[role="button"],.setrow,.srow,.exhead,.histweek,.clientTile,.catTile,.link,.mgchip,.vchip{transition:filter .18s ease,background-color .18s ease,box-shadow .18s ease}
+  button:active,.btn:active,a:active,.tile:active,.wdi:active,.segtabbtn:active,.swb:active,
+  .rpe label:active span,summary:active,[role="button"]:active,.setrow:active,.srow:active,
+  .exhead:active,.histweek:active,.clientTile:active,.catTile:active,.link:active,nav a:active,.mgchip:active,.vchip:active{transform:none}
+}
