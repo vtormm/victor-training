@@ -1,4 +1,4 @@
-const APP_VERSION = 68, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 69, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fd = d => new Date(d).toLocaleDateString('es-ES', { timeZone: tz });
@@ -1257,19 +1257,4 @@ const C = {
   }
 };
 
-if ('serviceWorker' in navigator) {
-  const hadController = !!navigator.serviceWorker.controller;
-  let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading) return;
-    if (Date.now() - (+sessionStorage.getItem('vm_sw_reloaded') || 0) < 10000) return;
-    reloading = true;
-    try { sessionStorage.setItem('vm_sw_reloaded', String(Date.now())); } catch (e) {}
-    location.reload();
-  });
-  navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).then(reg => {
-    const check = () => reg.update().catch(() => {});
-    check();
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
-  }).catch(console.error);
-}
+// Registro/actualización del service worker: ver bootstrap en index.html (v69).
