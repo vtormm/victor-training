@@ -1,4 +1,4 @@
-const APP_VERSION = 70, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 71, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fd = d => new Date(d).toLocaleDateString('es-ES', { timeZone: tz });
@@ -356,13 +356,25 @@ async function boot() {
 }
 
 // ---------- ROUTER ----------
+let navKey = '', navIdx = -1, pageDir = 0;
 function nav() {
   document.body.dataset.role = me ? me.role : '';
   document.getElementById('top').style.display = me ? 'flex' : 'none';
-  const el = document.getElementById('nav'); if (!me) { el.style.display = 'none'; return; }
+  const el = document.getElementById('nav'); if (!me) { el.style.display = 'none'; navKey = ''; navIdx = -1; return; }
   const t = me.role === 'TRAINER', l = t ? [['', 'Clientes'], ['seg', 'Seguimiento'], ['ej', 'Ejercicios'], ['bases', 'Bases'], ['perfil', 'Perfil']] : [['', 'Inicio'], ['hist', 'Historial'], ['ej', 'Ejercicios'], ['perfil', 'Perfil']];
   const IC = { Inicio: '<path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', Historial: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', Ejercicios: '<path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/>', Perfil: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>', Clientes: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.5.7 4 2.7 4 6"/>', Seguimiento: '<path d="M3 12h4l3-8 4 16 3-8h4"/>', Bases: '<path d="M12 3 3 8l9 5 9-5-9-5zM3 13l9 5 9-5"/>' };
-  el.style.display = 'flex'; el.innerHTML = l.map(([k, n]) => `<a href="#/${k}" class="${(location.hash.split('/')[1] || '') === k ? 'on' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg><span>${n}</span></a>`).join('');
+  const cur = location.hash.split('/')[1] || '', ai = l.findIndex(([k]) => k === cur), key = me.role + ':' + l.map(x => x[1]).join('|');
+  el.style.display = 'flex';
+  if (key !== navKey) { /* barra persistente: el indicador se desliza entre pestañas */
+    navKey = key; navIdx = -1;
+    el.innerHTML = '<i class="navind" aria-hidden="true"></i>' + l.map(([k, n]) => `<a href="#/${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg><span>${n}</span></a>`).join('');
+  }
+  pageDir = (ai >= 0 && navIdx >= 0 && ai !== navIdx) ? Math.sign(ai - navIdx) : 0;
+  if (ai >= 0) navIdx = ai;
+  el.style.setProperty('--navn', l.length);
+  el.style.setProperty('--navi', Math.max(ai, 0));
+  el.classList.toggle('noind', ai < 0);
+  [...el.querySelectorAll('a')].forEach((a, i) => { a.classList.toggle('on', i === ai); if (i === ai) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
 let navTok = 0;
 async function route() {
@@ -376,6 +388,7 @@ async function route() {
   try { await fn(h); } catch (e) { if (tok === navTok) fail(e); return; }
   if (tok !== navTok) return; /* una vista lenta no pisa a la siguiente */
   window.scrollTo(0, 0);
+  if (pageDir) { const c = pageDir > 0 ? 'page-in-r' : 'page-in-l'; $app.classList.remove('page-in-r', 'page-in-l'); void $app.offsetWidth; $app.classList.add(c); setTimeout(() => $app.classList.remove(c), 260); }
 }
 window.addEventListener('hashchange', route);
 
@@ -384,7 +397,7 @@ const TIC = { home: '<path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 
 const tIc = k => `<span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">${TIC[k]}</svg></span>`;
 const RPEBAR = '<div class="rpebar"></div><div class="rpel"><span>1 · muy fácil</span><span>10 · máximo</span></div>';
 const TUTORIAL = `<div class="card tutcard"><div class="tuthead"><svg viewBox="0 0 24 24" aria-hidden="true">${TIC.book}</svg>Aprende a usar la app</div><p class="muted">Toca una sección para ver la explicación. Sin prisa: puedes volver aquí cuando quieras.</p>
- <details class="tut2"><summary>${tIc('home')}Inicio: tu semana<i class="chev"></i></summary><div><h4>La barra de la semana</h4><p>Cada círculo es un día, de lunes a domingo. <b>Azul</b> = día de entrenamiento. <b>Verde suave</b> = día de descanso. <b>Verde fuerte con ✓</b> = entrenamiento ya hecho. El distintivo ámbar <b>HOY</b> marca el día de hoy. Toca un día para ver su tarjeta; las flechas ‹ › cambian de semana.</p><h4>Cómo hacer una sesión, paso a paso</h4><ol class="steps"><li>Pulsa <b>EMPEZAR SESIÓN</b> en la tarjeta del día.</li><li>Verás la <b>sesión completa</b>: todos los ejercicios y series de un vistazo. Toca una serie y se abre grande para anotarla.</li><li>En cada ejercicio verás cuántas <b>series</b> y <b>repeticiones</b> tocan. Una repetición es hacer el movimiento una vez. También verás el <b>RIR</b>: las repeticiones que te deberían quedar antes de no poder hacer otra. Ejemplo: RIR 2 significa parar cuando aún podrías hacer 2 más.</li><li>Anota el <b>peso en kilos</b> y las <b>repeticiones</b> que has hecho. Toca el número para escribirlo, o usa los botones <b>−</b> y <b>+</b>. En gris verás lo que hiciste la <b>última vez</b>, para que te sirva de guía. Lo que escribas en la primera serie se copia a las demás; puedes cambiarlo si hiciste otra cosa.</li><li>Dentro de la serie tienes tres botones: <b>Información</b> explica cómo hacer el ejercicio, <b>Vídeo</b> lo muestra en movimiento y <b>Última serie</b> enseña lo que hiciste la vez anterior.</li><li>Al terminar cada serie pulsa <b>Hecha</b>. Empezará el <b>descanso entre series</b>: una cuenta atrás que te avisa al acabar. Puedes pausarla, añadir 30 segundos o cerrarla con la ✕.</li><li>Algunos ejercicios van por <b>tiempo</b> en vez de por repeticiones: pulsa ▶ Empezar y la app cuenta el tiempo por ti.</li><li>Si cambias de material (por ejemplo, de barra a mancuernas), tócalo en «Material» dentro del ejercicio. Al final de cada ejercicio, con los botones <b>+ Serie</b> y <b>− Serie</b> puedes añadir o quitar series.</li><li>Al acabar, la app te pregunta <b>cómo te has sentido</b> del 1 al 10. Eso es el <b>RPE</b>: 1 es muy fácil y 10 es el máximo esfuerzo. Escribe una nota si quieres y pulsa <b>FINALIZAR SESIÓN</b>.</li></ol><div class="tip">Hasta que pulses FINALIZAR SESIÓN, tu entrenador no ve la sesión.</div><p>Si sales a mitad, lo escrito se guarda en tu móvil y lo encontrarás al volver. Si en el gimnasio no hay cobertura, finaliza igual: la sesión queda guardada en tu móvil y se envía sola cuando vuelva la conexión. Puedes corregir una sesión hasta 3 días después de terminarla.</p></div></details>
+ <details class="tut2"><summary>${tIc('home')}Inicio: tu semana<i class="chev"></i></summary><div><h4>La barra de la semana</h4><p>Cada círculo es un día, de lunes a domingo. <b>Azul</b> = entrenamiento aún por hacer. <b>Verde</b> = entrenamiento ya completado. <b>Gris</b> = descanso o día sin entrenamiento. La palabra <b>HOY</b> en azul marca el día de hoy, sin marco alrededor. Toca un día para ver su tarjeta; las flechas ‹ › cambian de semana.</p><h4>Cómo hacer una sesión, paso a paso</h4><ol class="steps"><li>Pulsa <b>EMPEZAR SESIÓN</b> en la tarjeta del día.</li><li>Verás la <b>sesión completa</b>: todos los ejercicios y series de un vistazo. Toca una serie y se abre grande para anotarla.</li><li>En cada ejercicio verás cuántas <b>series</b> y <b>repeticiones</b> tocan. Una repetición es hacer el movimiento una vez. También verás el <b>RIR</b>: las repeticiones que te deberían quedar antes de no poder hacer otra. Ejemplo: RIR 2 significa parar cuando aún podrías hacer 2 más.</li><li>Anota el <b>peso en kilos</b> y las <b>repeticiones</b> que has hecho. Toca el número para escribirlo, o usa los botones <b>−</b> y <b>+</b>. En gris verás lo que hiciste la <b>última vez</b>, para que te sirva de guía. Lo que escribas en la primera serie se copia a las demás; puedes cambiarlo si hiciste otra cosa.</li><li>Dentro de la serie tienes tres botones: <b>Información</b> explica cómo hacer el ejercicio, <b>Vídeo</b> lo muestra en movimiento y <b>Última serie</b> enseña lo que hiciste la vez anterior.</li><li>Al terminar cada serie pulsa <b>Hecha</b>. Empezará el <b>descanso entre series</b>: una cuenta atrás que te avisa al acabar. Puedes pausarla, añadir 30 segundos o cerrarla con la ✕.</li><li>Algunos ejercicios van por <b>tiempo</b> en vez de por repeticiones: pulsa ▶ Empezar y la app cuenta el tiempo por ti.</li><li>Si cambias de material (por ejemplo, de barra a mancuernas), tócalo en «Material» dentro del ejercicio. Al final de cada ejercicio, con los botones <b>+ Serie</b> y <b>− Serie</b> puedes añadir o quitar series.</li><li>Al acabar, la app te pregunta <b>cómo te has sentido</b> del 1 al 10. Eso es el <b>RPE</b>: 1 es muy fácil y 10 es el máximo esfuerzo. Escribe una nota si quieres y pulsa <b>FINALIZAR SESIÓN</b>.</li></ol><div class="tip">Hasta que pulses FINALIZAR SESIÓN, tu entrenador no ve la sesión.</div><p>Si sales a mitad, lo escrito se guarda en tu móvil y lo encontrarás al volver. Si en el gimnasio no hay cobertura, finaliza igual: la sesión queda guardada en tu móvil y se envía sola cuando vuelva la conexión. Puedes corregir una sesión hasta 3 días después de terminarla.</p></div></details>
  <details class="tut2"><summary>${tIc('dumb')}Circuito guiado: HIIT y movilidad<i class="chev"></i></summary><div><p>Algunas sesiones son un <b>circuito guiado</b>: la app te enseña un ejercicio cada vez, con el avatar de Víctor haciendo el movimiento, y te dice cuánto tiempo o cuántas repeticiones tocan. Al terminar, descansas lo que marque la pantalla y pasas al siguiente, ronda a ronda.</p><ol class="steps"><li>Pulsa <b>EMPEZAR</b> y sigue la pantalla: ejercicio grande, tiempo o repeticiones, y qué viene después.</li><li>Si el ejercicio va por <b>repeticiones</b>, hazlas a tu ritmo y pulsa <b>Hecha</b>.</li><li>Puedes <b>pausar</b>, <b>saltar</b> un ejercicio o <b>terminar aquí</b> y guardar lo hecho.</li><li>En <b>movilidad y estiramientos</b> el ritmo es tranquilo: mantén la postura y respira despacio.</li><li>Al acabar, dinos cómo te has sentido y pulsa <b>FINALIZAR SESIÓN</b>.</li></ol></div></details>
  <details class="tut2"><summary>${tIc('clock')}Historial: lo que ya hiciste<i class="chev"></i></summary><div><p>Aquí están tus sesiones terminadas, ordenadas por semanas. Toca una para ver los pesos y repeticiones que apuntaste; puedes corregirla durante 3 días.</p><p>El círculo de color con un número es cómo te sentiste ese día, del 1 (muy fácil) al 10 (máximo esfuerzo):</p>${RPEBAR}</div></details>
  <details class="tut2"><summary>${tIc('dumb')}Ejercicios: tu progreso<i class="chev"></i></summary><div><p>Cada ejercicio que has hecho, con tu <b>último peso</b>, tu <b>mejor peso</b> y cuánto has mejorado desde la primera vez. Toca un ejercicio para ver su gráfica y su historial completo.</p><p>Si un ejercicio lo haces sin peso, solo con tu cuerpo (como las flexiones), la app muestra tu progreso en <b>repeticiones</b> en vez de en kilos. Si lo has hecho con distinto material, toca las etiquetas para ver cada material por separado.</p><p class="small muted">Los ejercicios por tiempo, como planchas o sprints, todavía no aparecen aquí.</p></div></details>
@@ -483,26 +496,40 @@ async function exView(cid, back) {
     const sum = last ? (wp.length ? `Último ${last.w}&nbsp;kg · Mejor ${Math.max(...wp.map(x2 => x2.w))}&nbsp;kg` : `Peso corporal · Última ${last.r}&nbsp;reps`) : '';
     return `<details class="card it ${cc(e.c)}" data-exid="${id}" data-mg="${esc(e.mg)}"><summary class="exsum"><b>${esc(e.n)}</b><small>${sum}</small></summary>${chips}<div class="vbody">${bodyHtml(all)}</div></details>`;
   });
-  const silhouette = `<div class="card silcard"><div class="row"><b>Por zona del cuerpo</b><div class="segtab"><button class="segtabbtn on" data-view="front">Frontal</button><button class="segtabbtn" data-view="back">Posterior</button></div></div>
-   <p class="muted c silhint">Pulsa el músculo que quieres ver. Las zonas en color tienen ejercicios registrados.</p>
+  const zonesOf = view => [...new Set((SIL[sil] || SIL.chico).z[view].map(([k]) => k))].filter(k => hasData.has(k));
+  const chipsHtml = view => zonesOf(view).map(k => `<button type="button" class="mgchip" data-mgchip="${esc(k)}" aria-pressed="false">${esc(k)}</button>`).join('');
+  const silhouette = `<div class="silcard"><div class="segtab bodyswitch" data-view="front" role="group" aria-label="Vista del cuerpo"><i class="segpill" aria-hidden="true"></i><button type="button" class="segtabbtn on" data-view="front" aria-pressed="true">Frontal</button><button type="button" class="segtabbtn" data-view="back" aria-pressed="false">Posterior</button></div>
    <div class="bodywrap"><div id="bodyFront">${bodySvg('front', hasData, null, sil)}</div><div id="bodyBack" style="display:none">${bodySvg('back', hasData, null, sil)}</div></div>
+   <p class="muted c silhint">En azul, los músculos con registros. Toca la figura o un nombre.</p>
+   <div class="mgchips" id="mgChips">${chipsHtml('front')}</div>
    <p class="muted c" id="mgLabel"></p></div>`;
-  html(`${back ? `<a href="${back}">← Volver</a>` : ''}<h2>Progresión por ejercicio</h2>${silhouette}<p class="muted">Cada punto es tu mejor serie de la sesión.</p><div id="exList">${items.join('') || '<div class="card empty"><b>Todavía no hay registros</b>Completa tu primera sesión y aquí verás tu progresión.</div>'}</div>`);
-  let activeMg = null;
+  html(`${back ? `<a href="${back}">← Volver</a>` : ''}<h2>Ejercicios</h2><p class="muted exsub">Toca un músculo para ver tu progresión.</p>${silhouette}<p class="muted">Cada punto es tu mejor serie de la sesión.</p><div id="exList">${items.join('') || '<div class="card empty"><b>Todavía no hay registros</b>Completa tu primera sesión y aquí verás tu progresión.</div>'}</div>`);
+  let activeMg = null, bodyView = 'front';
   const redrawBody = () => { document.getElementById('bodyFront').innerHTML = bodySvg('front', hasData, activeMg, sil); document.getElementById('bodyBack').innerHTML = bodySvg('back', hasData, activeMg, sil); };
-  $app.querySelector('.segtab').addEventListener('click', e => {
-    const b = e.target.closest('.segtabbtn'); if (!b) return;
-    $app.querySelectorAll('.segtabbtn').forEach(x2 => x2.classList.toggle('on', x2 === b));
-    document.getElementById('bodyFront').style.display = b.dataset.view === 'front' ? '' : 'none';
-    document.getElementById('bodyBack').style.display = b.dataset.view === 'back' ? '' : 'none';
+  const setMg = mg => {
+    activeMg = mg; redrawBody();
+    $app.querySelectorAll('[data-mgchip]').forEach(c => { const on = c.dataset.mgchip === activeMg; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+    document.getElementById('mgLabel').innerHTML = activeMg ? `<small>Mostrando: <b>${esc(activeMg)}</b> · <a href="#" id="mgClear">ver todos</a></small>` : '';
+    $app.querySelectorAll('#exList [data-exid]').forEach(d2 => { d2.style.display = (!activeMg || d2.dataset.mg === activeMg) ? '' : 'none'; });
+    const clr = document.getElementById('mgClear'); if (clr) clr.onclick = ev2 => { ev2.preventDefault(); setMg(null); };
+  };
+  $app.querySelector('.bodyswitch').addEventListener('click', e => {
+    const b = e.target.closest('.segtabbtn'); if (!b || b.dataset.view === bodyView) return;
+    bodyView = b.dataset.view;
+    const sw = $app.querySelector('.bodyswitch'); sw.dataset.view = bodyView;
+    sw.querySelectorAll('.segtabbtn').forEach(x2 => { const on = x2 === b; x2.classList.toggle('on', on); x2.setAttribute('aria-pressed', on); });
+    document.getElementById('bodyFront').style.display = bodyView === 'front' ? '' : 'none';
+    document.getElementById('bodyBack').style.display = bodyView === 'back' ? '' : 'none';
+    document.getElementById('mgChips').innerHTML = chipsHtml(bodyView);
+    if (activeMg && !zonesOf(bodyView).includes(activeMg)) setMg(null); else setMg(activeMg);
   });
   $app.querySelector('.bodywrap').addEventListener('click', e => {
     const el = e.target.closest('[data-mg]'); if (!el) return;
-    activeMg = activeMg === el.dataset.mg ? null : el.dataset.mg;
-    redrawBody();
-    document.getElementById('mgLabel').innerHTML = activeMg ? `<small>Mostrando: <b>${esc(activeMg)}</b> · <a href="#" id="mgClear">ver todos</a></small>` : '';
-    $app.querySelectorAll('#exList [data-exid]').forEach(d2 => { d2.style.display = (!activeMg || d2.dataset.mg === activeMg) ? '' : 'none'; });
-    const clr = document.getElementById('mgClear'); if (clr) clr.onclick = ev2 => { ev2.preventDefault(); activeMg = null; redrawBody(); document.getElementById('mgLabel').innerHTML = ''; $app.querySelectorAll('#exList [data-exid]').forEach(d2 => d2.style.display = ''); };
+    setMg(activeMg === el.dataset.mg ? null : el.dataset.mg);
+  });
+  document.getElementById('mgChips').addEventListener('click', e => {
+    const c = e.target.closest('[data-mgchip]'); if (!c) return;
+    setMg(activeMg === c.dataset.mgchip ? null : c.dataset.mgchip);
   });
   $app.querySelectorAll('.vchips').forEach(row => row.addEventListener('click', e => {
     const b = e.target.closest('.vchip'); if (!b) return;
@@ -789,7 +816,7 @@ document.addEventListener('click', e => {
 document.addEventListener('click', e => { document.querySelectorAll('details.dmenu[open]').forEach(d => { if (!d.contains(e.target)) d.removeAttribute('open'); }); });
 const RACT = [['movilidad', 'Movilidad', '10–15 min', 'leaf'], ['caminar', 'Camina', '30–60 min', 'walk'], ['estiramientos', 'Estira', '10–15 min', 'stretch']];
 const dAdd = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toLocaleDateString('sv-SE'); };
-const restCard = (i, isToday, date, RC) => { const can = date <= today(); return `<div class="dc rest ${isToday ? 'today' : ''}" id="dc_r${i}"><div class="dct"><span>${WDN[i]}</span>${isToday ? '<em>HOY</em>' : ''}</div><h3>Descanso</h3><p class="rt">Movilidad, caminar o estirar.${can ? ' Toca para marcarlo.' : ''}</p><div class="rtiles">${RACT.map(([key, lab, min, ic]) => { const dn = RC.has(date + '|' + key), tg = can ? 'button' : 'div'; return `<${tg} ${can ? 'type="button"' : ''} class="rtl ${dn ? 'done' : ''}" ${can ? `data-rest="${key}" data-date="${date}"` : ''}><svg viewBox="0 0 24 24">${ICON[ic]}</svg><b>${lab}</b><small>${min}</small><span class="rck">✓ Hecho</span></${tg}>`; }).join('')}</div></div>`; };
+const restCard = (i, isToday, date, RC) => { const can = date <= today(); return `<div class="dc rest ${isToday ? 'today' : ''}" id="dc_r${i}"><div class="dct"><span>${WDN[i]}${isToday ? ' · <em>Hoy</em>' : ''}</span></div><h3>Descanso</h3><p class="rt">${isToday ? 'Hoy toca recuperar. Si te apetece, marca una actividad.' : 'Movilidad, caminar o estirar.' + (can ? ' Toca para marcarlo.' : '')}</p><div class="rtiles">${RACT.map(([key, lab, min, ic]) => { const dn = RC.has(date + '|' + key), tg = can ? 'button' : 'div'; return `<${tg} ${can ? `type="button" aria-pressed="${dn}" aria-label="${lab}, ${min}${dn ? ', hecho' : ''}"` : ''} class="rtl ${dn ? 'done' : ''}" ${can ? `data-rest="${key}" data-date="${date}"` : ''}><span class="ric"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[ic]}</svg></span><span class="rtx"><b>${lab}</b><small>${min}</small></span><span class="rck" aria-hidden="true">${dn ? '✓' : ''}</span></${tg}>`; }).join('')}</div></div>`; };
 function dayCard(d, sidMap, isToday, pos) {
   const ex = [...(d.workout_exercises || [])].sort((a, b) => a.exercise_order - b.exercise_order), done = !!sidMap[d.id];
   const li = ex.slice(0, 3).map(x => `<li><span>${esc(x.exercises?.name || '')}</span><b>${x.sets}×${x.track_mode === 'time' ? fmtTime(x.duration_target) : x.reps_min + '–' + x.reps_max}</b></li>`).join('');
@@ -928,7 +955,7 @@ const C = {
       for (const k of order) { const ds = st.days.filter(x => wdIdx(x.day_name) === k); if (ds.length) ds.forEach(d => items.push({ wd: k, key: d.id, html: dayCard(d, sid, tdi === k, st.days.findIndex(x => x.id === d.id)), done: st.doneSet.has(d.id) })); else items.push({ wd: k, key: 'r' + k, html: restCard(k, tdi === k, wdate(k), RC), rest: true }); }
       st.days.filter(x => wdIdx(x.day_name) < 0).forEach(d => items.push({ wd: -1, key: d.id, html: dayCard(d, sid, false), done: st.doneSet.has(d.id) }));
     }
-    const bar = !st.w ? '' : `<div class="wbar"><div class="wrow"><a class="wnav ${pv ? '' : 'off'}" href="#/sem/${(pv || st.w).week_number}" aria-label="Semana anterior">‹</a><div class="wdays">${order.map(k => { const l = WDL[k], it = items.find(x => x.wd === k), est = it.rest ? 'descanso' : it.done ? 'entreno hecho' : 'entreno'; return `<button type="button" class="wdi ${it.rest ? 'rest' : it.done ? 'dn' : 'has'} ${tdi === k ? 'td' : ''}" data-wd="${k}" data-goto="${it.key}" aria-label="${WDN[k]}: ${est}${tdi === k ? ', hoy' : ''}"><span class="whoyslot" aria-hidden="true">${tdi === k ? '<b class="whoy">HOY</b>' : ''}</span><span class="wc" aria-hidden="true">${it.done ? '✓' : l}</span><small>${WABB[k]}</small></button>`; }).join('')}</div><a class="wnav ${nx ? '' : 'off'}" href="#/sem/${(nx || st.w).week_number}" aria-label="Semana siguiente">›</a></div><div class="wleg" aria-hidden="true"><span><i class="lg-has"></i>Entreno</span><span><i class="lg-rest"></i>Descanso</span><span><i class="lg-dn">✓</i>Hecho</span></div></div>`;
+    const bar = !st.w ? '' : `<div class="wbar"><div class="wrow"><a class="wnav ${pv ? '' : 'off'}" href="#/sem/${(pv || st.w).week_number}" aria-label="Semana anterior">‹</a><div class="wdays">${order.map(k => { const l = WDL[k], it = items.find(x => x.wd === k), est = it.rest ? 'descanso' : it.done ? 'entreno completado' : 'entreno pendiente'; return `<button type="button" class="wdi ${it.rest ? 'rest' : it.done ? 'dn' : 'has'} ${tdi === k ? 'td' : ''}" data-wd="${k}" data-goto="${it.key}" aria-label="${WDN[k]}: ${est}${tdi === k ? ', hoy' : ''}"><span class="whoyslot" aria-hidden="true">${tdi === k ? '<b class="whoy">HOY</b>' : ''}</span><span class="wc" aria-hidden="true">${l}</span><small>${WABB[k]}</small></button>`; }).join('')}</div><a class="wnav ${nx ? '' : 'off'}" href="#/sem/${(nx || st.w).week_number}" aria-label="Semana siguiente">›</a></div><div class="wleg" aria-hidden="true"><span><i class="lg-has"></i>Entreno</span><span><i class="lg-rest"></i>Descanso</span><span><i class="lg-dn"></i>Hecho</span></div></div>`;
     const wk3 = !st.w ? '' : `<section class="wkline" aria-label="Progreso de la semana"><div class="wkrow"><b>${isCur ? 'Esta semana' : 'Semana ' + st.w.week_number}</b><span>${st.done} de ${st.days.length} sesiones</span></div><div class="wkprog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${pct}% de la semana"><i style="width:${pct}%"></i></div>${ad.streak >= 2 ? `<small class="muted">Racha: ${ad.streak} días</small>` : ''}</section>`;
     const pend = (st.days || []).filter(d => !st.doneSet.has(d.id)).sort((x, y) => { const p = wdIdx(x.day_name), q = wdIdx(y.day_name); return (p < 0 ? 9 : p) - (q < 0 ? 9 : q); });
     const rng = arr => arr.length ? (Math.min(...arr) === Math.max(...arr) ? `${Math.min(...arr)}` : `${Math.min(...arr)}–${Math.max(...arr)}`) : '';
@@ -954,9 +981,9 @@ const C = {
       const rb = e.target.closest('[data-rest]');
       if (rb) {
         if (rb.disabled) return; rb.disabled = true;
-        const on = !rb.classList.contains('done'), date = rb.dataset.date, act = rb.dataset.rest; rb.classList.toggle('done', on);
+        const on = !rb.classList.contains('done'), date = rb.dataset.date, act = rb.dataset.rest; rb.classList.toggle('done', on); rb.setAttribute('aria-pressed', on); const ck = rb.querySelector('.rck'); if (ck) ck.textContent = on ? '✓' : '';
         try { if (on) await ok(sb.from('rest_checks').insert({ client_id: me.id, check_date: date, activity: act })); else await ok(sb.from('rest_checks').delete().eq('client_id', me.id).eq('check_date', date).eq('activity', act)); }
-        catch (er) { console.error(er); rb.classList.toggle('done', !on); toast('No se ha podido guardar. ¿Está ejecutada la migración de descansos?'); } finally { rb.disabled = false; }
+        catch (er) { console.error(er); rb.classList.toggle('done', !on); rb.setAttribute('aria-pressed', !on); if (ck) ck.textContent = !on ? '✓' : ''; toast('No se ha podido guardar. ¿Está ejecutada la migración de descansos?'); } finally { rb.disabled = false; }
         return;
       }
       const b = e.target.closest('[data-goto]'); if (b) document.getElementById('dc_' + b.dataset.goto)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });

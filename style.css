@@ -1284,3 +1284,73 @@ details.tut,.tut2{background:var(--sf);border-radius:14px;box-shadow:none}
 .mod{background:var(--card);border-radius:20px 20px 0 0}
 .toast{background:var(--d);color:var(--bg);box-shadow:none;border-radius:99px}
 @media (max-width:360px){.greet h2{font-size:34px}.wdi .wc{width:34px;height:34px}.wleg{font-size:12.5px;gap:6px 12px}.dc h3{font-size:26px}}
+
+/* ===== v71 · minimalista2 aprobado por Víctor =====
+   Semana: verde solo entreno completado (letra del día, sin tic),
+   azul entreno pendiente, gris descanso/sin nada. HOY pequeño en azul,
+   sin marco amarillo. Descanso sin hueco, cuerpo integrado, chips y
+   transiciones de pestaña/selector deslizantes. */
+.wdi .whoy{color:var(--b)!important}
+:root[data-mode="dark"] .wdi .whoy{color:#60a5fa!important}
+.wdi.has .wc{background:#2563eb;color:#fff}
+.wdi.dn .wc{background:#16a34a;color:#fff}
+:root[data-mode="dark"] .wdi.dn .wc{background:#22c55e;color:#052e16}
+.wdi.rest .wc{background:#e5e7eb;color:#4b5563}
+:root[data-mode="dark"] .wdi.rest .wc{background:#262626;color:#a8adb5}
+.wleg .lg-has{background:#2563eb!important}
+.wleg .lg-dn{background:#16a34a!important}
+.wleg .lg-rest{background:#d1d5db!important}
+:root[data-mode="dark"] .wleg .lg-rest{background:#3f3f46!important}
+.wdi.td.sel .wc{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--d)}
+.dc em{color:var(--m);font-style:normal;font-weight:700;letter-spacing:0;text-transform:none}
+:root[data-mode="dark"] .dc em{color:var(--m)}
+/* Descanso: altura según contenido, sin hueco muerto del carrusel */
+.car{align-items:flex-start}
+.dc{align-self:flex-start}
+.dc.rest{padding:20px}
+.rtl{min-height:64px;gap:14px;padding:10px 2px}
+.rtl .ric{width:44px;height:44px;border-radius:50%;background:var(--sf);display:grid;place-items:center;flex:none}
+.rtl .ric svg{width:22px;height:22px}
+.rtl .rtx{flex:1;display:flex;flex-direction:column;gap:1px;min-width:0}
+.rtl .rtx b{font-size:17px}
+.rtl .rtx small{color:var(--m);font-size:14px}
+.rtl .rck{display:grid!important;place-items:center;width:34px;height:34px;border-radius:50%;border:2px solid var(--bd);color:#fff;font-weight:800;font-size:16px;flex:none}
+.rtl.done .rck{background:#22c55e;border-color:#22c55e;color:#052e16}
+.rtl.done .ric{background:#dcfce7}
+.rtl.done .ric svg{stroke:#15803d}
+:root[data-mode="dark"] .rtl.done .ric{background:#14532d}
+:root[data-mode="dark"] .rtl.done .ric svg{stroke:#86efac}
+.rtl.done b{color:var(--d)}
+/* Ejercicios: cuerpo integrado sobre el fondo, sin rectángulo blanco */
+.exsub{margin:-4px 0 14px;font-size:16px}
+.silcard{border-bottom:0;padding:0 0 8px}
+.bodyswitch{position:relative;display:flex;width:100%}
+.bodyswitch .segpill{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);background:var(--sf2);border-radius:11px;transition:transform .22s ease;pointer-events:none}
+.bodyswitch[data-view="back"] .segpill{transform:translateX(100%)}
+.bodyswitch .segtabbtn{position:relative;z-index:1;flex:1;background:transparent!important;color:var(--m)!important}
+.bodyswitch .segtabbtn.on{color:var(--d)!important}
+.bodywrap{background:var(--bg)!important;margin:6px 0 0}
+.bodysvg{height:min(460px,58dvh)}
+.bodysvg image{mix-blend-mode:multiply}
+:root[data-mode="dark"] .bodysvg image{filter:invert(1);mix-blend-mode:screen}
+.mgshape{mix-blend-mode:normal}
+.silhint{font-size:14.5px;margin:8px 0 10px}
+.mgchips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.mgchips::-webkit-scrollbar{display:none}
+.mgchip{flex:none;min-height:48px;padding:10px 18px;border-radius:999px;background:var(--sf);color:var(--m);font-size:16px;font-weight:700}
+.mgchip.on{background:var(--b);color:#fff}
+/* Barra inferior: indicador deslizante + fundido direccional */
+nav{position:fixed;gap:0}
+nav .navind{position:absolute;top:6px;bottom:max(6px,env(safe-area-inset-bottom));left:8px;width:calc((100% - 16px)/var(--navn,4));background:rgba(37,99,235,.16);background:color-mix(in srgb,var(--b) 16%,transparent);border-radius:14px;transform:translateX(calc(var(--navi,0)*100%));transition:transform .22s ease,opacity .15s ease;pointer-events:none}
+nav.noind .navind{opacity:0}
+nav a{position:relative;z-index:1;transition:color .18s ease,transform .14s ease,filter .14s ease,background-color .14s ease,box-shadow .14s ease}
+nav a svg{transition:transform .22s ease}
+nav a.on svg{transform:scale(1.12)}
+@keyframes pageInR{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes pageInL{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+#app.page-in-r{animation:pageInR .22s ease}
+#app.page-in-l{animation:pageInL .22s ease}
+@media (prefers-reduced-motion:reduce){
+  nav .navind,.bodyswitch .segpill,nav a svg{transition:none}
+  #app.page-in-r,#app.page-in-l{animation:none}
+}
