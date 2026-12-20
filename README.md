@@ -103,3 +103,12 @@ final de `supabase.sql` quedan pendientes de migración con copia previa.
   (descartable; no vuelve a salir en ese móvil).
 - Pruebas con mocks (sin red ni datos reales):
   `node --test tests/v73.test.mjs tests/v74.test.mjs`.
+
+## v75 · correcciones visuales tras verificación real v74
+- Carrusel de la semana: primera y última tarjeta centradas de verdad
+  (espaciadores flex en lugar de padding lateral con bases % distintas).
+- Volumen semanal como tarjeta redondeada integrada, también en oscuro.
+- Tipo de serie seleccionado legible en claro y oscuro.
+- Figura frontal/posterior contenida con clipPath: no asoma la otra figura.
+- Sin cambios de SQL ni Supabase. Pruebas:
+  `node --test tests/v73.test.mjs tests/v74.test.mjs tests/v75.test.mjs`.

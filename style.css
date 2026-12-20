@@ -1405,3 +1405,42 @@ button.danger{background:#b91c1c;color:#fff;width:100%}
 #ckform select,#ckform input,#cmtform select,#cmtform textarea,#cpf select,#cpf input{min-height:44px}
 .remind{border-left:5px solid var(--b)}
 :root[data-mode="dark"] .v74prow,:root[data-mode="dark"] .cmtitem{border-color:#262626}
+
+/* ===== v75 · correcciones tras verificación real v74 =====
+   1) Carrusel: el padding % se calcula sobre el ancho del contenedor
+      padre (main, con padding) y el flex-basis % sobre la caja de
+      contenido del carrusel (que además lleva margen negativo): las
+      bases no coincidían y la última tarjeta (Domingo) no podía
+      centrarse, quedaba desplazada a la derecha. Ahora sin padding
+      lateral y con espaciadores flex cuyo % sí comparte base con la
+      tarjeta: primera y última centradas de verdad en cualquier ancho. */
+.car{padding-inline:0;scroll-padding-inline:0}
+.car::before,.car::after{content:"";flex:0 0 max(0px,calc((100% - min(86%,380px))/2 - 12px))}
+.dc{flex:0 0 min(86%,380px)}
+/* 2) Volumen: en oscuro ganaba la regla antigua
+      :root[data-mode="dark"] .card:not(.pend):not(.done) (más específica
+      que .card.vol) y pintaba borde gris en los cuatro lados sobre el
+      radio 0 de la capa minimalista: rectángulo de esquinas rectas.
+      Ahora tarjeta redondeada como el resto, con especificidad que gana. */
+.card.vol,:root[data-mode="dark"] .card.vol:not(.pend):not(.done){
+  background:var(--card);background-image:none;border:1px solid var(--bd);
+  border-radius:16px;padding:16px;margin:12px 0;box-shadow:none}
+.card.vol .vseg{height:8px;border-radius:999px;overflow:hidden}
+.card.vol .volbar{border-radius:12px}
+/* 3) Tipo de serie: en oscuro, :root[data-mode="dark"] button (shorthand
+      background con degradado) ganaba a .typebtn/.typebtn.on y, con el
+      background-image:none!important minimalista, el fondo quedaba
+      transparente y el texto seleccionado invisible. Colores explícitos
+      con especificidad mayor, en claro y en oscuro. */
+.typepick .typebtn{background-color:#f3f4f6;background-image:none;color:#4b5563;border:1px solid #d1d5db}
+:root[data-mode="dark"] .typepick .typebtn{background-color:#1a1a1a;background-image:none;color:#d4d4d8;border-color:#3f3f46}
+.typepick button.typebtn.on{background-color:#1f2937;background-image:none;color:#fff;border-color:#1f2937}
+:root[data-mode="dark"] .typepick button.typebtn.on{background-color:#f5f5f5;background-image:none;color:#111;border-color:#f5f5f5}
+/* 4) Figura: el contenedor era flex con dos hijos al 100% (frontal y
+      posterior lado a lado, como un carrusel) y la imagen SVG desborda
+      su viewBox por diseño. Ahora bloque, contención de pintura y
+      clipPath al viewBox en el propio SVG: ningún brazo de la otra
+      figura asoma por ningún lado. */
+.bodywrap{display:block;overflow:hidden;contain:paint}
+.bodywrap>div{width:100%;min-width:0;overflow:hidden}
+.bodysvg{display:block;width:100%;height:min(460px,58dvh);overflow:hidden}
