@@ -22,8 +22,8 @@ test('al guardar se repliega y reconoce fallback local',()=>{
  assert.match(app,/Guardado solo en este móvil por ahora/);
 });
 
-test('versiones v85 alineadas',()=>{
- assert.match(app,/APP_VERSION = 85/);assert.equal(JSON.parse(read('version.json')).version,85);
- assert.match(read('index.html'),/app\.js\?v=85/);assert.match(read('index.html'),/MY=85/);
- assert.match(read('service-worker.js'),/vm-v85/);
+test('versiones v86 alineadas',()=>{
+ assert.match(app,/APP_VERSION = 86/);assert.equal(JSON.parse(read('version.json')).version,86);
+ assert.match(read('index.html'),/app\.js\?v=86/);assert.match(read('index.html'),/MY=86/);
+ assert.match(read('service-worker.js'),/vm-v86/);
 });

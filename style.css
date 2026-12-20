@@ -1740,3 +1740,37 @@ a.card.segcard{display:block;margin:0;padding:18px;border-radius:18px;text-decor
 .payamounts small{display:block;color:var(--m);font-size:12.5px}.payamounts b{white-space:nowrap}
 .paymeta{margin:12px 0 0}.pay-sin-importe{background:var(--sf);color:var(--m)}
 @media(max-width:360px){.paytiles b{font-size:17px}.segmetrics b{font-size:15px}}
+
+/* ===== v86 preview · serie hecha clara, ayudas de colores, semana separada ===== */
+/* Serie completada: verde inequívoco, pastilla «✓ Hecha» y círculo relleno */
+.seswrap.list .setrow.done,.seswrap.list .timerow.done{background:#dcfce7!important;border:2px solid #16a34a!important;box-shadow:inset 6px 0 0 #16a34a!important}
+:root[data-mode="dark"] .seswrap.list .setrow.done,:root[data-mode="dark"] .seswrap.list .timerow.done{background:#052e16!important;border-color:#22c55e!important;box-shadow:inset 6px 0 0 #22c55e!important}
+.seswrap.list .sumstate{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:2px solid var(--m);font-size:16px;font-weight:900}
+.seswrap.list .setrow.done .sumstate,.seswrap.list .timerow.done .sumstate{background:#16a34a;border-color:#15803d;color:#fff}
+.sumbadge{display:none}
+.seswrap.list .setrow.done .sumbadge,.seswrap.list .timerow.done .sumbadge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:#16a34a;color:#fff;font-size:12.5px;font-weight:900;letter-spacing:.02em;white-space:nowrap}
+.seswrap.list .setrow.done .sumname,.seswrap.list .timerow.done .sumname{color:#14532d}
+:root[data-mode="dark"] .seswrap.list .setrow.done .sumname,:root[data-mode="dark"] .seswrap.list .timerow.done .sumname{color:#dcfce7}
+.seswrap.list .setrow.done .sumval,.seswrap.list .timerow.done .sumval{color:#166534;font-weight:900}
+:root[data-mode="dark"] .seswrap.list .setrow.done .sumval,:root[data-mode="dark"] .seswrap.list .timerow.done .sumval{color:#86efac}
+.seswrap.list .setrow.done.open .setedit,.seswrap.list .timerow.done.open .setedit{background:transparent}
+/* Ayudas: cada una con su color — Información azul, Ver vídeo rojo, Última serie ámbar */
+.seswrap.list .setactions{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+.seswrap.list .setactions .act-info{background:#dbeafe!important;border:2px solid #2563eb!important;color:#1e40af!important}
+.seswrap.list .setactions .act-video{background:#fee2e2!important;border:2px solid #dc2626!important;color:#991b1b!important}
+.seswrap.list .setactions .act-last{background:#fef3c7!important;border:2px solid #d97706!important;color:#92400e!important}
+:root[data-mode="dark"] .seswrap.list .setactions .act-info{background:#172554!important;border-color:#3b82f6!important;color:#bfdbfe!important}
+:root[data-mode="dark"] .seswrap.list .setactions .act-video{background:#450a0a!important;border-color:#ef4444!important;color:#fecaca!important}
+:root[data-mode="dark"] .seswrap.list .setactions .act-last{background:#451a03!important;border-color:#f59e0b!important;color:#fde68a!important}
+.seswrap.list .setactions .actbtn,.seswrap.list .setactions .vlnk{font-weight:800}
+/* Semana: días a todo el ancho (flechas debajo, junto a la leyenda) para separarlos de verdad */
+.wbar{display:grid;grid-template-columns:44px 1fr 44px;grid-template-areas:"days days days" "prev leg next";align-items:center;column-gap:6px}
+.wrow{display:contents}
+.wdays{grid-area:days;display:flex;gap:12px}
+.wdi{flex:1 1 0;min-width:0;min-height:88px}
+.wdi .wc{width:30px;height:30px;font-size:14px}
+.wnav{min-width:44px;min-height:48px;display:grid;place-items:center;font-size:26px}
+.wrow>.wnav:first-child{grid-area:prev}
+.wrow>.wnav:last-child{grid-area:next}
+.wleg{grid-area:leg;justify-content:center;margin-top:0;padding-bottom:0;border-bottom:0}
+@media(max-width:360px){.wdays{gap:8px}.wdi .wc{width:28px;height:28px;font-size:13px}.wdi small{font-size:12px}.wleg{font-size:12px;gap:4px 10px}}
