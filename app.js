@@ -1,4 +1,4 @@
-const APP_VERSION = 67, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 68, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fd = d => new Date(d).toLocaleDateString('es-ES', { timeZone: tz });
@@ -964,8 +964,13 @@ const C = {
     const car = document.getElementById('car'), dots = document.getElementById('dots');
     if (car) {
       const cs = [...car.children], bt = [...document.querySelectorAll('.wdi')], tk = (items.find(x => x.wd === tdi) || items.find(x => !x.done && !x.rest) || items[0])?.key, target = document.getElementById('dc_' + tk) || cs[0];
-      if (target) car.scrollLeft = target.offsetLeft - (car.clientWidth - target.offsetWidth) / 2;
-      const mark = () => { let b = 0, bd = 1e9; cs.forEach((c, k) => { const dd = Math.abs(c.offsetLeft + c.offsetWidth / 2 - car.scrollLeft - car.clientWidth / 2); if (dd < bd) { bd = dd; b = k; } }); [...dots.children].forEach((o, k) => o.classList.toggle('on', k === b)); bt.forEach(x => x.classList.toggle('sel', items[b] && +x.dataset.wd === items[b].wd)); };
+      /* v68 · centros en coordenadas de pantalla (getBoundingClientRect):
+         offsetLeft es coordenada de página (incluye el margen que centra
+         main en ventanas anchas) y mezclarlo con scrollLeft desplazaba el
+         marco de día seleccionado respecto a la tarjeta centrada. */
+      const carMid = () => { const r = car.getBoundingClientRect(); return r.left + r.width / 2; };
+      if (target) { const r = target.getBoundingClientRect(); car.scrollLeft += (r.left + r.width / 2) - carMid(); }
+      const mark = () => { let b = 0, bd = 1e9; const mid = carMid(); cs.forEach((c, k) => { const r = c.getBoundingClientRect(), dd = Math.abs(r.left + r.width / 2 - mid); if (dd < bd) { bd = dd; b = k; } }); [...dots.children].forEach((o, k) => o.classList.toggle('on', k === b)); bt.forEach(x => x.classList.toggle('sel', items[b] && +x.dataset.wd === items[b].wd)); };
       car.addEventListener('scroll', mark, { passive: true }); mark();
     }
     $app.onclick = async e => {
