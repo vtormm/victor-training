@@ -1,4 +1,4 @@
-const APP_VERSION = 69, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 70, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fd = d => new Date(d).toLocaleDateString('es-ES', { timeZone: tz });
@@ -144,7 +144,7 @@ const volumeCard = (L, w, ws) => {
   }).join('');
   const ent = Object.entries(cur.grp).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]), tot = ent.reduce((s, [, v]) => s + v, 0) || 1;
   const seg = ent.length ? `<div class="vseg">${ent.map(([g, v]) => `<i style="flex:${v};background:${VGROUP[g]}"></i>`).join('')}</div><div class="vleg">${ent.map(([g, v]) => `<i style="background:${VGROUP[g]}"></i><span class="n">${g}</span><span>${Math.round(v).toLocaleString('es-ES')} kg</span><span class="p">${Math.round(v / tot * 100)}%</span>`).join('')}</div>` : '<small class="muted">Sin series registradas en esta semana.</small>';
-  return `<div class="card vol"><div class="vh"><b>📦 Volumen ${isCurWk ? 'esta semana' : 'semana ' + w.week_number}</b><button type="button" class="vchev" data-voldet aria-label="Ver detalle del volumen">›</button></div><div class="vb"><div class="vl"><span class="big">${headline}</span>${cur.kg && deltaKg !== null ? `<span class="dl ${deltaKg < 0 ? 'neg' : 'pos'}">${deltaKg < 0 ? '↓' : '↑'} ${Math.abs(deltaKg)}% ${dLbl}</span>` : ''}</div><div class="vr">${seg}</div></div></div>`;
+  return `<div class="card vol"><div class="vh"><b>Volumen ${isCurWk ? 'esta semana' : 'semana ' + w.week_number}</b><button type="button" class="vchev" data-voldet aria-label="Ver detalle del volumen">›</button></div><div class="vb"><div class="vl"><span class="big">${headline}</span>${cur.kg && deltaKg !== null ? `<span class="dl ${deltaKg < 0 ? 'neg' : 'pos'}">${deltaKg < 0 ? '↓' : '↑'} ${Math.abs(deltaKg)}% ${dLbl}</span>` : ''}</div><div class="vr">${seg}</div></div></div>`;
 };
 document.addEventListener('click', e => { if (!e.target.closest('[data-voldet]')) return; modal(`<h3>Detalle del volumen</h3><p class="muted">${window.__volLabel || 'Esta semana'}, por categoría (anterior / posterior)</p>${window.__volRows || '<p class="muted">Sin datos.</p>'}`, 'center'); });
 const stat = (ws, ses, wk) => {
@@ -192,7 +192,7 @@ const applyTheme = k0 => {
   const k = normTheme(k0), dark = k.startsWith('pro_'), t = dark ? PRO[k.slice(4)] : THEMES[k], root = document.documentElement, r = root.style;
   ['--p1', '--p2', '--p3', '--b', '--bg1'].forEach((v, i) => r.setProperty(v, t[i + 1]));
   document.querySelector('meta[name=theme-color]').content = t[2];
-  if (dark) { const v = DK; r.setProperty('--d', '#fff'); r.setProperty('--bg', v.bg); r.setProperty('--card', v.card); r.setProperty('--inputbg', v.card); r.setProperty('--border', rgba(t[3], .55)); r.setProperty('--m', v.m); r.setProperty('--sf', v.sf); r.setProperty('--sf2', v.sf2); r.setProperty('--bd', v.bd); root.dataset.mode = 'dark'; }
+  if (dark) { const v = DK; r.setProperty('--d', '#fff'); r.setProperty('--bg', v.bg); r.setProperty('--card', v.card); r.setProperty('--inputbg', v.card); r.setProperty('--border', '#2a2a2a'); r.setProperty('--m', v.m); r.setProperty('--sf', v.sf); r.setProperty('--sf2', v.sf2); r.setProperty('--bd', v.bd); root.dataset.mode = 'dark'; }
   else { ['--d', '--bg', '--card', '--inputbg', '--border', '--m', '--sf', '--sf2', '--bd'].forEach(v => r.removeProperty(v)); delete root.dataset.mode; }
   try { const o = {}; ['--p1', '--p2', '--p3', '--b', '--bg1', '--d', '--bg', '--card', '--inputbg', '--border', '--m', '--sf', '--sf2', '--bd'].forEach(n => { const x = r.getPropertyValue(n); if (x) o[n] = x; }); localStorage.setItem('vm_theme', JSON.stringify({ d: dark, v: o })); } catch (e) { /* sin caché */ }
 };
@@ -401,10 +401,10 @@ const TUTORIAL = `<div class="card tutcard"><div class="tuthead"><svg viewBox="0
 async function perfil() {
   const t = me.role === 'TRAINER';
   html(`<div class="hero pf"><div class="av" aria-hidden="true">${esc(((me.nombre[0] || '') + (me.apellidos[0] || '')).toUpperCase())}</div><div class="pfwho"><h2>${esc(me.nombre + ' ' + me.apellidos)}</h2><small>${esc(me.email)}</small><span class="pfrole">${t ? 'Entrenador' : 'Tu cuenta de entrenamiento'}</span></div></div>
-   <div class="card pfcard"><h3 class="pftitle">Aspecto de la app</h3><p class="muted pfdesc">Elige el fondo y el color principal. Se guarda solo, al momento.</p><p class="pflab" id="pflab-fondo">Fondo</p><div class="segtab" role="group" aria-labelledby="pflab-fondo"><button type="button" class="segtabbtn ${normTheme(me.theme).startsWith('pro_') ? '' : 'on'}" data-tm="light" aria-pressed="${!normTheme(me.theme).startsWith('pro_')}">☀️ Claro</button><button type="button" class="segtabbtn ${normTheme(me.theme).startsWith('pro_') ? 'on' : ''}" data-tm="dark" aria-pressed="${normTheme(me.theme).startsWith('pro_')}">🌙 Oscuro</button></div><p class="pflab" id="pflab-color">Color principal</p><div class="sw" id="sw" role="group" aria-labelledby="pflab-color">${swatchesHtml(normTheme(me.theme))}</div></div>
+   <div class="card pfcard"><h3 class="pftitle">Aspecto de la app</h3><p class="muted pfdesc">Elige el fondo y el color principal. Se guarda solo, al momento.</p><p class="pflab" id="pflab-fondo">Fondo</p><div class="segtab" role="group" aria-labelledby="pflab-fondo"><button type="button" class="segtabbtn ${normTheme(me.theme).startsWith('pro_') ? '' : 'on'}" data-tm="light" aria-pressed="${!normTheme(me.theme).startsWith('pro_')}">Claro</button><button type="button" class="segtabbtn ${normTheme(me.theme).startsWith('pro_') ? 'on' : ''}" data-tm="dark" aria-pressed="${normTheme(me.theme).startsWith('pro_')}">Oscuro</button></div><p class="pflab" id="pflab-color">Color principal</p><div class="sw" id="sw" role="group" aria-labelledby="pflab-color">${swatchesHtml(normTheme(me.theme))}</div></div>
    ${t ? '' : `<div class="card pfcard"><h3 class="pftitle">Figura de Ejercicios</h3><p class="muted pfdesc">La figura que se ve en la pestaña Ejercicios para mostrar los músculos que trabajas.</p><div class="segtab" role="group" aria-label="Figura"><button type="button" class="segtabbtn ${me.silueta === 'chica' ? '' : 'on'}" data-s="chico" aria-pressed="${me.silueta !== 'chica'}">Hombre</button><button type="button" class="segtabbtn ${me.silueta === 'chica' ? 'on' : ''}" data-s="chica" aria-pressed="${me.silueta === 'chica'}">Mujer</button></div></div>`}
    ${t ? '' : TUTORIAL}
-   ${t ? '' : `<div class="card pfcard"><h3 class="pftitle">Habla con tu entrenador</h3><p class="muted pfdesc">¿Dudas con tu entrenamiento o con la app? Escríbele a <b>Víctor Martínez</b> por WhatsApp o llámale.</p><a class="btn pfbtn" href="https://wa.me/34${PHONE}" target="_blank" rel="noopener">💬 Escribir por WhatsApp</a><a class="btn ghost pfbtn" href="tel:+34${PHONE}">📞 Llamar · ${PHONE}</a></div>`}
+   ${t ? '' : `<div class="card pfcard"><h3 class="pftitle">Habla con tu entrenador</h3><p class="muted pfdesc">¿Dudas con tu entrenamiento o con la app? Escríbele a <b>Víctor Martínez</b> por WhatsApp o llámale.</p><a class="btn pfbtn" href="https://wa.me/34${PHONE}" target="_blank" rel="noopener">Escribir por WhatsApp</a><a class="btn ghost pfbtn" href="tel:+34${PHONE}">Llamar · ${PHONE}</a></div>`}
    <div class="card pfcard"><h3 class="pftitle">Salir</h3><p class="muted pfdesc">Cierra tu cuenta en este móvil. Tus entrenamientos quedan guardados.</p><button type="button" id="lo" class="ghost pfbtn">Cerrar sesión</button></div><p class="muted" style="text-align:center;font-size:13px;margin:14px 0 4px">Versión ${APP_VERSION} de la app</p>`);
   $app.onclick = async e => {
     const sv = e.target.dataset.s;
@@ -483,7 +483,7 @@ async function exView(cid, back) {
     const sum = last ? (wp.length ? `Último ${last.w}&nbsp;kg · Mejor ${Math.max(...wp.map(x2 => x2.w))}&nbsp;kg` : `Peso corporal · Última ${last.r}&nbsp;reps`) : '';
     return `<details class="card it ${cc(e.c)}" data-exid="${id}" data-mg="${esc(e.mg)}"><summary class="exsum"><b>${esc(e.n)}</b><small>${sum}</small></summary>${chips}<div class="vbody">${bodyHtml(all)}</div></details>`;
   });
-  const silhouette = `<div class="card silcard"><div class="row"><b>🧍 Por zona del cuerpo</b><div class="segtab"><button class="segtabbtn on" data-view="front">Frontal</button><button class="segtabbtn" data-view="back">Posterior</button></div></div>
+  const silhouette = `<div class="card silcard"><div class="row"><b>Por zona del cuerpo</b><div class="segtab"><button class="segtabbtn on" data-view="front">Frontal</button><button class="segtabbtn" data-view="back">Posterior</button></div></div>
    <p class="muted c silhint">Pulsa el músculo que quieres ver. Las zonas en color tienen ejercicios registrados.</p>
    <div class="bodywrap"><div id="bodyFront">${bodySvg('front', hasData, null, sil)}</div><div id="bodyBack" style="display:none">${bodySvg('back', hasData, null, sil)}</div></div>
    <p class="muted c" id="mgLabel"></p></div>`;
@@ -761,27 +761,6 @@ const PAUSE_SVG = '<svg class="icop" viewBox="0 0 24 24" aria-hidden="true"><rec
 const PLAY_SVG = '<svg class="icop" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
 const CLOCK_SVG = '<svg class="icop line" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 const ICON = { leaf: '<path d="M5 19c0-8 6-14 14-14 0 8-6 14-14 14zM5 19l7-7"/>', walk: '<circle cx="12" cy="5" r="2"/><path d="M12 8v6l-3 6M12 14l3 6M9 11l3-3 3 3"/>', stretch: '<circle cx="12" cy="5" r="2"/><path d="M12 8v6M5 9l7 2 7-2M12 14l-4 6M12 14l4 6"/>' };
-// ---------- FOTOS DE LAS TARJETAS (aleatorias pero estables por semana) ----------
-const imgOk = u => new Promise(res => { const im = new Image(); im.onload = () => res(true); im.onerror = () => res(false); im.src = u; });
-const findPh = async base => { for (const e of ['jpg', 'png']) if (await imgOk(base + '.' + e)) return base + '.' + e; return null; };
-const hash = s => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
-const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const shuffled = (arr, seed) => { const x = [...arr], r = rng(hash(seed)); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
-let PHP = null;
-const loadPhotos = () => PHP || (PHP = (async () => {
-  try { const c = JSON.parse(localStorage.getItem('vm_ph') || 'null'); if (c && Date.now() - c.t < 86400000) return c; } catch (e) { /* sin caché */ }
-  const E = [1, 2, 3, 4, 5].map(i => 'foto-entreno-' + i + '.jpg');
-  const R = ['foto-descanso.jpg', 'foto-descanso-2.jpg', 'foto-descanso-3.jpg'];
-  const o = { t: Date.now(), e: E, r: R }; try { localStorage.setItem('vm_ph', JSON.stringify(o)); } catch (e) { /* sin caché */ } return o;
-})());
-async function applyPhotos(w) {
-  try {
-    const P = await loadPhotos(); if (!w) return;
-    const order = shuffled(P.e, me.id + '|' + w.week_start), setPh = (c, u) => { c.style.setProperty('--ph', `url('${u}')`); c.classList.add('ph'); };
-    document.querySelectorAll('.dc[data-pi]').forEach(c => { if (order.length) setPh(c, order[+c.dataset.pi % order.length]); });
-    document.querySelectorAll('.dc[data-pr]').forEach(c => { const off = Math.round((new Date(c.dataset.pr + 'T12:00:00') - new Date(w.week_start + 'T12:00:00')) / 864e5); if (P.r.length) setPh(c, P.r[(hash(me.id + '|' + w.week_start) + off) % P.r.length]); });
-  } catch (e) { console.error(e); }
-}
 const fdMes = s => new Date(s + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '');
 // Descripciones con formato sencillo: **negrita**, _cursiva_, listas con "- " o "1. " y apartados con línea en blanco (siempre se escapa el HTML)
 const fmtRich = t => {
@@ -810,11 +789,11 @@ document.addEventListener('click', e => {
 document.addEventListener('click', e => { document.querySelectorAll('details.dmenu[open]').forEach(d => { if (!d.contains(e.target)) d.removeAttribute('open'); }); });
 const RACT = [['movilidad', 'Movilidad', '10–15 min', 'leaf'], ['caminar', 'Camina', '30–60 min', 'walk'], ['estiramientos', 'Estira', '10–15 min', 'stretch']];
 const dAdd = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toLocaleDateString('sv-SE'); };
-const restCard = (i, isToday, date, RC) => { const can = date <= today(); return `<div class="dc rest ${isToday ? 'today' : ''}" id="dc_r${i}" data-pr="${date}"><div class="dct"><span>${WDN[i]}</span>${isToday ? '<em>HOY</em>' : ''}</div><h3>Descanso</h3><p class="rq">“${isToday ? 'Hoy' : 'Este día'} no hay entrenamiento.”</p><p class="rt">Los días de descanso aprovecha para hacer movilidad, salir a caminar y realizar estiramientos.${can ? ' Toca cada actividad para marcarla como hecha.' : ''}</p><div class="rtiles">${RACT.map(([key, lab, min, ic]) => { const dn = RC.has(date + '|' + key), tg = can ? 'button' : 'div'; return `<${tg} ${can ? 'type="button"' : ''} class="rtl ${dn ? 'done' : ''}" ${can ? `data-rest="${key}" data-date="${date}"` : ''}><svg viewBox="0 0 24 24">${ICON[ic]}</svg><b>${lab}</b><small>${min}</small><span class="rck">✓ Hecho</span></${tg}>`; }).join('')}</div></div>`; };
+const restCard = (i, isToday, date, RC) => { const can = date <= today(); return `<div class="dc rest ${isToday ? 'today' : ''}" id="dc_r${i}"><div class="dct"><span>${WDN[i]}</span>${isToday ? '<em>HOY</em>' : ''}</div><h3>Descanso</h3><p class="rt">Movilidad, caminar o estirar.${can ? ' Toca para marcarlo.' : ''}</p><div class="rtiles">${RACT.map(([key, lab, min, ic]) => { const dn = RC.has(date + '|' + key), tg = can ? 'button' : 'div'; return `<${tg} ${can ? 'type="button"' : ''} class="rtl ${dn ? 'done' : ''}" ${can ? `data-rest="${key}" data-date="${date}"` : ''}><svg viewBox="0 0 24 24">${ICON[ic]}</svg><b>${lab}</b><small>${min}</small><span class="rck">✓ Hecho</span></${tg}>`; }).join('')}</div></div>`; };
 function dayCard(d, sidMap, isToday, pos) {
   const ex = [...(d.workout_exercises || [])].sort((a, b) => a.exercise_order - b.exercise_order), done = !!sidMap[d.id];
   const li = ex.slice(0, 3).map(x => `<li><span>${esc(x.exercises?.name || '')}</span><b>${x.sets}×${x.track_mode === 'time' ? fmtTime(x.duration_target) : x.reps_min + '–' + x.reps_max}</b></li>`).join('');
-  return `<div class="dc ${done ? 'done' : ''} ${isToday ? 'today' : ''}" id="dc_${d.id}" ${pos >= 0 ? `data-pi="${pos}"` : ''}><div class="dct"><span>${esc(d.day_name)}</span>${isToday ? '<em>HOY</em>' : ''}${done ? '<em class="ok">✓ HECHA</em>' : ''}</div><h3>${esc(cleanTitle(d))}</h3><ul>${li}</ul>${ex.length > 3 ? `<small>+${ex.length - 3} más</small>` : ''}<p class="dcs">${ex.length} ejercicio${ex.length === 1 ? '' : 's'}</p>${done ? `<a class="btn" href="#/ver/${sidMap[d.id]}">VER SESIÓN</a>` : `<a class="btn" href="#/sesion/${d.id}">EMPEZAR SESIÓN</a>`}</div>`;
+  return `<div class="dc ${done ? 'done' : ''} ${isToday ? 'today' : ''}" id="dc_${d.id}"><div class="dct"><span>${esc(d.day_name)}</span>${isToday ? '<em>HOY</em>' : ''}${done ? '<em class="ok">✓ Hecha</em>' : ''}</div><h3>${esc(cleanTitle(d))}</h3><ul>${li}</ul>${ex.length > 3 ? `<small>+${ex.length - 3} más</small>` : ''}<p class="dcs">${ex.length} ejercicio${ex.length === 1 ? '' : 's'}</p>${done ? `<a class="btn" href="#/ver/${sidMap[d.id]}">Ver sesión</a>` : `<a class="btn" href="#/sesion/${d.id}">Empezar sesión</a>`}</div>`;
 }
 // ---------- CIERRE DE SESIÓN: animación y récords ----------
 async function finishScreen(rows, ex, sid) {
@@ -926,7 +905,7 @@ function circuitPlayer(d, ex, s, cfg) {
 const C = {
   async home(h) {
     const hr = +new Date().toLocaleString('es-ES', { timeZone: tz, hour: 'numeric', hour12: false }), sal = hr < 13 ? 'Buenos días' : hr < 21 ? 'Buenas tardes' : 'Buenas noches';
-    if (!me.trainer_id) return html(`<div class="hero"><small>${sal}</small><h2>${esc(me.nombre)} 👋</h2><p>Aún no tienes entrenador asignado. Abre el enlace de invitación que te ha enviado Víctor.</p></div>`);
+    if (!me.trainer_id) return html(`<div class="hero"><small>${sal}</small><h2>${esc(me.nombre)}</h2><p>Aún no tienes entrenador asignado. Abre el enlace de invitación que te ha enviado Víctor.</p></div>`);
     const [ws, ses, vol, rc] = await Promise.all([
       ok(sb.from('workout_weeks').select('*,workout_days(id,day_name,title,day_order,workout_exercises(exercise_order,sets,reps_min,reps_max,track_mode,duration_target,exercises(name)))').eq('client_id', me.id)),
       allRows(() => sb.from('workout_sessions').select('id,workout_day_id,completed_at,rpe').eq('client_id', me.id).eq('completed', true).order('completed_at', { ascending: false })),
@@ -950,17 +929,15 @@ const C = {
       st.days.filter(x => wdIdx(x.day_name) < 0).forEach(d => items.push({ wd: -1, key: d.id, html: dayCard(d, sid, false), done: st.doneSet.has(d.id) }));
     }
     const bar = !st.w ? '' : `<div class="wbar"><div class="wrow"><a class="wnav ${pv ? '' : 'off'}" href="#/sem/${(pv || st.w).week_number}" aria-label="Semana anterior">‹</a><div class="wdays">${order.map(k => { const l = WDL[k], it = items.find(x => x.wd === k), est = it.rest ? 'descanso' : it.done ? 'entreno hecho' : 'entreno'; return `<button type="button" class="wdi ${it.rest ? 'rest' : it.done ? 'dn' : 'has'} ${tdi === k ? 'td' : ''}" data-wd="${k}" data-goto="${it.key}" aria-label="${WDN[k]}: ${est}${tdi === k ? ', hoy' : ''}"><span class="whoyslot" aria-hidden="true">${tdi === k ? '<b class="whoy">HOY</b>' : ''}</span><span class="wc" aria-hidden="true">${it.done ? '✓' : l}</span><small>${WABB[k]}</small></button>`; }).join('')}</div><a class="wnav ${nx ? '' : 'off'}" href="#/sem/${(nx || st.w).week_number}" aria-label="Semana siguiente">›</a></div><div class="wleg" aria-hidden="true"><span><i class="lg-has"></i>Entreno</span><span><i class="lg-rest"></i>Descanso</span><span><i class="lg-dn">✓</i>Hecho</span></div></div>`;
-    const R = 26, CIR = 2 * Math.PI * R;
-    const wk3 = !st.w ? '' : `<div class="card wk3"><svg class="ring" viewBox="0 0 64 64"><circle cx="32" cy="32" r="${R}" class="rbg"/><circle cx="32" cy="32" r="${R}" class="rfg" stroke-dasharray="${(CIR * pct / 100).toFixed(1)} ${CIR.toFixed(1)}" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle">${pct}%</text></svg><div class="wkt"><div class="r1"><b>Semana ${st.w.week_number}</b>${isCur ? ' <span class="tag">Actual</span>' : ''}</div><div class="r2">${st.done} de ${st.days.length} sesiones completadas</div><div class="r3">${pct >= 100 ? '¡Semana completada!' : pct >= 50 ? 'Sigue así' : 'Vamos a por ello'}${ad.streak >= 2 ? ' · 🔥 ' + ad.streak : ''}</div></div></div>`;
+    const wk3 = !st.w ? '' : `<section class="wkline" aria-label="Progreso de la semana"><div class="wkrow"><b>${isCur ? 'Esta semana' : 'Semana ' + st.w.week_number}</b><span>${st.done} de ${st.days.length} sesiones</span></div><div class="wkprog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${pct}% de la semana"><i style="width:${pct}%"></i></div>${ad.streak >= 2 ? `<small class="muted">Racha: ${ad.streak} días</small>` : ''}</section>`;
     const pend = (st.days || []).filter(d => !st.doneSet.has(d.id)).sort((x, y) => { const p = wdIdx(x.day_name), q = wdIdx(y.day_name); return (p < 0 ? 9 : p) - (q < 0 ? 9 : q); });
     const rng = arr => arr.length ? (Math.min(...arr) === Math.max(...arr) ? `${Math.min(...arr)}` : `${Math.min(...arr)}–${Math.max(...arr)}`) : '';
     const ps = pend.map(d => { const ex = d.workout_exercises || [], sets = rng(ex.map(x => x.sets)), reps = rng(ex.filter(x => x.track_mode !== 'time').flatMap(x => [x.reps_min, x.reps_max])); return `<a class="ps" href="#/sesion/${d.id}"><span class="pd">${esc((d.day_name || '').slice(0, 3))}</span><div><b>${esc(cleanTitle(d))}</b><small>${ex.length} ejercicio${ex.length === 1 ? '' : 's'}${sets ? ' · ' + sets + ' series' : ''}${reps ? ' · ' + reps + ' reps' : ''}</small></div></a>`; }).join('');
     const qn = readQueue().length;
-    html(`${qn ? `<div class="card queuewarn">⏳ Tienes ${qn} sesión${qn === 1 ? '' : 'es'} guardada${qn === 1 ? '' : 's'} en el móvil pendiente${qn === 1 ? '' : 'es'} de enviar. Se sincronizará sola al recuperar conexión.</div>` : ''}<div class="greet"><div><h2>${sal},<br><span class="nm">${esc(first)}</span> 👋</h2>${sub ? `<p class="sub">${sub}</p>` : ''}</div><blockquote class="q">“${quote()}”</blockquote></div>
+    html(`${qn ? `<div class="card queuewarn">Tienes ${qn} sesión${qn === 1 ? '' : 'es'} guardada${qn === 1 ? '' : 's'} en el móvil pendiente${qn === 1 ? '' : 'es'} de enviar. Se sincronizará sola al recuperar conexión.</div>` : ''}<div class="greet"><div><p class="gsal">${sal},</p><h2>${esc(first)}</h2></div>${st.w ? `<span class="gwk">Semana ${st.w.week_number}</span>` : ''}</div>
      ${st.w ? `${bar}${wk3}<div class="car" id="car">${items.map(x => x.html).join('')}</div><div class="dots" id="dots">${items.map((_, k) => `<i class="${k === 0 ? 'on' : ''}"></i>`).join('')}</div>` : '<div class="card">Tu entrenador aún no ha programado tu semana.</div>'}
      ${volumeCard(vol, st.w, ws)}
      ${st.w ? `<div class="row"><h3>Tus próximas sesiones</h3><a href="#/hist">Ver historial ›</a></div>${ps || '<p class="muted">No tienes sesiones pendientes esta semana. ¡Buen trabajo!</p>'}` : ''}`);
-    applyPhotos(st.w);
     const car = document.getElementById('car'), dots = document.getElementById('dots');
     if (car) {
       const cs = [...car.children], bt = [...document.querySelectorAll('.wdi')], tk = (items.find(x => x.wd === tdi) || items.find(x => !x.done && !x.rest) || items[0])?.key, target = document.getElementById('dc_' + tk) || cs[0];
