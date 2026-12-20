@@ -1,4 +1,4 @@
-const APP_VERSION = 66, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 67, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fd = d => new Date(d).toLocaleDateString('es-ES', { timeZone: tz });
@@ -196,7 +196,7 @@ const applyTheme = k0 => {
   else { ['--d', '--bg', '--card', '--inputbg', '--border', '--m', '--sf', '--sf2', '--bd'].forEach(v => r.removeProperty(v)); delete root.dataset.mode; }
   try { const o = {}; ['--p1', '--p2', '--p3', '--b', '--bg1', '--d', '--bg', '--card', '--inputbg', '--border', '--m', '--sf', '--sf2', '--bd'].forEach(n => { const x = r.getPropertyValue(n); if (x) o[n] = x; }); localStorage.setItem('vm_theme', JSON.stringify({ d: dark, v: o })); } catch (e) { /* sin caché */ }
 };
-const swatchesHtml = cur => { const dark = cur.startsWith('pro_'), reg = dark ? PRO : THEMES; return Object.entries(reg).map(([k, v]) => { const key = dark ? 'pro_' + k : k; return `<button type="button" class="swb ${cur === key ? 'on' : ''}" data-t="${key}" title="Color ${v[0]}" aria-label="Color ${v[0]}" aria-pressed="${cur === key}" style="background:linear-gradient(135deg,${v[1]},${v[3]})"></button>`; }).join(''); };
+const swatchesHtml = cur => { const dark = cur.startsWith('pro_'), reg = dark ? PRO : THEMES; return Object.entries(reg).map(([k, v]) => { const key = dark ? 'pro_' + k : k; return `<button type="button" class="swb ${cur === key ? 'on' : ''}" data-t="${key}" title="Color ${v[0]}" aria-label="Color ${v[0]}" aria-pressed="${cur === key}" style="background:${v[4]}"><span class="swlab" aria-hidden="true">${v[0]}</span></button>`; }).join(''); };
 function ytId(u) { const m = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{11})/); return m ? m[1] : null; }
 function driveId(u) { const m = u.match(/drive\.google\.com\/file\/d\/([\w-]+)/) || u.match(/[?&]id=([\w-]+)/); return m ? m[1] : null; }
 function infoBtn(desc) {

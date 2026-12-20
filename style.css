@@ -1060,3 +1060,25 @@ button.ghost:active,.segtabbtn:active,.wdi:active,nav a:active,.tile:active,.lin
   .rpe label:active span,summary:active,[role="button"]:active,.setrow:active,.srow:active,
   .exhead:active,.histweek:active,.clientTile:active,.catTile:active,.link:active,nav a:active{transform:none}
 }
+
+/* ===== v67 · correcciones tras verificación real ===== */
+/* 1. Cabecera de sesión y logotipos planos, como el resto minimalista */
+.seshead{background:transparent!important;background-image:none!important;color:var(--d);border:0;border-bottom:1px solid var(--bd);border-radius:0;box-shadow:none;padding:8px 2px 14px;margin:4px 0 12px}
+.seshead small{color:var(--m);opacity:1}
+.sesprogrow span:first-child{background:var(--sf);color:var(--d)}
+.sesprog{background:var(--sf2)}
+.sesprog i{background:var(--b)}
+header .logo,.authlogo,.sp-logo{background:var(--b)!important;background-image:none!important;color:#fff;box-shadow:none!important}
+header .logo{border-radius:10px;padding:6px 8px}
+/* 2. Color principal: círculo plano visible + nombre debajo, elegido inequívoco */
+.pfcard .sw{gap:14px 12px}
+.pfcard .swb{width:52px;height:52px;border:2px solid var(--bd);box-shadow:none;position:relative;margin-bottom:20px}
+.pfcard .swb .swlab{position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);font-size:12px;font-weight:600;color:var(--m);white-space:nowrap;pointer-events:none}
+.pfcard .swb.on{border-color:var(--d);box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--d)}
+.pfcard .swb.on .swlab{color:var(--d);font-weight:800}
+/* 3. Día seleccionado: anillo grueso neutro + punto bajo el nombre.
+   Distinto de entreno (azul), descanso/hecho (verde) y HOY (ámbar). */
+.wdi.sel{border-color:var(--d)!important;box-shadow:0 0 0 3px var(--d)!important}
+.wdi.sel small{font-weight:900}
+.wdi.sel small::after{content:'';display:block;width:7px;height:7px;border-radius:50%;background:var(--d);margin:3px auto 0}
+.wdi.td.sel{border-color:#f59e0b!important;box-shadow:0 0 0 3px #f59e0b,0 0 0 6px var(--d)!important}
