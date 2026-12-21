@@ -15,5 +15,5 @@ test('v91 bugs: circuito, modal X, bases, ejercicios',()=>{
  assert.match(css,/\.mod>button\.modx\{[^}]*width:44px;height:44px/);
  assert.match(css,/#app>\.row\{flex-wrap:wrap/);
  assert.match(css,/\.card\.row\.it \.exm b,\.card\.row\.it \.exm \.desc\{color:var\(--oncard\)!important\}/);
- assert.match(app,/APP_VERSION = 93/);
+ assert.match(app,/APP_VERSION = 94/);
 });

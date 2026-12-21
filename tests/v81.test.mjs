@@ -47,7 +47,7 @@ test('botones en ficha y semana, compartir o descargar',()=>{
 });
 
 test('versiones v90 alineadas',()=>{
- assert.match(app,/APP_VERSION = 93/);assert.equal(JSON.parse(read('version.json')).version,93);
- assert.match(read('index.html'),/app\.js\?v=93/);assert.match(read('index.html'),/MY=93/);
- assert.match(read('service-worker.js'),/vm-v93/);
+ assert.match(app,/APP_VERSION = 94/);assert.equal(JSON.parse(read('version.json')).version,94);
+ assert.match(read('index.html'),/app\.js\?v=94/);assert.match(read('index.html'),/MY=94/);
+ assert.match(read('service-worker.js'),/vm-v94/);
 });

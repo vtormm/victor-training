@@ -1888,7 +1888,7 @@ nav .navind{background:color-mix(in srgb,var(--p2) 42%,var(--chrome))!important;
 .card b,.card strong,.tile b,.segcard b,.histcard b,.clientcard b,.paycard b,.basecard b{color:var(--oncard)!important}
 .card small,.tile small,.segcard small,.histcard small,.clientcard small,.paycard small,.basecard small,
 .card .muted,.tile .muted,.segcard .muted,.histcard .muted,.paycard .muted,.paysummary .muted{color:var(--mutedcard)!important;opacity:1!important}
-.card .btn,.card button:not(.ghost):not(.segtabbtn):not(.prevuse):not(.actbtn):not(.vbtn):not(.stepb):not(.vtoggle):not(.mgchip):not(.fmtbtn):not(.vlnk):not(.ibtn):not(.linkbtn):not(.modx):not(.chip):not(.vchip):not(.emob):not(.swb):not(.rtl){color:var(--onpage)!important}
+.card .btn,.card button:not(.ghost):not(.segtabbtn):not(.prevuse):not(.actbtn):not(.vbtn):not(.stepb):not(.vtoggle):not(.mgchip):not(.fmtbtn):not(.vlnk):not(.ibtn):not(.linkbtn):not(.modx):not(.chip):not(.vchip):not(.emob):not(.swb):not(.rtl):not([data-fmt]):not(.dmenubtn){color:var(--onpage)!important}
 .seghead b,.segmetrics b,.segtiles .tile b{color:var(--oncard)!important}
 .seghead small,.segmetrics small,.segtiles .tile small{color:var(--mutedcard)!important}
 .segmetrics>span,.segtiles .tile{background:var(--inset)!important;color:var(--oncard)!important}
@@ -2068,3 +2068,49 @@ details.card.it .exsum small{color:var(--mutedcard)!important}
 .card .seswrap button.prevuse,.seswrap.list .setedit button.prevuse{background:var(--inset)!important;color:var(--accent-text)!important;border:1px solid var(--linecard)!important}
 
 .card button.vlnk,.card a.vlnk{color:var(--mutedcard)!important}
+
+/* ===== v94 local · revisión completa: contraste y filas rotas =====
+   Hallado entrando en todas las ventanas: texto secundario oscuro sobre
+   el fondo fuerte, hero de cliente oscuro sobre el fondo, avatar con
+   botón ovalado, chip de semana y días de la tira blancos sobre claro,
+   dosis del ejercicio en vertical al programar y «Lista» invisible. */
+/* Secundario directo sobre el fondo de página: tono claro del tema */
+.wkline .muted,.silhint,.exsub,#app>p.muted,.exsearch{color:var(--mutedpage)!important;opacity:1!important}
+.exsearch input{color:var(--oncard)}
+/* Hero de cliente (entrenador): sobre el fondo, no tarjeta */
+#app>.hero.pf{background:transparent!important;color:var(--onpage)!important;border:0!important;box-shadow:none!important;padding:14px 2px 18px}
+#app>.hero.pf h2{color:var(--onpage)!important}
+#app>.hero.pf small{color:var(--mutedpage)!important;opacity:1!important}
+#app>.hero.pf .av{background:var(--surface)!important}
+.avedit{width:30px!important;height:30px!important;min-width:30px;min-height:30px;aspect-ratio:1;border-radius:50%!important;padding:0!important;background:var(--surface)!important;border:1.5px solid var(--themelin)!important;font-size:13px;line-height:1}
+/* Chip de semana elegida y tira de días: según su fondo real */
+.wp.on{background:var(--accent-fill)!important;color:var(--onpage)!important;border:1.5px solid var(--accent-fill)}
+.wp:not(.on){background:var(--surface)!important;color:var(--oncard)!important;border:1.5px solid var(--themelin)}
+.wf{background:var(--surface)!important;color:var(--oncard)!important;border:1.5px solid var(--themelin)!important}
+.wf small{color:var(--mutedcard)!important;opacity:1!important}
+.wf b{color:var(--oncard)!important}
+.wf.tr{background:var(--accent-fill)!important;color:var(--onpage)!important;border-color:var(--accent-fill)!important}
+.wf.tr small,.wf.tr b{color:var(--onpage)!important;opacity:.92}
+.wf.td{box-shadow:0 0 0 2px var(--p3) inset!important}
+/* Programar: dosis legible en una línea, acciones sin aplastar el texto */
+.dcard .exd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.dcard .exd small{flex:1 1 150px;min-width:0;color:var(--mutedcard)!important;font-size:14px;line-height:1.4;overflow-wrap:normal;word-break:normal}
+.dcard .ex .acts{flex:0 0 auto;margin-left:auto}
+.dcard .ex .acts button{width:auto!important;min-width:44px;min-height:48px;margin:0;padding:8px 12px;background:var(--inset)!important;color:var(--oncard)!important;border:1px solid var(--linecard)!important;border-radius:12px;font-weight:700}
+.dcard .exn b{color:var(--oncard)!important}
+.dcard .dtitle b{color:var(--oncard)!important}.dcard .dtitle span{color:var(--mutedcard)!important}
+/* Editor de ejercicios: B/I/Lista legibles también dentro de tarjeta */
+.card .fmtbar button.fmtbtn{background:var(--inset)!important;color:var(--oncard)!important;border:1px solid var(--linecard)!important;font-weight:800}
+.card .fmtbar button.fmtbtn *{color:var(--oncard)!important}
+/* Gráfico: etiquetas del eje con tono de tarjeta */
+.chart text{fill:var(--mutedcard)}
+.chart .chartlab{fill:var(--oncard)}
+.card .fmtbar>button{background:var(--inset)!important;color:var(--oncard)!important;border:1px solid var(--linecard)!important;font-weight:800}
+.card .fmtbar>button *{color:var(--oncard)!important}
+.dmenu-list{background:var(--surface)!important;border:1.5px solid var(--themelin)!important}
+.dmenu-list button{background:transparent!important;color:var(--oncard)!important;box-shadow:none!important}
+.dmenu-list button.danger{color:#dc2626!important}
+#app>.hero.pf .av{background:var(--surface)}
+.card .fmtbar>button[data-fmt]{background:var(--inset)!important;color:var(--oncard)!important;border:1px solid var(--linecard)!important}
+.card .dmenu-list>button[data-a]{background:transparent!important;color:var(--oncard)!important}
+.card .dmenu-list>button[data-a].danger{color:#dc2626!important}
