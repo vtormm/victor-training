@@ -2166,3 +2166,6 @@ details.card.it .exsum small{color:var(--mutedcard)!important}
 .dcard .ex .acts button{min-width:36px;width:36px}
 .dcard .ex .acts button[data-a="ed"]{width:auto;padding:0 11px}
 @media (max-width:380px){.dcard .exd{flex-wrap:wrap}}
+
+/* v96 tanda2 */
+.goalgrid{display:grid;gap:12px;margin:0 0 18px}.goalcard{padding:18px;display:grid;gap:8px}.goalcard b{font-size:19px}.goalcard p{margin:0}.goalcard small{color:var(--oncard2,var(--m))}.goalcard button{margin:4px 0 0;min-height:48px}.clientalerts a{color:inherit;font-weight:700;text-decoration:none}

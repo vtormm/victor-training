@@ -1,4 +1,4 @@
-const APP_VERSION = 95, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 96, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -1268,14 +1268,22 @@ const T = {
       ok(sb.from('profiles').select('id,nombre,apellidos,email,client_color,client_emoji').eq('trainer_id', me.id).order('nombre')),
       ok(sb.from('workout_weeks').select('id,client_id,week_number,week_start,workout_days(id,day_name,title,day_order)')),
       allRows(() => sb.from('workout_sessions').select('client_id,workout_day_id,completed_at,rpe,workout_days(day_name,title)').eq('completed', true).order('completed_at', { ascending: false }))]);
-    const alerts = cl.map(c => { const cws = ws.filter(w => w.client_id === c.id), my = ses.filter(x => x.client_id === c.id);
+    let payRows=[]; try { payRows = await allRows(() => sb.from('trainer_payments').select('*').eq('trainer_id', me.id).eq('month', today().slice(0,7)+'-01')); }
+    catch(e) { try { payRows = JSON.parse(localStorage.getItem('vm_payments_'+me.id)||'[]').filter(r=>r.month===today().slice(0,7)+'-01'); } catch(er) {} }
+    const nextMon = dAdd(monday(today()), 7);
+    const alerts = cl.flatMap(c => { const cws = ws.filter(w => w.client_id === c.id), my = ses.filter(x => x.client_id === c.id), out=[];
       const wk = cws.find(w => String(w.week_start).slice(0, 10) <= today() && today() <= dAdd(String(w.week_start).slice(0, 10), 6));
       const cp = v74Compliance(wk, my, today());
-      return !wk ? `${displayName(c)}: sin semana programada` : cp.missed ? `${displayName(c)}: ${cp.missed} sesión(es) perdida(s)` : ''; }).filter(Boolean);
+      if (!wk) out.push({t:`${displayName(c)}: sin semana programada`,href:'#/c/'+c.id+'/prog'});
+      else if (cp.missed) out.push({t:`${displayName(c)}: ${cp.missed} sesión(es) perdida(s)`,href:'#/c/'+c.id+'/prog'});
+      if (wk && !cws.some(w=>String(w.week_start).slice(0,10)===nextMon)) out.push({t:`${displayName(c)}: sin semana para el lunes que viene`,href:'#/c/'+c.id+'/prog'});
+      const pr = payRows.find(r=>r.client_id===c.id);
+      if (pr && payStatus((+pr.expected_cents||0)/100,(+pr.paid_cents||0)/100,pr.due_date,today())==='Vencido') out.push({t:`${displayName(c)}: pago vencido`,href:'#/pagos'});
+      return out; });
     html(`<h2>Hola, ${esc(me.nombre)}</h2>
      ${secHead('Clientes','Programar para crear su semana. Ver perfil para contacto, pago y datos.')}
      <div class="clienttools"><button id="inv">+ Invitar cliente</button><a class="btn ghost" href="#/seg">Resumen semanal</a></div>
-     ${alerts.length ? `<details class="card clientalerts"><summary>⚠ Necesitan un toque (${alerts.length})</summary>${alerts.map(a => `<p>${esc(a)}</p>`).join('')}</details>` : ''}
+     ${alerts.length ? `<details class="card clientalerts" open><summary>⚠ Pendiente hoy (${alerts.length})</summary>${alerts.map(a => `<p><a href="${a.href}">${esc(a.t)} ›</a></p>`).join('')}</details>` : ''}
      <div class="clientlist">
      ${cl.map(c => {
        const cws = ws.filter(w => w.client_id === c.id), my = ses.filter(s => s.client_id === c.id), st = stat(cws, my), ad = adherence(cws, my);
@@ -1464,14 +1472,26 @@ const T = {
         }
         if (a === 'dup') {
           const src = find(did);
-          const m2 = modal(`<h3>Duplicar "${esc(src.day_name)} — ${esc(src.title)}"</h3><form id="dupf"><select name="n">${['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].map(x2 => `<option ${x2 === src.day_name ? 'selected' : ''}>${x2}</option>`).join('')}</select><button>Duplicar</button></form>`);
+          const clients = await ok(sb.from('profiles').select('id,nombre,apellidos').eq('trainer_id', me.id).order('nombre'));
+          const m2 = modal(`<h3>Duplicar "${esc(src.day_name)} — ${esc(cleanTitle(src))}"</h3><form id="dupf">
+           <label class="flab">Cliente destino<select name="dst">${clients.map(c=>`<option value="${c.id}" ${c.id===w.client_id?'selected':''}>${esc(c.nombre+' '+c.apellidos)}${c.id===w.client_id?' (este cliente)':''}</option>`).join('')}</select></label>
+           <label class="flab">Semana destino (lunes)<input name="start" type="date" required value="${String(w.week_start).slice(0,10)}"></label>
+           <label class="flab">Día<select name="n">${['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'].map(x2=>`<option ${x2===src.day_name?'selected':''}>${x2}</option>`).join('')}</select></label>
+           <p class="muted">Si esa semana no existe en el cliente destino, se crea. No se pisa ningún día existente.</p>
+           <button>Duplicar día</button></form>`);
           m2.querySelector('#dupf').onsubmit = async ev => {
-            ev.preventDefault(); const dn2 = new FormData(ev.target).get('n'); if (days.some(x => x.day_name === dn2) && !confirm('Ya hay un día de ' + dn2 + ' en esta semana. ¿Crear otro igualmente?')) { unlockForm(ev.target); return; }
+            ev.preventDefault(); const f=new FormData(ev.target), dst=f.get('dst'), start=monday(f.get('start')), dn2=f.get('n');
             try {
-              const nd = await ok(sb.from('workout_days').insert({ week_id: id, day_name: dn2, title: src.title, day_order: Math.max(0, ...days.map(x => x.day_order)) + 1 }).select().single());
-              if (src.workout_exercises.length) await ok(sb.from('workout_exercises').insert(src.workout_exercises.map(x2 => ({ workout_day_id: nd.id, exercise_id: x2.exercise_id, exercise_order: x2.exercise_order, sets: x2.sets, reps_min: x2.reps_min, reps_max: x2.reps_max, rir_min: x2.rir_min, rir_max: x2.rir_max, trainer_notes: x2.trainer_notes, track_mode: x2.track_mode, duration_target: x2.duration_target, variant: x2.variant }))));
-              m2.remove(); toast('Día duplicado'); route();
-            } catch (er) { console.error(er); unlockForm(ev.target); toast('No se ha podido duplicar el día.'); }
+              let tw = (await ok(sb.from('workout_weeks').select('id,week_number,workout_days(id,day_name,day_order)').eq('client_id',dst))).find(x=>String(x.week_start||'').slice(0,10)===start);
+              // week_start may not be in select above in some mocks; refetch full if needed
+              if (!tw) { const all = await ok(sb.from('workout_weeks').select('id,week_number,week_start,workout_days(id,day_name,day_order)').eq('client_id',dst)); tw = all.find(x=>String(x.week_start).slice(0,10)===start);
+                if (!tw) tw = await ok(sb.from('workout_weeks').insert({client_id:dst,week_number:Math.max(0,...all.map(x=>x.week_number))+1,week_start:start}).select().single()); }
+              const existing = tw.workout_days||[];
+              if (existing.some(x=>x.day_name===dn2) && !confirm('Ya hay un día de '+dn2+' en esa semana destino. ¿Crear otro igualmente?')) { unlockForm(ev.target); return; }
+              const nd = await ok(sb.from('workout_days').insert({ week_id: tw.id, day_name: dn2, title: src.title, day_order: Math.max(0,...existing.map(x=>x.day_order||0))+1 }).select().single());
+              if (src.workout_exercises.length) await ok(sb.from('workout_exercises').insert(src.workout_exercises.map(x2=>({workout_day_id:nd.id,exercise_id:x2.exercise_id,exercise_order:x2.exercise_order,sets:x2.sets,reps_min:x2.reps_min,reps_max:x2.reps_max,rir_min:x2.rir_min,rir_max:x2.rir_max,trainer_notes:x2.trainer_notes,track_mode:x2.track_mode,duration_target:x2.duration_target,variant:x2.variant,target_weight:x2.target_weight??null}))));
+              m2.remove(); toast('Día duplicado'); if (tw.id===id) route(); else location.hash='#/w/'+tw.id;
+            } catch(er){ console.error(er); unlockForm(ev.target); toast('No se ha podido duplicar el día.'); }
           };
           return;
         }
@@ -1629,9 +1649,45 @@ const T = {
     };
   },
   async bases() {
-    const L = await ok(sb.from('session_templates').select('id,name,template_exercises(id)').order('name'));
+    const [L, lib, clients] = await Promise.all([
+      ok(sb.from('session_templates').select('id,name,template_exercises(id)').order('name')),
+      ok(sb.from('exercises').select('id,name,category,muscle_group').order('name')),
+      ok(sb.from('profiles').select('id,nombre,apellidos').eq('trainer_id', me.id).order('nombre'))]);
+    const GOALS = [
+      {id:'grasa',name:'Pérdida de grasa',desc:'3 días · cuerpo completo + cardio suave. Ajusta cargas y material a cada cliente.',days:[
+        ['Lunes','Cuerpo completo A',[['Sentadilla goblet',3,10,12,2],['Press banca',3,8,10,2],['Jalón al pecho',3,10,12,2],['Bicicleta estática',1,0,0,3]]],
+        ['Miércoles','Cuerpo completo B',[['Peso muerto rumano',3,8,10,2],['Press inclinado',3,8,10,2],['Remo bilateral',3,10,12,2],['Plancha',3,0,0,2]]],
+        ['Viernes','Cuerpo completo C',[['Prensa de piernas',3,10,12,2],['Flexiones',3,8,15,2],['Remo unilateral',3,10,12,2],['Hip thrust',3,10,12,2]]]]},
+      {id:'fuerza',name:'Fuerza',desc:'3 días · básicos pesados, pocas reps y RIR bajo. Solo con técnica segura.',days:[
+        ['Lunes','Sentadilla y empuje',[['Sentadilla goblet',4,5,6,1],['Press banca',4,5,6,1],['Remo bilateral',3,6,8,2]]],
+        ['Miércoles','Peso muerto y tirón',[['Peso muerto rumano',4,5,6,1],['Jalón al pecho',4,6,8,1],['Press inclinado',3,6,8,2]]],
+        ['Viernes','Pierna y torso',[['Prensa de piernas',4,6,8,1],['Hip thrust',3,6,8,2],['Fondos en paralelas',3,6,10,2]]]]},
+      {id:'vuelta',name:'Vuelta tras pausa',desc:'2 días suaves · RIR alto, sin llegar al fallo. Sube poco a poco.',days:[
+        ['Lunes','Vuelta suave A',[['Sentadilla goblet',2,8,10,4],['Press banca',2,8,10,4],['Jalón al pecho',2,10,12,4]]],
+        ['Jueves','Vuelta suave B',[['Peso muerto rumano',2,8,10,4],['Flexiones',2,6,10,4],['Remo unilateral',2,10,12,4],['Plancha',2,0,0,3]]]]}];
     html(`<div class="row"><h2>Sesiones base</h2><button id="nb">+ Nueva</button></div><p class="muted">Plantillas para crear días rápido con “+ Día”. Al crear un día desde una, se copia: puedes cambiar series, reps y RIR de ese cliente sin tocar la base.</p>
+     ${secHead('Plantillas por objetivo','Una semana de partida en un toque. Después ajustas ejercicios, cargas y material a cada cliente.')}
+     <div class="goalgrid">${GOALS.map(g=>`<article class="card goalcard"><b>${g.name}</b><p class="muted">${g.desc}</p><small>${g.days.map(d=>d[0]).join(' · ')}</small><button data-goal="${g.id}">Aplicar a un cliente</button></article>`).join('')}</div>
      ${secHead('Tus sesiones base','Toca una para ver o cambiar sus ejercicios.')}<div class="baselist">${L.map(t => `<a class="card link basecard" href="#/base/${t.id}"><span><b>${esc(t.name)}</b><small>${t.template_exercises.length} ejercicio${t.template_exercises.length===1?'':'s'}</small></span><span class="segchev">›</span></a>`).join('')}</div> || '<p class="muted">Aún no tienes sesiones base. Crea una con “+ Nueva” o desde un día con “Guardar como sesión base”.</p>'}`);
+    $app.querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{
+      const g=GOALS.find(x=>x.id===b.dataset.goal), byName=Object.fromEntries(lib.map(e=>[normTxt(e.name),e]));
+      const missing=[...new Set(g.days.flatMap(d=>d[2].map(x=>x[0]).filter(n=>!byName[normTxt(n)])))];
+      const m=modal(`<form id="goalf"><h3>${g.name}</h3><p class="muted">${g.desc}</p>
+       <label class="flab">Cliente<select name="dst">${clients.map(c=>`<option value="${c.id}">${esc(c.nombre+' '+c.apellidos)}</option>`).join('')}</select></label>
+       <label class="flab">Empieza el lunes<input name="start" type="date" required value="${dAdd(monday(today()),7)}"></label>
+       <p class="muted">${g.days.map(d=>`<b>${d[0]}</b> · ${d[1]}: ${d[2].map(x=>esc(x[0])).join(', ')}`).join('<br>')}</p>
+       ${missing.length?`<p class="err">No están en tu biblioteca y se saltarán: ${missing.map(esc).join(', ')}.</p>`:''}
+       <p class="err" id="goale"></p><button>Crear semana</button></form>`);
+      m.querySelector('#goalf').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target),start=monday(f.get('start')),dst=f.get('dst');
+        try{const all=await ok(sb.from('workout_weeks').select('id,week_number,week_start').eq('client_id',dst));
+          if(all.some(w=>String(w.week_start).slice(0,10)===start)){m.querySelector('#goale').textContent='Ese cliente ya tiene una semana que empieza ese lunes. Elige otra fecha.';unlockForm(ev.target);return}
+          const nw=await ok(sb.from('workout_weeks').insert({client_id:dst,week_number:Math.max(0,...all.map(w=>w.week_number))+1,week_start:start}).select().single());
+          let order=0; for(const [dayName,title,exs] of g.days){const nd=await ok(sb.from('workout_days').insert({week_id:nw.id,day_name:dayName,title,day_order:++order}).select().single());
+            const rows=exs.map(([n,sets,r1,r2,rir],i)=>{const e=byName[normTxt(n)];return e?{workout_day_id:nd.id,exercise_id:e.id,exercise_order:i+1,sets,reps_min:r1||8,reps_max:r2||12,rir_min:rir,rir_max:rir+1,track_mode:r1?'reps':'time',duration_target:r1?null:30,variant:null,trainer_notes:' [[VM-REST:90]]'}:null}).filter(Boolean);
+            if(rows.length)await ok(sb.from('workout_exercises').insert(rows));}
+          m.remove();toast('Semana creada desde plantilla');location.hash='#/w/'+nw.id;
+        }catch(er){console.error(er);unlockForm(ev.target);m.querySelector('#goale').textContent='No se ha podido crear la semana.'}};
+    });
     document.getElementById('nb').onclick = async () => {
       const nm = prompt('Nombre de la sesión base (ej. Pierna A)'); if (!nm || !nm.trim()) return;
       try { const t = await ok(sb.from('session_templates').insert({ trainer_id: me.id, name: nm.trim() }).select().single()); location.hash = '#/base/' + t.id; } catch (e) { console.error(e); toast('No se ha podido crear (¿nombre repetido?).'); }
