@@ -41,13 +41,13 @@ test('circuito: duración, material y fácil/difícil', () => {
 });
 test('versiones alineadas (v91)', () => {
   const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-  assert.match(src, /APP_VERSION = 91/);
-  assert.equal(JSON.parse(read('version.json')).version,91);
-  assert.match(read('index.html'), /app\.js\?v=91/);
-  assert.match(read('index.html'), /style.css\?v=91/);
-  assert.match(read('index.html'), /MY=91/);
-  assert.match(read('service-worker.js'), /vm-v91/);
-  assert.match(read('service-worker.js'), /app\.js\?v=91/);
+  assert.match(src, /APP_VERSION = 92/);
+  assert.equal(JSON.parse(read('version.json')).version,92);
+  assert.match(read('index.html'), /app\.js\?v=92/);
+  assert.match(read('index.html'), /style.css\?v=92/);
+  assert.match(read('index.html'), /MY=92/);
+  assert.match(read('service-worker.js'), /vm-v92/);
+  assert.match(read('service-worker.js'), /app\.js\?v=92/);
 });
 test('sin teléfono personal en el repo', () => {
   const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');

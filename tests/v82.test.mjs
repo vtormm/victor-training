@@ -23,7 +23,7 @@ test('al guardar se repliega y reconoce fallback local',()=>{
 });
 
 test('versiones v90 alineadas',()=>{
- assert.match(app,/APP_VERSION = 91/);assert.equal(JSON.parse(read('version.json')).version,91);
- assert.match(read('index.html'),/app\.js\?v=91/);assert.match(read('index.html'),/MY=91/);
- assert.match(read('service-worker.js'),/vm-v91/);
+ assert.match(app,/APP_VERSION = 92/);assert.equal(JSON.parse(read('version.json')).version,92);
+ assert.match(read('index.html'),/app\.js\?v=92/);assert.match(read('index.html'),/MY=92/);
+ assert.match(read('service-worker.js'),/vm-v92/);
 });

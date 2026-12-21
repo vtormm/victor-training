@@ -2032,3 +2032,11 @@ details.card.it .exsum small{color:var(--mutedcard)!important}
 .seswrap.list .setedit .doneb{min-height:58px}
 .card.row.it{display:flex!important;gap:12px;align-items:flex-start}
 .card.row.it .vlnk{background:var(--inset)!important;color:var(--oncard)!important;border:1px solid var(--linecard);border-radius:999px;padding:8px 14px;min-height:44px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:700;font-size:13.5px}
+
+/* ===== v92 · contraste menor: editor Ejercicios y selector Perfil ===== */
+.fmtbar button{background:var(--inset)!important;color:var(--oncard)!important;border:1px solid var(--linecard)!important;font-weight:800}
+.fmtbar button b,.fmtbar button i{color:var(--oncard)!important}
+.fmtbar small{color:var(--mutedcard)!important}
+.pfcard .segtab{background:var(--inset)!important;border:1.5px solid var(--linecard)!important}
+.pfcard .segtabbtn{color:var(--oncard)!important;background:transparent!important;font-weight:800}
+.pfcard .segtabbtn.on{background:var(--accent-fill)!important;color:var(--onpage)!important;border-color:var(--accent-fill)!important}
