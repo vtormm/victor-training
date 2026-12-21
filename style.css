@@ -1786,3 +1786,42 @@ a.card.segcard{display:block;margin:0;padding:18px;border-radius:18px;text-decor
 .tag.pay-pagado{background:#dcfce7!important;color:#14532d!important}.tag.pay-parcial{background:#fef3c7!important;color:#92400e!important}.tag.pay-vencido{background:#fee2e2!important;color:#991b1b!important}.tag.pay-pendiente{background:#dbeafe!important;color:#1e40af!important}
 @media(max-width:380px){.seswrap.list .setactions{grid-template-columns:1fr 1fr}.seswrap.list .setactions>*:last-child{grid-column:1/-1}.seswrap.list .setsummary{gap:8px;padding-inline:12px}}
 @media(max-width:360px){.sumbadge{display:none!important}.paytiles b,.payamounts b{white-space:normal;overflow-wrap:anywhere}}
+
+/* ===== v88 preview · fondo fuerte del tema + tarjetas claras flotantes ===== */
+:root{--page:color-mix(in srgb,var(--p1) 55%,var(--p2));--surface:var(--bg1);--inset:color-mix(in srgb,var(--bg1) 55%,#fff);--onpage:#fff;--mutedpage:color-mix(in srgb,#fff 88%,var(--p1));--linecard:color-mix(in srgb,var(--b) 42%,var(--bg1));--themelin:color-mix(in srgb,var(--b) 58%,#fff);--accent-fill:var(--b);--accent-text:color-mix(in srgb,var(--b) 78%,var(--p1))}
+:root[data-mode="dark"]{--page:var(--p1);--surface:color-mix(in srgb,var(--p2) 38%,#101010);--inset:color-mix(in srgb,var(--p2) 22%,#101010);--onpage:#fff;--mutedpage:#c7ccd4;--linecard:color-mix(in srgb,var(--p3) 45%,var(--surface));--themelin:var(--linecard);--accent-fill:var(--p2);--accent-text:var(--p3);--m:#c7ccd4}
+body{background:var(--page)!important;color:var(--onpage)}
+.card,.tile,.ccard,.excard,.dcard,.endcard,.mod,.pflist>.card,.clientfile,.clientcard,.segcard,.paycard,.basecard,.histcard,details.grp,.bodywrap{background:var(--surface)!important;color:var(--d);border:1.5px solid var(--themelin)!important;border-radius:18px!important;box-shadow:0 10px 24px #0003!important}
+.bodywrap{padding:14px}
+input,select,textarea{background:var(--inputbg);color:var(--d);border-color:var(--linecard)}
+:root[data-mode="dark"] input,:root[data-mode="dark"] select,:root[data-mode="dark"] textarea{background:var(--inset)}
+button,.btn{background:var(--accent-fill);color:#fff}
+button.ghost,.btn.ghost,.chip,.tag,.wp,.vbtn,.emob{background:var(--inset)!important;color:var(--d)}
+header#top{background:transparent!important;color:var(--onpage)}header .logo{background:var(--surface);color:var(--p1)}header .hp{border-color:#ffffff66;color:var(--onpage)}
+nav{background:var(--surface)!important;border-top:1.5px solid var(--themelin)}nav a{color:var(--m)}nav a.on{color:var(--accent-text)}nav .navind{background:color-mix(in srgb,var(--b) 18%,var(--surface))}
+.sechead{border-top-color:var(--surface)}.sechead h3{color:var(--onpage)}.sechead h3::before{background:var(--surface)}.sechead p{color:var(--mutedpage)}
+.greet,.histtitle,.seshead,.histweek,.pfversion,.auth h1{color:var(--onpage)}.greet .muted,.histsub,.seshead small,.auth .muted,.wleg{color:var(--mutedpage)}
+.backlink{color:var(--onpage)!important}
+.wdi .wc{box-shadow:0 0 0 2px #ffffffa6}.wdi .whoy{color:#fff}.wdi small{color:var(--mutedpage)}.wdi.sel .wc{outline:3px solid #fff;outline-offset:2px}
+.segmetrics>span,.payamounts>span,.exstats>div,.wf,.lv2 .lvb{background:var(--inset)!important;border-color:var(--linecard)!important}
+.clienttabs{background:var(--surface);border-color:var(--themelin)}.clienttabs a.on{background:var(--accent-fill)}
+.finishbar,.restbar{background:var(--surface)!important;color:var(--d);border:1.5px solid var(--themelin)}
+#splash{background:var(--page)!important}.sp-tag{color:var(--mutedpage)!important}
+.segtabbtn.on{color:var(--surface)}.toast{background:var(--surface);color:var(--d)}
+
+/* ===== pase nocturno 2 · CTA hoy, buscador ejercicios, deshacer ===== */
+.todaycta{display:flex;flex-direction:column;gap:6px;padding:18px;margin:0 0 14px}
+.todaycta b{font-size:19px}.todaycta span{color:var(--m)}
+.todaycta .btn{min-height:56px;display:flex;align-items:center;justify-content:center;border-radius:14px;font-size:17px;margin-top:6px}
+.exsearch{margin:14px 0 4px}.exsearch input{min-height:52px;font-size:16px}
+.toast{display:flex;align-items:center;gap:14px}
+.toastact{width:auto;min-height:44px;margin:0;padding:8px 16px;border-radius:999px;font-weight:800}
+
+/* ===== pase nocturno 3 · circuito con ayuda/atrás, cargas en seguimiento ===== */
+.circuit .chelp button{min-height:48px}
+.loadcard{padding:6px 16px}
+.loadrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--linecard,var(--bd))}
+.loadrow:last-child{border-bottom:0}
+.loadrow span{display:flex;flex-direction:column;min-width:0}
+.loadrow small{color:var(--m)}
+.loadrow>b{white-space:nowrap}
