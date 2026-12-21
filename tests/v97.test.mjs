@@ -1,0 +1,10 @@
+import assert from 'node:assert';import fs from 'node:fs';
+const js=fs.readFileSync('app.js','utf8'),css=fs.readFileSync('style.css','utf8');
+assert.match(js,/APP_VERSION = 97/);
+assert.doesNotMatch(js,/todaycta|todayCta|Entrenar hoy<\/a>/);
+assert.match(js,/Cómo hacerlo sin vídeo/);assert.match(js,/Sin vídeo todavía/);
+assert.match(js,/Lo que has hecho/);assert.match(js,/Mañana toca/);
+assert.equal((js.match(/class="btn[^"]*wabtn"/g)||[]).length,5);
+assert.match(css,/a\.btn\.wabtn\{[^}]*background:var\(--accent-fill/);
+assert.match(css,/a\.btn\.wabtn\{[^}]*color:#fff!important/);
+assert.match(css,/\.waic svg/);assert.match(css,/\.finsum/);console.log('v97 ok');

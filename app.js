@@ -1,4 +1,4 @@
-const APP_VERSION = 96, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 97, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -291,12 +291,17 @@ const applyTheme = k0 => {
 const swatchesHtml = cur => { const dark = cur.startsWith('pro_'), reg = dark ? PRO : THEMES; return Object.entries(reg).map(([k, v]) => { const key = dark ? 'pro_' + k : k; return `<button type="button" class="swb ${cur === key ? 'on' : ''}" data-t="${key}" title="Color ${v[0]}" aria-label="Color ${v[0]}" aria-pressed="${cur === key}" style="background:${v[4]}"><span class="swlab" aria-hidden="true">${v[0]}</span></button>`; }).join(''); };
 function ytId(u) { const m = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{11})/); return m ? m[1] : null; }
 function driveId(u) { const m = u.match(/drive\.google\.com\/file\/d\/([\w-]+)/) || u.match(/[?&]id=([\w-]+)/); return m ? m[1] : null; }
-function infoBtn(desc) {
-  desc = cleanDesc(desc); if (!desc) return '';
-  return `<button type="button" class="ibtn" data-info="${esc(desc)}" title="Información del ejercicio" aria-label="Información del ejercicio"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button>`;
+const infoText = (name, desc, video, muscle) => {
+  const d = cleanDesc(desc), head = muscle ? `**Trabaja:** ${muscle}\n\n` : '';
+  if (d) return head + d + (safeUrl(video) ? '' : '\n\n**Sin vídeo todavía**\n- Empieza con poco peso o la versión más fácil.\n- Haz el movimiento despacio y controlado.\n- Para si notas dolor, no solo esfuerzo.\n- Si no lo tienes claro, pregunta a Víctor por WhatsApp antes de cargar más.');
+  return head + '**Cómo hacerlo sin vídeo**\n1. Colócate cómodo y con el material a mano.\n2. Empieza con poco peso o la versión más fácil.\n3. Haz el movimiento despacio, sin tirones, y respira al esfuerzo.\n4. Para si notas dolor, no solo esfuerzo.\n5. Si no lo tienes claro, pregunta a Víctor por WhatsApp antes de cargar más.';
+};
+const infoAttrs = (name, desc, video, muscle) => `data-name="${esc(name || 'Información')}" data-info="${esc(infoText(name, desc, video, muscle))}"`;
+function infoBtn(desc, name, video, muscle) {
+  return `<button type="button" class="ibtn" ${infoAttrs(name, desc, video, muscle)} title="Información del ejercicio" aria-label="Información del ejercicio"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button>`;
 }
 function lastBtn(exId, sid) { return exId ? `<button type="button" class="ibtn" data-last="${esc(exId)}" data-sid="${esc(sid || '')}" title="Última vez" aria-label="Última vez"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>` : ''; }
-function iconRow(desc, url, exId, sid) { const a = infoBtn(desc), b = videoIconBtn(url), c = lastBtn(exId, sid); return (a || b || c) ? `<span class="iconrow">${a}${b}${c}</span>` : ''; }
+function iconRow(desc, url, exId, sid, name, muscle) { const a = infoBtn(desc, name, url, muscle), b = videoIconBtn(url), c = lastBtn(exId, sid); return (a || b || c) ? `<span class="iconrow">${a}${b}${c}</span>` : ''; }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-last]'); if (!b) return;
   const m = modal('<h3>Última vez</h3><p class="muted">Buscando…</p>', 'center'), card = m.querySelector('.mod');
@@ -570,6 +575,7 @@ window.addEventListener('hashchange', route);
 // ---------- COMPARTIDAS ----------
 const TIC = { home: '<path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', dumb: '<path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/>', book: '<path d="M4 19V5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h13"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>' };
 const tIc = k => `<span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">${TIC[k]}</svg></span>`;
+const WA_IC = '<span class="waic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/></svg></span>';
 const RPEBAR = '<div class="rpebar"></div><div class="rpel"><span>1 · muy fácil</span><span>10 · máximo</span></div>';
 
 /* ---------- v74 · COPIAR/MESOCICLO, CUMPLIMIENTO, CHECK-IN, COMENTARIOS,
@@ -1090,7 +1096,7 @@ async function perfil() {
     if (!document.body.contains(cb)) return;
     const intl = phone.length === 9 ? '34' + phone : phone;
     cb.innerHTML = phone
-      ? `<a class="btn pfbtn" href="https://wa.me/${intl}" target="_blank" rel="noopener">Escribir por WhatsApp</a><a class="btn ghost pfbtn" href="tel:+${intl}">Llamar</a>`
+      ? `<a class="btn pfbtn wabtn" href="https://wa.me/${intl}" target="_blank" rel="noopener">${WA_IC}Escribir por WhatsApp</a><a class="btn ghost pfbtn" href="tel:+${intl}">Llamar</a>`
       : email ? `<a class="btn pfbtn" href="mailto:${esc(email)}">Escribir un email</a>`
       : '<p class="muted">Víctor aún no ha publicado su contacto en la app. Escríbele por donde habléis normalmente.</p>';
   })();
@@ -1130,10 +1136,10 @@ async function ver(h) {
   (async () => { /* WhatsApp enlazado sin teléfono en el código */
     const wa = document.getElementById('cmtwa'); if (!wa) return;
     const txt = encodeURIComponent('Hola, sobre mi sesión del ' + (s.completed_at ? fd(s.completed_at) : '') + ' (' + cleanTitle(s.workout_days) + '): ');
-    if (me.role === 'TRAINER') { wa.innerHTML = `<a class="btn ghost v74btn" href="https://api.whatsapp.com/send?text=${txt}" target="_blank" rel="noopener">Responder por WhatsApp</a>`; return; }
+    if (me.role === 'TRAINER') { wa.innerHTML = `<a class="btn v74btn wabtn" href="https://api.whatsapp.com/send?text=${txt}" target="_blank" rel="noopener">${WA_IC}Responder por WhatsApp</a>`; return; }
     let phone = CONTACT_PHONE;
     try { const r = await sb.rpc('get_trainer_contact'); if (!r.error && r.data?.phone) phone = String(r.data.phone).replace(/\D/g, ''); } catch (e) {}
-    if (phone) wa.innerHTML = `<a class="btn ghost v74btn" href="https://wa.me/${phone.length === 9 ? '34' + phone : phone}?text=${txt}" target="_blank" rel="noopener">Escribir a Víctor por WhatsApp</a>`;
+    if (phone) wa.innerHTML = `<a class="btn v74btn wabtn" href="https://wa.me/${phone.length === 9 ? '34' + phone : phone}?text=${txt}" target="_blank" rel="noopener">${WA_IC}Escribir a Víctor por WhatsApp</a>`;
   })();
   document.getElementById('cmtform').onsubmit = async ev => {
     ev.preventDefault(); const f = new FormData(ev.target), body = f.get('body').trim(), anchor = f.get('anchor') || null;
@@ -1297,7 +1303,7 @@ const T = {
       try {
         const r = await ok(sb.from('invitations').insert({ trainer_id: me.id }).select().single());
         const u = location.origin + location.pathname + '?invite=' + r.code;
-        const m = modal(`<h3>Enlace de invitación</h3><p class="muted">Un solo uso, caduca en 7 días. El cliente debe abrirlo, crear su cuenta o entrar.</p><input readonly value="${u}" onclick="this.select()"><button id="cp">Copiar</button><a class="btn ghost" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?text=${encodeURIComponent('Hola, te envío tu enlace para crear tu cuenta de entrenamiento: '+u)}">Enviar por WhatsApp</a><p class="muted">Envíalo cerca del día de inicio para que no caduque.</p>`);
+        const m = modal(`<h3>Enlace de invitación</h3><p class="muted">Un solo uso, caduca en 7 días. El cliente debe abrirlo, crear su cuenta o entrar.</p><input readonly value="${u}" onclick="this.select()"><button id="cp">Copiar</button><a class="btn wabtn" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?text=${encodeURIComponent('Hola, te envío tu enlace para crear tu cuenta de entrenamiento: '+u)}">${WA_IC}Enviar por WhatsApp</a><p class="muted">Envíalo cerca del día de inicio para que no caduque.</p>`);
         m.querySelector('#cp').onclick = async () => { try { await navigator.clipboard.writeText(u); toast('Copiado'); } catch (er) { m.querySelector('input').select(); toast('Selecciona y copia el enlace'); } };
       } catch (e) { console.error(e); toast('No se ha podido crear la invitación.'); } finally { ib.disabled = false; }
     };
@@ -1335,7 +1341,7 @@ const T = {
       ${fileRow('Alias en tus listas', esc(aliasOf(p) || 'Sin alias'))}
       ${fileRow('Correo', p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : '—')}
       ${fileRow('Teléfono', file.phone ? `${esc(file.phone)} <small class="muted">· ${esc(file.phoneSource)}</small>` : 'Sin teléfono todavía')}
-      ${file.phone ? `<div class="progact cfactions"><a class="btn" href="tel:+${intl}">Llamar</a><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/${intl}">WhatsApp</a></div>` : '<p class="muted">Puedes apuntarlo abajo o pedirle que lo rellene en su Perfil.</p>'}
+      ${file.phone ? `<div class="progact cfactions"><a class="btn" href="tel:+${intl}">Llamar</a><a class="btn wabtn" target="_blank" rel="noopener" href="https://wa.me/${intl}">${WA_IC}WhatsApp</a></div>` : '<p class="muted">Puedes apuntarlo abajo o pedirle que lo rellene en su Perfil.</p>'}
       ${fileRow('Alta en la app', p.created_at ? fd(p.created_at) : '—')}
       ${fileRow('Inicio', file.start ? fd(file.start + 'T12:00:00') : '—')}
       ${fileRow('Objetivo', esc(file.goal))}
@@ -1774,7 +1780,7 @@ function dayCard(d, sidMap, isToday, pos) {
   return `<div class="dc ${done ? 'done' : ''} ${isToday ? 'today' : ''}" id="dc_${d.id}"><div class="dct"><span>${esc(d.day_name)}</span>${isToday ? '<em>HOY</em>' : ''}${done ? '<em class="ok">✓ Hecha</em>' : ''}</div><h3>${esc(cleanTitle(d))}</h3><ul>${li}</ul>${ex.length > 3 ? `<small>+${ex.length - 3} más</small>` : ''}<p class="dcs">${ex.length} ejercicio${ex.length === 1 ? '' : 's'}</p>${done ? `<a class="btn" href="#/ver/${sidMap[d.id]}">Ver sesión</a>` : `<a class="btn" href="#/sesion/${d.id}">Empezar sesión</a>`}</div>`;
 }
 // ---------- CIERRE DE SESIÓN: animación y récords ----------
-async function finishScreen(rows, ex, sid) {
+async function finishScreen(rows, ex, sid, opts = {}) {
   const byEx = Object.fromEntries(ex.map(x => [x.id, x])), vol = rows.reduce((t, r) => t + (r.weight && r.reps ? r.weight * r.reps : 0), 0);
   let recs = [];
   try {
@@ -1784,9 +1790,24 @@ async function finishScreen(rows, ex, sid) {
     const cur = {}; rows.forEach(r => { if (!r.weight || !r.reps || r.set_type === 'calentamiento' || parseVariant(r.variant).type === 'calentamiento') return; const x = byEx[r.workout_exercise_id], v = r.weight * (1 + Math.min(r.reps, 12) / 30); if (!cur[x.exercise_id] || v > cur[x.exercise_id].v) cur[x.exercise_id] = { v, w: r.weight, r: r.reps, name: x.exercises.name }; });
     recs = Object.entries(cur).filter(([e, c]) => best[e] && c.v > best[e] + 0.01).map(([e, c]) => `${c.name}: ${c.w} kg × ${c.r} · nuevo récord personal`).slice(0, 5);
   } catch (er) { console.error(er); }
+  const perEx = ex.map(x => { const rs = rows.filter(r => r.workout_exercise_id === x.id); if (!rs.length) return null;
+    const reps = rs.reduce((n, r) => n + (+r.reps || 0), 0), secs = rs.reduce((n, r) => n + (+r.duration_seconds || 0), 0), top = Math.max(0, ...rs.map(r => +r.weight || 0));
+    return { name: x.exercises.name, detail: `${rs.length} serie${rs.length === 1 ? '' : 's'}${reps ? ' · ' + reps + ' reps' : ''}${secs ? ' · ' + fmtClock(secs) : ''}${top ? ' · máx. ' + fmtKg(top) + ' kg' : ''}` }; }).filter(Boolean);
+  let nextHtml = '';
+  try {
+    const [weeks, doneSes] = await Promise.all([
+      ok(sb.from('workout_weeks').select('week_start,workout_days(id,day_name,title)').eq('client_id', me.id)),
+      allRows(() => sb.from('workout_sessions').select('workout_day_id').eq('client_id', me.id).eq('completed', true))]);
+    const doneIds = new Set(doneSes.map(s => s.workout_day_id)); if (opts.dayId) doneIds.add(opts.dayId);
+    const dated = weeks.flatMap(w => (w.workout_days || []).map(d => { const k = wdIdx(d.day_name), wsIdx = (new Date(String(w.week_start).slice(0, 10) + 'T12:00:00').getDay() + 6) % 7;
+      return { ...d, date: k < 0 ? String(w.week_start).slice(0, 10) : dAdd(String(w.week_start).slice(0, 10), (k - wsIdx + 7) % 7) }; })).sort((x, y) => x.date.localeCompare(y.date));
+    const tomorrow = dAdd(today(), 1), tmDay = dated.find(d => d.date === tomorrow), next = dated.find(d => d.date > today() && !doneIds.has(d.id));
+    const when = d => d.date === tomorrow ? 'Mañana' : WDN[wdIdx(d.day_name)] || 'Próxima sesión';
+    nextHtml = `<div class="finnext"><b>${tmDay ? 'Mañana toca: ' + esc(cleanTitle(tmDay)) : 'Mañana toca descanso'}</b><span>${next ? (next.date === tomorrow ? 'La tienes programada en Inicio al abrir la app.' : 'Siguiente sesión: ' + esc(when(next)) + ' · ' + esc(cleanTitle(next)) + '.') : 'Tu entrenador programará la siguiente semana.'}</span></div>`;
+  } catch (er) { console.error(er); nextHtml = '<div class="finnext"><b>Descansa y come bien</b><span>Tu próxima sesión aparecerá en Inicio.</span></div>'; }
   return new Promise(res => {
     const o = document.createElement('div'); o.className = 'fin';
-    o.innerHTML = `<div class="fc"><div class="chk">✓</div><h2>¡Sesión completada!</h2><div class="fst"><div><b>${rows.length}</b><small>series</small></div><div><b>${Math.round(vol)}</b><small>kg de volumen</small></div></div>${recs.length ? `<div class="rec"><b>Nuevo récord personal</b>${recs.map(t => `<p>${esc(t)}</p>`).join('')}</div>` : ''}<button type="button">CONTINUAR</button></div>`;
+    o.innerHTML = `<div class="fc"><div class="chk">✓</div><h2>¡Sesión completada!</h2>${opts.title ? `<p class="fintitle">${esc(opts.title)}${opts.rpe ? ' · esfuerzo ' + opts.rpe + '/10' : ''}</p>` : ''}<div class="fst"><div><b>${rows.length}</b><small>series</small></div><div><b>${perEx.length}</b><small>ejercicios</small></div>${vol ? `<div><b>${Math.round(vol)}</b><small>kg de volumen</small></div>` : ''}</div><div class="finsum"><b>Lo que has hecho</b>${perEx.map(x => `<div class="finrow"><span>${esc(x.name)}</span><small>${esc(x.detail)}</small></div>`).join('')}</div>${recs.length ? `<div class="rec"><b>Nuevo récord personal</b>${recs.map(t => `<p>${esc(t)}</p>`).join('')}</div>` : ''}${nextHtml}<button type="button">CONTINUAR</button></div>`;
     document.body.appendChild(o);
     o.querySelector('button').onclick = () => { o.remove(); location.hash = '#/hist'; res(); };
   });
@@ -1833,11 +1854,11 @@ function circuitPlayer(d, ex, s, cfg) {
     if (i >= steps.length) return endScreen();
     const step = steps[i], nw = nextWork(i);
     if (step.kind === 'rest') {
-      shell(`<div class="card ccard crest"><p class="ckick">Descanso · respira</p>${poseHtml(step.next.exercises.name)}<h3>Siguiente: ${esc(step.next.exercises.name)}</h3><div class="ctime" id="ctime">${fmtClock(step.rest)}</div><p class="muted">Ronda ${step.nextRound} de ${cfg.rounds}</p><div class="cbtns chelp">${cleanDesc(step.next.exercises.description) ? `<button type="button" class="ghost" data-name="${esc(step.next.exercises.name)}" data-info="${esc(cleanDesc(step.next.exercises.description))}">ⓘ Información</button>` : ''}${videoBtn(step.next.exercises.video_url)}</div><div class="cbtns">${i > 0 ? '<button class="ghost" id="cback">← Anterior</button>' : ''}<button class="ghost" id="cpause">Pausa</button><button id="cskip">Empezar ya</button></div><button class="ghost cend" id="cfinish">Terminar aquí</button></div>`);
+      shell(`<div class="card ccard crest"><p class="ckick">Descanso · respira</p>${poseHtml(step.next.exercises.name)}<h3>Siguiente: ${esc(step.next.exercises.name)}</h3><div class="ctime" id="ctime">${fmtClock(step.rest)}</div><p class="muted">Ronda ${step.nextRound} de ${cfg.rounds}</p><div class="cbtns chelp"><button type="button" class="ghost" ${infoAttrs(step.next.exercises.name, step.next.exercises.description, step.next.exercises.video_url, step.next.exercises.muscle_group)}>ⓘ Información</button>${videoBtn(step.next.exercises.video_url)}</div><div class="cbtns">${i > 0 ? '<button class="ghost" id="cback">← Anterior</button>' : ''}<button class="ghost" id="cpause">Pausa</button><button id="cskip">Empezar ya</button></div><button class="ghost cend" id="cfinish">Terminar aquí</button></div>`);
       startCount(step.rest, () => { beep(cfg.kind === 'movilidad'); go(i + 1); });
     } else {
       const x = step.x, isTime = x.track_mode === 'time';
-      shell(`<div class="card ccard"><p class="ckick">Ronda ${step.round} de ${cfg.rounds} · Ejercicio ${step.idx + 1} de ${ex.length}</p><h3 class="cname">${esc(x.exercises.name)}</h3>${poseHtml(x.exercises.name)}${cleanNote(x) ? `<p class="quote">${esc(cleanNote(x))}</p>` : ''}${isTime ? `<div class="ctime" id="ctime">${fmtClock(x.duration_target)}</div>` : `<div class="ctime">${x.reps_min === x.reps_max ? x.reps_max : x.reps_min + '–' + x.reps_max}<small> repeticiones</small></div><div class="creps"><span>Hechas:</span><button type="button" class="ghost" id="crepminus" aria-label="Una menos">−</button><b id="crepval">${x.reps_max}</b><button type="button" class="ghost" id="crepplus" aria-label="Una más">+</button></div>${cfg.kind === 'movilidad' ? '<p class="muted">Mantén la postura · respira despacio</p>' : ''}`}<p class="cnext">${nw ? `Siguiente: <b>${esc(nw.x.exercises.name)}</b>` : 'Último ejercicio 💪'}</p><div class="cbtns">${isTime ? '<button class="ghost" id="cpause">Pausa</button>' : ''}<button id="cdone">${isTime ? 'Hecha' : '✓ Hecha'}</button><button class="ghost" id="cskip">Saltar</button></div><div class="cbtns chelp">${cleanDesc(x.exercises.description) ? `<button type="button" class="ghost" data-name="${esc(x.exercises.name)}" data-info="${esc(cleanDesc(x.exercises.description))}">ⓘ Información</button>` : ''}${videoBtn(x.exercises.video_url)}${i > 0 ? '<button class="ghost" id="cback">← Anterior</button>' : ''}<button class="ghost cend" id="cfinish">Terminar aquí</button></div></div>`);
+      shell(`<div class="card ccard"><p class="ckick">Ronda ${step.round} de ${cfg.rounds} · Ejercicio ${step.idx + 1} de ${ex.length}</p><h3 class="cname">${esc(x.exercises.name)}</h3>${poseHtml(x.exercises.name)}${cleanNote(x) ? `<p class="quote">${esc(cleanNote(x))}</p>` : ''}${isTime ? `<div class="ctime" id="ctime">${fmtClock(x.duration_target)}</div>` : `<div class="ctime">${x.reps_min === x.reps_max ? x.reps_max : x.reps_min + '–' + x.reps_max}<small> repeticiones</small></div><div class="creps"><span>Hechas:</span><button type="button" class="ghost" id="crepminus" aria-label="Una menos">−</button><b id="crepval">${x.reps_max}</b><button type="button" class="ghost" id="crepplus" aria-label="Una más">+</button></div>${cfg.kind === 'movilidad' ? '<p class="muted">Mantén la postura · respira despacio</p>' : ''}`}<p class="cnext">${nw ? `Siguiente: <b>${esc(nw.x.exercises.name)}</b>` : 'Último ejercicio 💪'}</p><div class="cbtns">${isTime ? '<button class="ghost" id="cpause">Pausa</button>' : ''}<button id="cdone">${isTime ? 'Hecha' : '✓ Hecha'}</button><button class="ghost" id="cskip">Saltar</button></div><div class="cbtns chelp"><button type="button" class="ghost" ${infoAttrs(x.exercises.name, x.exercises.description, x.exercises.video_url, x.exercises.muscle_group)}>ⓘ Información</button>${videoBtn(x.exercises.video_url)}${i > 0 ? '<button class="ghost" id="cback">← Anterior</button>' : ''}<button class="ghost cend" id="cfinish">Terminar aquí</button></div></div>`);
       poseT = Date.now();
       if (isTime) startCount(x.duration_target, () => { record(step); beep(cfg.kind === 'movilidad'); go(i + 1); });
       else startPose();
@@ -1879,7 +1900,7 @@ function circuitPlayer(d, ex, s, cfg) {
       try {
         const sid = await saveSession(payload);
         try { localStorage.removeItem(key); localStorage.removeItem(startKey); } catch (e) {}
-        await finishScreen(st.rows, ex, sid);
+        await finishScreen(st.rows, ex, sid, { dayId: d.id, rpe, title: cleanTitle(d) });
       } catch (er) {
         console.error(er);
         if (isNetErr(er)) { const q = readQueue().filter(p => p.workout_day_id !== d.id); q.push(payload); writeQueue(q); try { localStorage.removeItem(key); localStorage.removeItem(startKey); } catch (e) {} toast('Sin cobertura: sesión guardada en tu móvil. Se enviará sola al recuperar conexión.'); location.hash = '#/'; return; }
@@ -1925,9 +1946,7 @@ const C = {
     const rng = arr => arr.length ? (Math.min(...arr) === Math.max(...arr) ? `${Math.min(...arr)}` : `${Math.min(...arr)}–${Math.max(...arr)}`) : '';
     const ps = pend.map(d => { const ex = d.workout_exercises || [], sets = rng(ex.map(x => x.sets)), reps = rng(ex.filter(x => x.track_mode !== 'time').flatMap(x => [x.reps_min, x.reps_max])); return `<a class="ps" href="#/sesion/${d.id}"><span class="pd">${esc((d.day_name || '').slice(0, 3))}</span><div><b>${esc(cleanTitle(d))}</b><small>${ex.length} ejercicio${ex.length === 1 ? '' : 's'}${sets ? ' · ' + sets + ' series' : ''}${reps ? ' · ' + reps + ' reps' : ''}</small></div></a>`; }).join('');
     const qn = readQueue().length;
-    const todayCta = (!st.w || !isCur || tdi < 0) ? '' : tdDay ? (st.doneSet.has(tdDay.id) ? `<div class="card todaycta"><b>Hoy ya has entrenado ✓</b><span>${esc(cleanTitle(tdDay))}</span><a class="btn ghost" href="#/ver/${sid[tdDay.id]}">Ver sesión de hoy</a></div>` : `<div class="card todaycta"><b>Hoy toca: ${esc(cleanTitle(tdDay))}</b><span>${(tdDay.workout_exercises || []).length} ejercicios</span><a class="btn" href="#/sesion/${tdDay.id}">Empezar sesión de hoy</a></div>`) : '<div class="card todaycta"><b>Hoy toca descanso</b><span>Recuperar también es entrenar.</span></div>';
-    html(`${offline?'<div class="card queuewarn">Sin conexión: estás viendo tu última semana guardada en el móvil.</div>':''}${qn ? `<div class="card queuewarn">Tienes ${qn} sesión${qn === 1 ? '' : 'es'} guardada${qn === 1 ? '' : 's'} en el móvil pendiente${qn === 1 ? '' : 'es'} de enviar. Se sincronizará sola al recuperar conexión.</div>` : ''}<div class="greet"><div><p class="gsal">${sal},</p><h2>${esc(first)}</h2></div>${st.w ? `<span class="gwk">Semana ${st.w.week_number}</span>` : ''}</div>${todayCta}
-     ${secHead('Tu semana','Toca un día para ver su sesión o su descanso.')}
+    html(`${offline?'<div class="card queuewarn">Sin conexión: estás viendo tu última semana guardada en el móvil.</div>':''}${qn ? `<div class="card queuewarn">Tienes ${qn} sesión${qn === 1 ? '' : 'es'} guardada${qn === 1 ? '' : 's'} en el móvil pendiente${qn === 1 ? '' : 'es'} de enviar. Se sincronizará sola al recuperar conexión.</div>` : ''}<div class="greet"><div><p class="gsal">${sal},</p><h2>${esc(first)}</h2></div>${st.w ? `<span class="gwk">Semana ${st.w.week_number}</span>` : ''}</div>${secHead('Tu semana','Toca un día para ver su sesión o su descanso.')}
      ${st.w ? `${bar}${wk3}<div class="car" id="car">${items.map(x => x.html).join('')}</div><div class="dots" id="dots">${items.map((_, k) => `<i class="${k === 0 ? 'on' : ''}"></i>`).join('')}</div>` : '<div class="card">Tu entrenador aún no ha programado tu semana.</div>'}
      ${reminderCardHtml(ses[0]?.completed_at)}
      ${st.w ? `${secHead('Tus próximas sesiones','Lo que te queda por hacer esta semana.')}<div class="row"><h3>Sesiones pendientes</h3><a href="#/hist">Ver historial ›</a></div>${ps || '<p class="muted">No tienes sesiones pendientes esta semana. ¡Buen trabajo!</p>'}` : ''}
@@ -1990,8 +2009,8 @@ const C = {
     const lgSub = x2 => { const pv = parseVariant(s?.set_logs.find(l => l.workout_exercise_id === x2.id)?.variant); return pv; };
     const nr = x => Math.max(x.sets, ...(s?.set_logs || []).filter(l => l.workout_exercise_id === x.id).map(l => l.set_number));
     const step = (name, val, ph, delta, lab) => `<div class="step"><span class="steplab">${ph === 'kg' ? 'KG' : 'REPS'}</span><div class="stepin"><button type="button" class="stepb" data-step="${-delta}" data-for="${name}" aria-label="Quitar ${lab}">−</button><input name="${name}" inputmode="${delta === 1 ? 'numeric' : 'decimal'}" placeholder="${ph}" value="${val}" aria-label="${lab}" enterkeyhint="done" onfocus="this.select()"><button type="button" class="stepb" data-step="${delta}" data-for="${name}" aria-label="Añadir ${lab}">+</button></div></div>`;
-    const helpHtml = (name, desc, video, exId) => `${cleanDesc(desc) ? `<button type="button" class="actbtn act-info" data-name="${esc(name)}" data-info="${esc(cleanDesc(desc))}"><span aria-hidden="true">ⓘ</span> Información</button>` : ''}${videoBtn(video, 'act-video')}<button type="button" class="actbtn act-last" data-last="${esc(exId)}" data-sid="${esc(s?.id || '')}"><span aria-hidden="true">↺</span> Última serie</button>`;
-    const exActions = x => `<div class="setactions exhelp" data-exhelp="${x.id}">${cleanDesc(x.exercises.description) ? `<button type="button" class="actbtn act-info" data-name="${esc(x.exercises.name)}" data-info="${esc(cleanDesc(x.exercises.description))}"><span aria-hidden="true">ⓘ</span> Información</button>` : ''}${videoBtn(x.exercises.video_url, 'act-video')}<button type="button" class="actbtn act-last" data-last="${esc(x.exercise_id)}" data-sid="${esc(s?.id || '')}"><span aria-hidden="true">↺</span> Última serie</button></div>`;
+    const helpHtml = (name, desc, video, exId, muscle) => `<button type="button" class="actbtn act-info" ${infoAttrs(name, desc, video, muscle)}><span aria-hidden="true">ⓘ</span> Información</button>${videoBtn(video, 'act-video')}<button type="button" class="actbtn act-last" data-last="${esc(exId)}" data-sid="${esc(s?.id || '')}"><span aria-hidden="true">↺</span> Última serie</button>`;
+    const exActions = x => `<div class="setactions exhelp" data-exhelp="${x.id}"><button type="button" class="actbtn act-info" ${infoAttrs(x.exercises.name, x.exercises.description, x.exercises.video_url, x.exercises.muscle_group)}><span aria-hidden="true">ⓘ</span> Información</button>${videoBtn(x.exercises.video_url, 'act-video')}<button type="button" class="actbtn act-last" data-last="${esc(x.exercise_id)}" data-sid="${esc(s?.id || '')}"><span aria-hidden="true">↺</span> Última serie</button></div>`;
     const sumBtn = (n, dn, val) => `<button type="button" class="setsummary" data-expand aria-expanded="false" aria-label="Serie ${n}${dn ? ', hecha' : ''}. Pulsa para desplegar"><span class="sumstate" aria-hidden="true">${dn ? '✓' : '○'}</span><span class="sumname">Serie ${n}</span><span class="sumbadge" aria-hidden="true">✓ Hecha</span><span class="sumval">${val}</span><span class="sumchev" aria-hidden="true">▾</span></button>`;
     /* v86: sin selector visible de tipo; el valor guardado (calentamiento/fallo) viaja intacto en el campo oculto */
     const typePicker = (x, n) => `<input type="hidden" name="ty_${x.id}_${n}" value="${lgType(x, n)}">`;
@@ -2239,7 +2258,7 @@ const C = {
         ex.forEach(x => {
           sf.querySelectorAll(`[data-settype^="${x.id}_"]`).forEach(o => { const on = sf.elements['ty_' + o.dataset.settype]?.value === o.dataset.t; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); });
           const sn = sf.elements['subname_' + x.id]?.value, si = sf.elements['sub_' + x.id]?.value;
-          if (sn || si) { const nm = sn || lib.find(e2 => e2.id === si)?.name; const note = sf.querySelector(`[data-subnote="${x.id}"]`); if (note && nm) { note.hidden = false; note.querySelector('b').textContent = nm; } const t = sf.querySelector(`[data-exname="${x.id}"]`); if (t && nm) t.textContent = nm; const hit = lib.find(e2 => e2.id === si), hp = sf.querySelector(`[data-exhelp="${x.id}"]`); if (hp && nm) hp.innerHTML = helpHtml(nm, hit?.description || '', hit?.video_url || '', si || x.exercise_id); }
+          if (sn || si) { const nm = sn || lib.find(e2 => e2.id === si)?.name; const note = sf.querySelector(`[data-subnote="${x.id}"]`); if (note && nm) { note.hidden = false; note.querySelector('b').textContent = nm; } const t = sf.querySelector(`[data-exname="${x.id}"]`); if (t && nm) t.textContent = nm; const hit = lib.find(e2 => e2.id === si), hp = sf.querySelector(`[data-exhelp="${x.id}"]`); if (hp && nm) hp.innerHTML = helpHtml(nm, hit?.description || '', hit?.video_url || '', si || x.exercise_id, hit?.muscle_group); }
           sf.querySelectorAll(`[data-discos^="${x.id}_"]`).forEach(dbtn => dbtn.hidden = sf.elements['v_' + x.id]?.value !== 'barra');
         });
         (raw?.done||[]).forEach(id=>{const b=sf.querySelector(`[data-doneset="${id}"]`);if(b){b.classList.add('on');b.textContent='✓ Hecha';b.setAttribute('aria-pressed','true');b.closest('.setrow')?.classList.add('done')}});
@@ -2278,7 +2297,7 @@ const C = {
       try {
         const sid = await saveSession(payload);
         try { localStorage.removeItem(key); localStorage.removeItem(startKey); } catch (er) { console.error(er); }
-        if (!s?.completed) await finishScreen(rows, ex, sid); else { toast('Sesión guardada'); location.hash = '#/hist'; }
+        if (!s?.completed) await finishScreen(rows, ex, sid, { dayId: d.id, rpe, title: cleanTitle(d) }); else { toast('Sesión guardada'); location.hash = '#/hist'; }
       } catch (er) {
         console.error(er);
         if (isNetErr(er)) { /* sin cobertura: queda en cola en el móvil y se sincroniza al volver la red */

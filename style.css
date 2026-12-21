@@ -2169,3 +2169,24 @@ details.card.it .exsum small{color:var(--mutedcard)!important}
 
 /* v96 tanda2 */
 .goalgrid{display:grid;gap:12px;margin:0 0 18px}.goalcard{padding:18px;display:grid;gap:8px}.goalcard b{font-size:19px}.goalcard p{margin:0}.goalcard small{color:var(--oncard2,var(--m))}.goalcard button{margin:4px 0 0;min-height:48px}.clientalerts a{color:inherit;font-weight:700;text-decoration:none}
+
+/* v97 tanda3 cliente no se pierda */
+.fin{align-items:start}.fin .fc{margin:auto;padding:8px 0 20px}
+.fintitle{color:var(--m);margin:2px 0 10px}
+.finsum,.finnext{background:var(--card);border:1px solid var(--linecard,var(--bd));border-radius:16px;padding:14px 16px;margin:0 0 12px;text-align:left}
+.finsum>b{display:block;margin-bottom:6px}.finrow{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--linecard,var(--bd))}
+.finrow span{font-weight:700;min-width:0}.finrow small{color:var(--m);text-align:right;flex:none}
+.finnext b{display:block;margin-bottom:3px}.finnext span{color:var(--m);font-size:14px}
+.desc.rich{font-size:15.5px;line-height:1.55}.desc.rich ol,.desc.rich ul{margin:8px 0;padding-left:22px}.desc.rich li{margin:5px 0}
+.fin{color:var(--d)}.fin h2{color:var(--d)}
+.finsum,.finnext{background:var(--surface,var(--card));color:var(--d)}
+.fin .fst>div{background:var(--surface,var(--card))}
+.fin{background:var(--page,var(--bg))!important}
+.fin .fc>button{background:var(--accent-fill,var(--b))!important;color:#fff!important;border:0;min-height:56px;border-radius:14px;font-weight:900}
+
+/* v97 ajuste · WhatsApp inequívoco en todas sus apariciones */
+a.btn.wabtn{display:flex!important;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:14px 18px;background:var(--accent-fill,var(--b))!important;background-image:none!important;color:#fff!important;border:2px solid var(--accent-fill,var(--b))!important;border-radius:14px;font-size:17px;font-weight:800;text-align:center;text-decoration:none;box-shadow:0 6px 16px #0003!important;cursor:pointer}
+a.btn.wabtn:active{transform:scale(.98);filter:brightness(.94)}
+.waic{display:inline-flex;flex:none;width:24px;height:24px}
+.waic svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.cfactions a.btn.wabtn{flex:1}
