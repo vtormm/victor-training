@@ -1825,3 +1825,18 @@ nav{background:var(--surface)!important;border-top:1.5px solid var(--themelin)}n
 .loadrow span{display:flex;flex-direction:column;min-width:0}
 .loadrow small{color:var(--m)}
 .loadrow>b{white-space:nowrap}
+
+/* ===== v89 · contraste sobre fondo fuerte ===== */
+:root{--m:#3f4a5a;--mutedpage:#fff}
+:root[data-mode="dark"]{--m:#e2e8f0;--mutedpage:#fff}
+.pflist>.hero.pf{background:var(--surface)!important;color:#111827!important;border:1.5px solid var(--themelin)!important;border-radius:18px!important;box-shadow:0 10px 24px #0003!important}
+.pflist>.hero.pf h2{color:#111827!important}
+.pflist>.hero.pf small{color:#334155!important;opacity:1!important}
+.pflist>.hero.pf .pfrole{background:var(--inset)!important;color:#111827!important;border-color:var(--themelin)!important}
+:root[data-mode="dark"] .pflist>.hero.pf,:root[data-mode="dark"] .pflist>.hero.pf h2{color:#fff!important}
+:root[data-mode="dark"] .pflist>.hero.pf small{color:#e2e8f0!important}
+:root[data-mode="dark"] .pflist>.hero.pf .pfrole{color:#fff!important}
+#app>h2,#app>.muted,.auth>h1,.auth>.muted,.auth>p.c,.auth>p.c a,.paymonth b{color:#fff!important;opacity:1!important}
+.auth>p.c a{text-decoration:underline;text-underline-offset:3px;font-weight:700}
+.sechead p,.greet .muted,.histsub,.seshead small,.wleg,.pfversion{color:#fff!important;opacity:.96!important}
+.card .muted,.paycard .muted,.paysummary .muted,.auth .card .muted{color:var(--m)!important;opacity:1!important}
