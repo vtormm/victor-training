@@ -5,7 +5,7 @@ const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 const app=read('app.js'),css=read('style.css'),sql=read('supabase.sql');
 
 test('ficha entrenador completa con contacto, pago y notas',()=>{
- for(const t of ['Ficha del cliente','Correo','Teléfono','Alta en la app','Objetivo','Días por semana','Dónde entrena','Material','Lesiones / limitaciones compartidas','Abrir Pagos de este mes','Última sesión','Último check-in','Cumplimiento','Notas privadas','Editar ficha y notas privadas'])
+ for(const t of ['Ficha del cliente','Correo','Teléfono','Alta en la app','Objetivo','Días por semana','Dónde entrena','Material','Lesiones / limitaciones compartidas','Abrir Pagos de este mes','Última sesión','Cumplimiento','Notas privadas','Editar ficha y notas privadas'])
   assert.ok(app.includes(t),t);
  assert.match(app,/href="tel:\+\$\{intl\}"/);
  assert.match(app,/https:\/\/wa\.me\/\$\{intl\}/);
@@ -29,8 +29,8 @@ test('fallback local y SQL privado sin ejecutar',()=>{
  assert.match(sql,/grant update\(training_goal, training_days_per_week, training_place, equipment, limitations\)/);
 });
 
-test('versiones v89 alineadas',()=>{
- assert.match(app,/APP_VERSION = 89/);assert.equal(JSON.parse(read('version.json')).version,89);
- assert.match(read('index.html'),/app\.js\?v=89/);assert.match(read('index.html'),/MY=89/);
- assert.match(read('service-worker.js'),/vm-v89/);
+test('versiones v90 alineadas',()=>{
+ assert.match(app,/APP_VERSION = 90/);assert.equal(JSON.parse(read('version.json')).version,90);
+ assert.match(read('index.html'),/app\.js\?v=90/);assert.match(read('index.html'),/MY=90/);
+ assert.match(read('service-worker.js'),/vm-v90/);
 });

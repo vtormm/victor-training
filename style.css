@@ -1840,3 +1840,77 @@ nav{background:var(--surface)!important;border-top:1.5px solid var(--themelin)}n
 .auth>p.c a{text-decoration:underline;text-underline-offset:3px;font-weight:700}
 .sechead p,.greet .muted,.histsub,.seshead small,.wleg,.pfversion{color:#fff!important;opacity:.96!important}
 .card .muted,.paycard .muted,.paysummary .muted,.auth .card .muted{color:var(--m)!important;opacity:1!important}
+
+/* ===== v90 local · contraste del tema, chrome diferenciado, separadores sutiles =====
+   Todo derivado del color elegido (mismo tono): cabecera/barra en un tono
+   más oscuro del tema, líneas en un tono más claro del tema y texto según
+   el fondo real de cada superficie. Sin blanco genérico como parche. */
+:root{
+  --chrome:color-mix(in srgb,var(--p1) 84%,#020617);
+  --chrome-line:color-mix(in srgb,var(--p3) 38%,var(--p1));
+  --separator:color-mix(in srgb,var(--p3) 52%,var(--p2));
+  --onpage:color-mix(in srgb,#fff 93%,var(--p3));
+  --mutedpage:color-mix(in srgb,#fff 80%,var(--p3));
+  --oncard:color-mix(in srgb,var(--p1) 86%,#0f172a);
+  --mutedcard:color-mix(in srgb,var(--p1) 58%,#475569);
+}
+:root[data-mode="dark"]{
+  --chrome:color-mix(in srgb,var(--p1) 68%,#000);
+  --chrome-line:color-mix(in srgb,var(--p2) 58%,var(--p1));
+  --separator:color-mix(in srgb,var(--p2) 66%,var(--p3));
+  --onpage:color-mix(in srgb,#fff 92%,var(--p3));
+  --mutedpage:color-mix(in srgb,#fff 76%,var(--p3));
+  --oncard:color-mix(in srgb,#fff 94%,var(--p3));
+  --mutedcard:color-mix(in srgb,#fff 74%,var(--p3));
+}
+/* Cabecera y navegación: tono oscuro del tema, borde fino del mismo tono */
+header#top{background:var(--chrome)!important;background-image:none!important;color:var(--onpage)!important;border-bottom:1px solid var(--chrome-line)!important;box-shadow:0 6px 18px #0003!important}
+header#top .hb b{color:var(--onpage)!important;opacity:1!important}
+header#top .hb small{color:var(--mutedpage)!important;opacity:1!important}
+header#top .logo{background:color-mix(in srgb,var(--p3) 22%,var(--chrome))!important;color:var(--onpage)!important;border:1px solid var(--chrome-line)}
+header#top .hp{border:1px solid var(--chrome-line)!important;color:var(--onpage)!important;background:color-mix(in srgb,var(--p2) 26%,var(--chrome))}
+nav{background:var(--chrome)!important;border-top:1px solid var(--chrome-line)!important;box-shadow:0 -6px 18px #0003!important}
+nav a{color:var(--mutedpage)!important}
+nav a.on{color:var(--onpage)!important}
+nav a.on svg{stroke:var(--onpage)}
+nav .navind{background:color-mix(in srgb,var(--p2) 42%,var(--chrome))!important;border:1px solid var(--chrome-line)}
+/* Separadores de apartado: línea fina del tono claro del tema + pastilla acento */
+.sechead{border-top:1px solid var(--separator)!important;padding-top:20px;margin-top:30px}
+.sechead h3{color:var(--onpage)!important}
+.sechead h3::before{background:var(--p3)!important;width:4px;height:22px;border-radius:99px;box-shadow:none}
+.sechead p{color:var(--mutedpage)!important;opacity:1!important}
+/* Texto sobre el fondo de página: tono claro derivado del tema */
+.greet h2,.greet .gsal,.gwk,.wkrow,.histtitle,.histweek,.pfversion,#app>h2{color:var(--onpage)!important;opacity:1!important}
+.greet .muted,.histsub,.seshead small,.wleg,.histweek span,.histmain small{color:var(--mutedpage)!important;opacity:1!important}
+#app>.muted,.auth>h1,.auth>.muted,.auth>p.c,.auth>p.c a,.paymonth b{color:var(--onpage)!important;opacity:1!important}
+/* Texto dentro de tarjetas: según el fondo de la tarjeta, tono del tema */
+.card,.tile,.ccard,.excard,.dcard,.endcard,.mod,.pflist>.card,.clientfile,.clientcard,.segcard,.paycard,.basecard,.histcard,details.grp,.bodywrap{color:var(--oncard)!important}
+.card b,.card strong,.tile b,.segcard b,.histcard b,.clientcard b,.paycard b,.basecard b{color:var(--oncard)!important}
+.card small,.tile small,.segcard small,.histcard small,.clientcard small,.paycard small,.basecard small,
+.card .muted,.tile .muted,.segcard .muted,.histcard .muted,.paycard .muted,.paysummary .muted{color:var(--mutedcard)!important;opacity:1!important}
+.card .btn,.card button:not(.ghost){color:var(--onpage)!important}
+.seghead b,.segmetrics b,.segtiles .tile b{color:var(--oncard)!important}
+.seghead small,.segmetrics small,.segtiles .tile small{color:var(--mutedcard)!important}
+.segmetrics>span,.segtiles .tile{background:var(--inset)!important;color:var(--oncard)!important}
+.segmetrics b{font-size:15px;line-height:1.25;overflow-wrap:normal}
+.segchev,.histchev{color:var(--accent-text)!important}
+/* RPE Historial: círculo suave del tema con número legible */
+.rpe-dot,.histcard .rpe-dot{background:var(--rpebg,#dbeafe)!important;color:#111827!important;border:1.5px solid color-mix(in srgb,var(--rpebg,#93c5fd) 55%,#334155);font-weight:900}
+.histmain b{color:var(--oncard)!important}
+/* Semana: leyenda y días legibles sobre el fondo del tema */
+.wdi .wc{box-shadow:0 0 0 2px color-mix(in srgb,var(--p3) 55%,#fff)!important}
+.wkprog{background:color-mix(in srgb,var(--p3) 30%,var(--p1))!important}
+/* v90 · correcciones tras captura real: nada blanco sobre claro ni oscuro sobre el fondo */
+html{background:var(--page)!important}
+body{min-height:100dvh}
+.card .btn.ghost,.card button.ghost{background:var(--inset)!important;color:var(--oncard)!important;border:1.5px solid var(--themelin)}
+.wdi small{color:var(--mutedpage)!important}
+.wdi.td small{color:var(--onpage)!important;font-weight:800}
+.wdi .whoy{color:var(--onpage)!important}
+.wnav{color:var(--mutedpage)!important}
+.wkrow span{color:var(--mutedpage)!important}
+.wdi.has .wc{background:var(--p2)!important;color:var(--onpage)!important}
+.wleg .lg-has{background:var(--p2)!important}
+.segmetrics>span{padding:10px 6px}
+.segmetrics b{font-size:14.5px}
+:root[data-mode="dark"] .wdi .whoy{color:var(--onpage)!important}

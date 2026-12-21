@@ -18,7 +18,7 @@ test('modelo PDF semana completa sin datos sensibles',()=>{
  const model=buildWeekPdfModel({clientLabel:'Cliente A',goal:'Ganar fuerza y constancia',week,checkinDone:true,
   payment:'PAGADO-SECRETO',phone:'600123123',privateNotes:'NOTA-PRIVADA',email:'secreto@example.com'});
  const text=model.blocks.map(b=>b.t||'').join('\n');
- for(const t of ['Víctor Entrenador Personal','Tu semana de entrenamiento','Cliente A','Objetivo','Ganar fuerza','Resumen','Check-in de la semana: hecho','Lunes','Pierna y empuje','Prensa de piernas','3 × 8–10 repeticiones · RIR 1–2','objetivo 40 kg','descanso 1:30','Nota: Controla la bajada','Alternativas: Sentadilla goblet','Ver vídeo del ejercicio','Martes','Descanso','Miércoles','Circuito de movilidad','2 rondas','Gato-camello','Domingo'])
+ for(const t of ['Víctor Entrenador Personal','Tu semana de entrenamiento','Cliente A','Objetivo','Ganar fuerza','Resumen','Lunes','Pierna y empuje','Prensa de piernas','3 × 8–10 repeticiones · RIR 1–2','objetivo 40 kg','descanso 1:30','Nota: Controla la bajada','Alternativas: Sentadilla goblet','Ver vídeo del ejercicio','Martes','Descanso','Miércoles','Circuito de movilidad','2 rondas','Gato-camello','Domingo'])
   assert.ok(text.includes(t),t);
  for(const secret of ['PAGADO-SECRETO','600123123','NOTA-PRIVADA','secreto@example.com','VM-REST','VM-LOAD','VM-CIRCUIT'])
   assert.ok(!text.includes(secret),secret);
@@ -46,8 +46,8 @@ test('botones en ficha y semana, compartir o descargar',()=>{
  assert.ok(!/trainer_payments|contact_phone|private_notes|phone_manual/.test(seg));
 });
 
-test('versiones v89 alineadas',()=>{
- assert.match(app,/APP_VERSION = 89/);assert.equal(JSON.parse(read('version.json')).version,89);
- assert.match(read('index.html'),/app\.js\?v=89/);assert.match(read('index.html'),/MY=89/);
- assert.match(read('service-worker.js'),/vm-v89/);
+test('versiones v90 alineadas',()=>{
+ assert.match(app,/APP_VERSION = 90/);assert.equal(JSON.parse(read('version.json')).version,90);
+ assert.match(read('index.html'),/app\.js\?v=90/);assert.match(read('index.html'),/MY=90/);
+ assert.match(read('service-worker.js'),/vm-v90/);
 });

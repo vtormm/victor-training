@@ -1,4 +1,4 @@
-const APP_VERSION = 89, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 90, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -727,7 +727,7 @@ function onboardingIfNew(sesCount) {
   try { if (localStorage.getItem(k)) return; } catch (e) { return; }
   const steps = [['1 · Tu semana', 'En Inicio verás tus días: azul es entreno por hacer, verde es hecho y gris es descanso. Toca un día para ver su tarjeta.'],
     ['2 · Entrenar sin pensar', 'Pulsa «Empezar sesión», toca una serie y anota peso y repeticiones. Al terminarla pulsa «Hecha» y el descanso arranca solo.'],
-    ['3 · Cuéntanos cómo vas', 'Al final dinos cómo de duro ha sido (1–10) y deja un comentario si algo te molesta. Una vez por semana, el check-in de 30 segundos ayuda a Víctor a ajustar tu plan. En Perfil puedes dejar, si quieres, tu teléfono, objetivo, material y limitaciones para que solo los vea Víctor.']];
+    ['3 · Cuéntanos cómo vas', 'Al final dinos cómo de duro ha sido (1–10) y deja un comentario si algo te molesta. En Perfil puedes dejar, si quieres, tu teléfono, objetivo, material y limitaciones para que solo los vea Víctor.']];
   let i = 0;
   const m = modal(`<div id="onb"></div>`, 'center');
   new MutationObserver((_, ob) => { if (!document.body.contains(m)) { ob.disconnect(); try { localStorage.setItem(k, new Date().toISOString()); } catch (e) {} } }).observe(document.body, { childList: true });
@@ -806,7 +806,6 @@ function buildWeekPdfModel({clientLabel,goal,week,checkinDone=false}={}){
  if(pdfCleanText(goal))blocks.push({t:'Objetivo',size:11,bold:true,color:[.08,.25,.65],spaceBefore:4},{t:pdfCleanText(goal).slice(0,220),size:12,spaceBefore:3});
  blocks.push({t:'Resumen',size:11,bold:true,color:[.08,.25,.65],spaceBefore:14},
   {t:`${sessions} sesión${sessions===1?'':'es'} programada${sessions===1?'':'s'} · ${exCount} ejercicio${exCount===1?'':'s'} en total.`,size:12,spaceBefore:3},
-  {t:checkinDone?'Check-in de la semana: hecho. Gracias por contarnos cómo vas.':'Check-in de la semana: recuerda hacerlo en la app, son 30 segundos.',size:11,color:[.25,.3,.38],spaceBefore:4},
   {t:'Cómo leerlo: series × repeticiones, RIR es cuántas repeticiones te quedan en reserva al terminar la serie.',size:10.5,color:[.25,.3,.38],spaceBefore:4});
  const names=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
  const addDay=(dayName,date,day)=>{
@@ -995,8 +994,8 @@ const TUTORIAL = `<div class="card tutcard"><div class="tuthead"><svg viewBox="0
    <div class="defit"><div class="dh"><b>Descanso</b><span>Dos cosas distintas</span></div><p>El <b>día de descanso</b> es un día sin entrenamiento, para recuperarte. El <b>descanso entre series</b> es la pausa corta dentro de la sesión, con su cuenta atrás.</p></div>
    <div class="defit"><div class="dh"><b>Volumen</b><span>Cuánto trabajo haces</span></div><p>En Inicio verás los kilos totales que mueves en la semana. Sirve para ver si tu entrenamiento crece poco a poco.</p></div>
  </div></details>
- <details class="tut2"><summary>${tIc('book')}Check-in, comentarios y recordatorio<i class="chev"></i></summary><div><p>Una vez por semana, en <b>Inicio</b>, tienes el <b>check-in de 30 segundos</b>: sueño, energía, molestias y peso si quieres apuntarlo. Puedes cambiarlo durante la semana; solo lo veis tú y Víctor, y le ayuda a ajustar tu entrenamiento.</p><p>Al terminar una sesión puedes dejar un <b>comentario</b> en la sesión o en un ejercicio concreto (por ejemplo, si algo te dolió). Víctor te responde ahí mismo o por WhatsApp.</p><p>Si pasan varios días sin entrenar, la app te lo recuerda con un mensaje amable <b>al abrirla</b> (no envía notificaciones). Puedes cambiar los días o desactivarlo en <b>Perfil</b>.</p></div></details>
- <details class="tut2"><summary>${tIc('clock')}Tu progreso y exportar tu historial<i class="chev"></i></summary><div><p>En <b>Ejercicios</b> verás tu último peso, tu mejor peso (PR), la tendencia de las últimas 4 y 12 semanas, las series por músculo de esta semana y, si apuntas tu peso en el check-in, su gráfica.</p><p>Tu historial es tuyo: en <b>Historial</b> o <b>Perfil</b> puedes <b>exportarlo en CSV</b> (para Excel) o <b>imprimirlo / guardarlo como PDF</b> desde el navegador.</p></div></details>
+ <details class="tut2"><summary>${tIc('book')}Comentarios y recordatorio<i class="chev"></i></summary><div><p>Al terminar una sesión puedes dejar un <b>comentario</b> en la sesión o en un ejercicio concreto (por ejemplo, si algo te dolió). Víctor te responde ahí mismo o por WhatsApp.</p><p>Si pasan varios días sin entrenar, la app te lo recuerda con un mensaje amable <b>al abrirla</b> (no envía notificaciones). Puedes cambiar los días o desactivarlo en <b>Perfil</b>.</p></div></details>
+ <details class="tut2"><summary>${tIc('clock')}Tu progreso y exportar tu historial<i class="chev"></i></summary><div><p>En <b>Ejercicios</b> verás tu último peso, tu mejor peso (PR), la tendencia de las últimas 4 y 12 semanas, las series por músculo de esta semana y, tu peso corporal si consta.</p><p>Tu historial es tuyo: en <b>Historial</b> o <b>Perfil</b> puedes <b>exportarlo en CSV</b> (para Excel) o <b>imprimirlo / guardarlo como PDF</b> desde el navegador.</p></div></details>
  <details class="tut2"><summary>${tIc('user')}Perfil y la app en tu móvil<i class="chev"></i></summary><div><p>En <b>Perfil</b> puedes cambiar el aspecto de la app (fondo claro u oscuro y color), la figura de hombre o mujer que se ve en Ejercicios, leer esta ayuda, contactar con tu entrenador, ver la privacidad, descargar o borrar tus datos y cerrar sesión.</p><p>La app está pensada para usarse con una mano y sin hacer zoom: todo se toca con botones grandes. Cuando haya una versión nueva, se actualizará sola al abrirla; no tienes que hacer nada.</p></div></details></div>`;
 async function perfil() {
   const t = me.role === 'TRAINER';
@@ -1037,7 +1036,7 @@ async function perfil() {
      <button type="button" id="exportbtn" class="ghost pfbtn">Descargar mis datos</button>
      <button type="button" id="deletebtn" class="ghost pfbtn dangerbtn">Borrar mi cuenta</button></div>
    ${t ? '' : `<div class="card pfcard"><h3 class="pftitle">Recordatorio amable</h3><p class="muted pfdesc">Si pasan estos días sin entrenar, te lo recordamos al abrir la app. Sin notificaciones push: solo un mensaje dentro de la app.</p><label class="flab">Recordarme si no entreno en<select id="remindsel">${[[0,'Nunca (desactivado)'],[2,'2 días'],[3,'3 días'],[4,'4 días'],[5,'5 días'],[7,'7 días']].map(([v,l]) => `<option value="${v}" ${reminderDays() === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-   <div class="card pfcard"><h3 class="pftitle">Exportar mi historial</h3><p class="muted pfdesc">Tus sesiones, series y check-ins, para guardarlos o compartirlos.</p>${exportBtnsHtml}</div>`}
+   <div class="card pfcard"><h3 class="pftitle">Exportar mi historial</h3><p class="muted pfdesc">Tus sesiones y series, para guardarlas o compartirlas.</p>${exportBtnsHtml}</div>`}
    <div class="card pfcard"><h3 class="pftitle">Salir</h3><p class="muted pfdesc">Cierra tu cuenta en este móvil. Tus entrenamientos quedan guardados.</p><button type="button" id="lo" class="ghost pfbtn">Cerrar sesión</button></div><p class="muted pfversion">Versión ${APP_VERSION} de la app</p></div>`);
   $app.onclick = async e => {
     const sv = e.target.dataset.s;
@@ -1224,7 +1223,7 @@ async function exView(cid, back) {
   const byMuscle = v74SetsByMuscle(L.map(l => ({ d: l.workout_sessions.started_at, mg: l.workout_exercises.exercises.muscle_group, type: parseVariant(l.variant).type })), monday(today()));
   const muscleCard = Object.keys(byMuscle).length ? `<div class="card v74card"><h3>Series por músculo esta semana</h3><div class="chips">${Object.entries(byMuscle).sort((a, b) => b[1] - a[1]).map(([mg, n]) => `<span class="chip done">${esc(mg)} · ${n}</span>`).join('')}</div></div>` : '';
   const wSeries = v74WeightSeries(await fetchCheckins(cid));
-  const weightCard = wSeries.length ? `<div class="card v74card"><h3>Peso corporal</h3><p class="muted"><small>Último: ${fmtKg(wSeries[wSeries.length - 1].w)} kg · ${fd(wSeries[wSeries.length - 1].d)} (del check-in semanal, opcional)</small></p>${wSeries.length > 1 ? chart(wSeries) : ''}</div>` : '';
+  const weightCard = wSeries.length ? `<div class="card v74card"><h3>Peso corporal</h3><p class="muted"><small>Último: ${fmtKg(wSeries[wSeries.length - 1].w)} kg · ${fd(wSeries[wSeries.length - 1].d)} (si consta)</small></p>${wSeries.length > 1 ? chart(wSeries) : ''}</div>` : '';
   html(`${back ? `<a href="${back}">← Volver</a>` : ''}<h2>Ejercicios</h2><p class="muted exsub">Toca un músculo para ver tu progresión.</p>${silhouette}<p class="muted">Cada punto es tu mejor serie de la sesión.</p>${muscleCard}${weightCard}${items.length ? '<label class="flab exsearch">Buscar ejercicio<input id="exq" type="search" placeholder="Ej. sentadilla, pecho…" autocomplete="off"></label><p class="muted" id="exnone" hidden>Sin ejercicios con ese filtro. Prueba con otro nombre o quita el músculo elegido.</p>' : ''}<div id="exList">${items.join('') || '<div class="card empty"><b>Todavía no hay registros</b>Completa tu primera sesión y aquí verás tu progresión.</div>'}</div>`);
   let activeMg = null, bodyView = 'front';
   document.getElementById('exq')?.addEventListener('input', () => setMg(activeMg));
@@ -1315,7 +1314,7 @@ const T = {
     const earliestWeek = ws.length ? String(ws[ws.length - 1].week_start).slice(0, 10) : '';
     const latestCk = cks[0] || null;
     const file = mergeClientFile(p, manualFile, { days: st.days?.length || null, start: earliestWeek,
-      limitations: latestCk?.discomfort && latestCk.discomfort !== 'Sin molestias' ? 'Check-in: ' + latestCk.discomfort : '' });
+      limitations: latestCk?.discomfort && latestCk.discomfort !== 'Sin molestias' ? 'Molestias compartidas: ' + latestCk.discomfort : '' });
     const payExpected = (+payRow?.expected_cents || 0) / 100, payPaid = (+payRow?.paid_cents || 0) / 100;
     const payState = payExpected ? payStatus(payExpected, payPaid, payRow?.due_date, today()) : 'Sin importe';
     const monthName = new Date(monthFirst + 'T12:00:00').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
@@ -1340,7 +1339,6 @@ const T = {
       ${payRow?.due_date || payRow?.paid_at || payRow?.method ? `<p class="muted">${payRow.due_date ? 'Vence ' + fd(payRow.due_date + 'T12:00:00') : ''}${payRow.paid_at ? ' · Último pago ' + fd(payRow.paid_at + 'T12:00:00') : ''}${payRow.method ? ' · ' + esc(payRow.method) : ''}${payServer ? '' : ' · guardado en este móvil'}</p>` : ''}
       <a class="btn ghost cfpaylink" href="#/pagos/${monthKey}">Abrir Pagos de este mes</a>
       ${fileRow('Última sesión', ses[0] ? fd(ses[0].completed_at) + ' · ' + esc(cleanTitle(ses[0].workout_days)) : '—')}
-      ${fileRow('Último check-in', latestCk ? 'Semana del ' + fd(latestCk.week_start + 'T12:00:00') + ` · sueño ${latestCk.sleep}/5 · energía ${latestCk.energy}/5` : '—')}
       ${fileRow('Cumplimiento', ad.pct !== null ? ad.pct + '%' : '—')}
       ${file.privateNotes ? `<div class="cfnotes"><span>Notas privadas</span><p>${esc(file.privateNotes)}</p></div>` : ''}
       <details class="cfedit"><summary>Editar ficha y notas privadas</summary>
@@ -1373,13 +1371,12 @@ const T = {
      ${st.w ? `<div class="chips">${st.days.map(d => `<span class="chip ${st.doneSet.has(d.id) ? 'done' : 'pend'}">${esc(d.day_name)}</span>`).join('')}</div>` : ''}
      ${st.next ? `<div class="card next"><small class="muted">Próxima sesión</small><br><b>${esc(st.next.day_name)} · ${esc(st.next.title)}</b></div>` : ''}
      ${cm.length ? '<h3>💬 Últimos comentarios</h3>' + cm.map(s => `<div class="card cmt"><small class="muted">${fd(s.completed_at)} · ${esc(cleanTitle(s.workout_days))}</small><br>“${esc(stripMarkers(s.observations))}”</div>`).join('') : ''}
-     ${(() => { const ck = cks.find(c => c.week_start === monday(today())); return ck ? `<div class="card v74card"><h3>Check-in de esta semana</h3><p class="muted">Sueño ${ck.sleep}/5 · Energía ${ck.energy}/5 · Molestias: ${esc(ck.discomfort || '—')}${ck.weight_kg ? ' · ' + fmtKg(ck.weight_kg) + ' kg' : ''}${ck.note ? '<br>“' + esc(ck.note) + '”' : ''}</p></div>` : `<div class="card v74card"><p class="muted">Sin check-in esta semana todavía.${cks[0] ? ' Último: semana del ' + fdMes(cks[0].week_start) + '.' : ''}</p></div>`; })()}
      ${secHead('Semanas programadas','Toca una semana para ver y editar sus días.')}
      ${ws.length?`<div class="card v74card weekpdf"><h3>Semana en PDF para WhatsApp</h3><p class="muted">Lunes a domingo con cada entreno, descanso, series, repeticiones, RIR y notas. Sin pago, teléfono ni notas privadas.</p><label class="flab">Semana<select id="weekpdfsel">${ws.map(w=>`<option value="${w.id}" ${w.id===st.w?.id?'selected':''}>Semana ${w.week_number} · ${fdMes(w.week_start)} – ${fdMes(dAdd(w.week_start,6))}</option>`).join('')}</select></label>${weekPdfBtnsHtml}</div>`:''}
      <div class="card v74card"><h3>Exportar historial de ${esc(p.nombre)}</h3>${exportBtnsHtml}</div>
      ${ws.map(w => `<div class="card row wkrow ${w.id === cw?.id ? 'cur' : ''}"><a class="grow" href="#/w/${w.id}"><div class="wkt1"><b>Semana ${w.week_number}</b>${w.id === cw?.id ? '<span class="tag">actual</span>' : ''}</div><small class="muted">${fdMes(w.week_start)} – ${fdMes(dAdd(w.week_start, 6))} · ${w.workout_days.length} ${w.workout_days.length === 1 ? 'día' : 'días'}</small></a><button class="sm ghost ic" data-del="${w.id}" title="Eliminar semana" aria-label="Eliminar semana">🗑</button></div>`).join('') || '<div class="card empty"><b>Sin semanas todavía</b>Crea la primera con “+ Semana”.</div>'}
      ${secHead('Sesiones recientes','Las últimas 10 sesiones completadas.')}<div class="row"><h3>📈 Sesiones</h3><a href="#/c/${id}/ej">📊 Progresión por ejercicio →</a></div>
-     ${ses.slice(0,10).map(s => `<a class="card link" href="#/ver/${s.id}"><span class="rpe-dot" style="background:${rc(s.rpe)}">${s.rpe}</span><b>${fd(s.completed_at)}</b> · ${esc(s.workout_days.day_name + ' — ' + cleanTitle(s.workout_days))}${s.observations ? `<br><small class="muted">${esc(stripMarkers(s.observations).slice(0, 90))}</small>` : ''}</a>`).join('') || '<div class="card empty"><b>Sin sesiones completadas</b>Cuando entrene, aparecerán aquí.</div>'}`);
+     ${ses.slice(0,10).map(s => `<a class="card link" href="#/ver/${s.id}"><span class="rpe-dot" style="--rpebg:${rc(s.rpe)}">${s.rpe}</span><b>${fd(s.completed_at)}</b> · ${esc(s.workout_days.day_name + ' — ' + cleanTitle(s.workout_days))}${s.observations ? `<br><small class="muted">${esc(stripMarkers(s.observations).slice(0, 90))}</small>` : ''}</a>`).join('') || '<div class="card empty"><b>Sin sesiones completadas</b>Cuando entrene, aparecerán aquí.</div>'}`);
     { /* v84: una pantalla por tarea, sin perder funciones */
       const perfilSecs = ['Ficha del cliente', 'Cómo va', 'Sesiones recientes'];
       let show = cmode === 'prog';
@@ -1570,7 +1567,7 @@ const T = {
         const vol = myLogs.filter(l => l.d >= wkMon && l.d <= wkEnd && l.type !== 'calentamiento').reduce((a, l) => a + l.w * l.r, 0);
         const prs = v74PrsInWeek(myLogs, wkMon);
         const ck = cks.find(x => x.client_id === c.id && x.week_start === wkMon);
-        const molestias = [ck && ck.discomfort && ck.discomfort !== 'Sin molestias' ? `check-in: ${ck.discomfort}${ck.note ? ' · ' + ck.note : ''}` : '',
+        const molestias = [ck && ck.discomfort && ck.discomfort !== 'Sin molestias' ? `molestias: ${ck.discomfort}${ck.note ? ' · ' + ck.note : ''}` : '',
           ...my.filter(x => dOf(x.completed_at) >= wkMon && v74StripComments(x.observations)).map(x => v74StripComments(x.observations))].filter(Boolean);
         return { c, wk, cp, vol, prs, ck, molestias };
       });
@@ -1579,9 +1576,9 @@ const T = {
       rows.sort((a,b)=>attn(a)-attn(b));
       html(`<h2>Seguimiento</h2><p class="muted">Cómo va cada cliente esta semana, sin repetir la lista.</p>
        ${secHead('Resumen de la semana',fdMes(wkMon)+' – '+fdMes(wkEnd))}
-       <div class="segtiles"><div class="tile"><small>Sesiones</small><b>${totDone}/${totDue}</b></div><div class="tile"><small>Check-ins</small><b>${rows.filter(r=>r.ck).length}/${cl.length}</b></div><div class="tile"><small>Récords</small><b>${rows.reduce((a,r)=>a+r.prs.length,0)}</b></div></div>
-       ${secHead('Por cliente','Primero quien necesita un toque: molestias, sesiones perdidas o sin check-in.')}
-       <div class="seglist">${rows.map(r=>`<a class="card segcard" href="#/seg/${r.c.id}"><span class="seghead">${avatarOf(r.c)}<span><b>${esc(displayName(r.c))}</b><small>${last[r.c.id]?'Última sesión '+fd(last[r.c.id]):'Sin sesiones todavía'}</small></span><span class="segchev">›</span></span><span class="segmetrics"><span><small>Sesiones</small><b>${r.wk?r.cp.done+'/'+r.cp.planned:'Sin semana'}</b></span><span><small>Check-in</small><b>${r.ck?'Hecho':'Falta'}</b></span><span><small>Volumen</small><b>${Math.round(r.vol).toLocaleString('es-ES')} kg</b></span></span>${r.cp.missed||r.molestias.length||r.prs.length?`<span class="segnotes">${r.cp.missed?`<em>Perdidas: ${r.cp.missed}</em>`:''}${r.molestias.length?`<em>⚠ ${esc(r.molestias.join(' · '))}</em>`:''}${r.prs.length?`<em>PR: ${esc(r.prs.map(x=>x.name+' '+x.w+'×'+x.r).join(', '))}</em>`:''}</span>`:''}</a>`).join('')||'<div class="card empty"><b>Aún no tienes clientes</b>Cuando tengas clientes aparecerán aquí.</div>'}</div>`);
+       <div class="segtiles"><div class="tile"><small>Sesiones</small><b>${totDone}/${totDue}</b></div><div class="tile"><small>Clientes</small><b>${cl.length}</b></div><div class="tile"><small>Récords</small><b>${rows.reduce((a,r)=>a+r.prs.length,0)}</b></div></div>
+       ${secHead('Por cliente','Primero quien necesita un toque: molestias o sesiones perdidas.')}
+       <div class="seglist">${rows.map(r=>`<a class="card segcard" href="#/seg/${r.c.id}"><span class="seghead">${avatarOf(r.c)}<span><b>${esc(displayName(r.c))}</b><small>${last[r.c.id]?'Última sesión '+fd(last[r.c.id]):'Sin sesiones todavía'}</small></span><span class="segchev">›</span></span><span class="segmetrics"><span><small>Sesiones</small><b>${r.wk?r.cp.done+'/'+r.cp.planned:'Sin semana'}</b></span><span><small>Récords</small><b>${r.prs.length}</b></span><span><small>Volumen</small><b>${Math.round(r.vol).toLocaleString('es-ES')} kg</b></span></span>${r.cp.missed||r.molestias.length||r.prs.length?`<span class="segnotes">${r.cp.missed?`<em>Perdidas: ${r.cp.missed}</em>`:''}${r.molestias.length?`<em>⚠ ${esc(r.molestias.join(' · '))}</em>`:''}${r.prs.length?`<em>PR: ${esc(r.prs.map(x=>x.name+' '+x.w+'×'+x.r).join(', '))}</em>`:''}</span>`:''}</a>`).join('')||'<div class="card empty"><b>Aún no tienes clientes</b>Cuando tengas clientes aparecerán aquí.</div>'}</div>`);
       return;
     }
     const [p, s] = await Promise.all([
@@ -1599,7 +1596,7 @@ const T = {
     } catch (er) { console.error(er); }
     html(`<a class="backlink" href="#/seg">← Seguimiento</a><div class="hero pf">${avatarOf(p)}<div><h2 class="segName">${esc(p.nombre + ' ' + p.apellidos)}</h2><small>${s.length >= 60 ? 'Últimas 60 sesiones' : s.length + ' ' + (s.length === 1 ? 'sesión registrada' : 'sesiones registradas')}${s[0] ? ` · última ${fd(s[0].completed_at)}` : ''}</small></div></div><div class="clientactions"><a class="btn" href="#/c/${cid}/prog">Programar</a><a class="btn ghost clientprofile" href="#/c/${cid}/perfil">Ver perfil</a></div>
      ${loadsHtml}
-     ${s.map(x => `<a class="card link" href="#/ver/${x.id}"><span class="rpe-dot" style="background:${rc(x.rpe)}">${x.rpe}</span><b>${fd(x.completed_at)}</b> · ${esc(x.workout_days.day_name + ' — ' + cleanTitle(x.workout_days))}${v74StripComments(x.observations) ? `<p class="quote">“${esc(stripMarkers(v74StripComments(x.observations)))}”</p>` : ''}</a>`).join('') || '<p class="muted">Aún no hay sesiones completadas.</p>'}`);
+     ${s.map(x => `<a class="card link" href="#/ver/${x.id}"><span class="rpe-dot" style="--rpebg:${rc(x.rpe)}">${x.rpe}</span><b>${fd(x.completed_at)}</b> · ${esc(x.workout_days.day_name + ' — ' + cleanTitle(x.workout_days))}${v74StripComments(x.observations) ? `<p class="quote">“${esc(stripMarkers(v74StripComments(x.observations)))}”</p>` : ''}</a>`).join('') || '<p class="muted">Aún no hay sesiones completadas.</p>'}`);
   },
   async ej(h) {
     const L = await ok(sb.from('exercises').select('*').order('muscle_group').order('name'));
@@ -1875,7 +1872,7 @@ const C = {
     html(`${offline?'<div class="card queuewarn">Sin conexión: estás viendo tu última semana guardada en el móvil.</div>':''}${qn ? `<div class="card queuewarn">Tienes ${qn} sesión${qn === 1 ? '' : 'es'} guardada${qn === 1 ? '' : 's'} en el móvil pendiente${qn === 1 ? '' : 'es'} de enviar. Se sincronizará sola al recuperar conexión.</div>` : ''}<div class="greet"><div><p class="gsal">${sal},</p><h2>${esc(first)}</h2></div>${st.w ? `<span class="gwk">Semana ${st.w.week_number}</span>` : ''}</div>${todayCta}
      ${secHead('Tu semana','Toca un día para ver su sesión o su descanso.')}
      ${st.w ? `${bar}${wk3}<div class="car" id="car">${items.map(x => x.html).join('')}</div><div class="dots" id="dots">${items.map((_, k) => `<i class="${k === 0 ? 'on' : ''}"></i>`).join('')}</div>` : '<div class="card">Tu entrenador aún no ha programado tu semana.</div>'}
-     ${secHead('Cómo vas esta semana','Check-in breve para que Víctor ajuste tu plan.')}${reminderCardHtml(ses[0]?.completed_at)}${checkinCardHtml(cks.find(c => c.week_start === monday(today())))}
+     ${reminderCardHtml(ses[0]?.completed_at)}
      ${st.w ? `${secHead('Tus próximas sesiones','Lo que te queda por hacer esta semana.')}<div class="row"><h3>Sesiones pendientes</h3><a href="#/hist">Ver historial ›</a></div>${ps || '<p class="muted">No tienes sesiones pendientes esta semana. ¡Buen trabajo!</p>'}` : ''}
      ${secHead('Tu volumen','El trabajo total de la semana, de un vistazo.')}${volumeCard(vol, st.w, ws)}`);
     const car = document.getElementById('car'), dots = document.getElementById('dots');
@@ -1890,7 +1887,7 @@ const C = {
       const mark = () => { let b = 0, bd = 1e9; const mid = carMid(); cs.forEach((c, k) => { const r = c.getBoundingClientRect(), dd = Math.abs(r.left + r.width / 2 - mid); if (dd < bd) { bd = dd; b = k; } }); [...dots.children].forEach((o, k) => o.classList.toggle('on', k === b)); bt.forEach(x => x.classList.toggle('sel', items[b] && +x.dataset.wd === items[b].wd)); };
       car.addEventListener('scroll', mark, { passive: true }); mark();
     }
-    bindCheckin(); bindReminder(); onboardingIfNew(ses.length);
+    bindReminder(); onboardingIfNew(ses.length);
     $app.onclick = async e => {
       const rb = e.target.closest('[data-rest]');
       if (rb) {
@@ -1909,7 +1906,7 @@ const C = {
     const rc = v => `hsl(${130 - (v - 1) * 13} 55% 85%)`, g = {};
     s.forEach(x => { if (!x.workout_days) return; const wn = x.workout_days.workout_weeks?.week_number ?? '—'; (g[wn] ??= []).push(x); });
     const weeks = Object.keys(g).sort((a, b) => b - a);
-    html(`<h2 class="histtitle">Historial</h2><p class="muted histsub">Tus sesiones terminadas, por semanas. Toca una para verla.</p><div class="card v74card histexport"><h3>Exportar mi historial</h3>${exportBtnsHtml}</div>${weeks.map(wn => `<section class="histgroup"><h3 class="histweek">Semana ${wn}<span>${g[wn].length} sesión${g[wn].length === 1 ? '' : 'es'}</span></h3><div class="histlist">${g[wn].map(x => `<a class="card link histcard" href="#/ver/${x.id}"><span class="rpe-dot" style="background:${rc(x.rpe ?? 5)}" aria-label="Esfuerzo ${x.rpe ?? 'sin apuntar'} de 10">${x.rpe ?? '–'}</span><span class="histmain"><b>${esc(cleanTitle(x.workout_days) || x.workout_days.day_name)}</b><small>${esc(x.workout_days.day_name)} · ${fd(x.completed_at)}</small></span><span class="histchev" aria-hidden="true">›</span></a>`).join('')}</div></section>`).join('') || '<div class="card empty histempty"><b>Aún no has completado sesiones</b><span>Cuando finalices la primera, aparecerá aquí.</span></div>'}`);
+    html(`<h2 class="histtitle">Historial</h2><p class="muted histsub">Tus sesiones terminadas, por semanas. Toca una para verla.</p><div class="card v74card histexport"><h3>Exportar mi historial</h3>${exportBtnsHtml}</div>${weeks.map(wn => `<section class="histgroup"><h3 class="histweek">Semana ${wn}<span>${g[wn].length} sesión${g[wn].length === 1 ? '' : 'es'}</span></h3><div class="histlist">${g[wn].map(x => `<a class="card link histcard" href="#/ver/${x.id}"><span class="rpe-dot" style="--rpebg:${rc(x.rpe ?? 5)}" aria-label="Esfuerzo ${x.rpe ?? 'sin apuntar'} de 10">${x.rpe ?? '–'}</span><span class="histmain"><b>${esc(cleanTitle(x.workout_days) || x.workout_days.day_name)}</b><small>${esc(x.workout_days.day_name)} · ${fd(x.completed_at)}</small></span><span class="histchev" aria-hidden="true">›</span></a>`).join('')}</div></section>`).join('') || '<div class="card empty histempty"><b>Aún no has completado sesiones</b><span>Cuando finalices la primera, aparecerá aquí.</span></div>'}`);
     bindExport(me.id, me.nombre + ' ' + me.apellidos);
   },
   async ej() { return exView(me.id); },

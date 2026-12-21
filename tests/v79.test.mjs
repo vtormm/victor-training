@@ -5,10 +5,10 @@ const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 const app=read('app.js'),css=read('style.css'),sql=read('supabase.sql');
 test('apartados diferenciados sin rediseñar',()=>{
  assert.match(css,/\.sechead\{margin:30px/);
- for(const t of ['Tu semana','Cómo vas esta semana','Programación','Resumen del mes'])assert.ok(app.includes(t),t);
+ for(const t of ['Tu semana','Programación','Resumen del mes'])assert.ok(app.includes(t),t);
 });
-test('check-in en Inicio e invitación manual',()=>{
- assert.match(app,/secHead\('Cómo vas esta semana'[\s\S]*checkinCardHtml/);
+test('sin check-in en Inicio e invitación manual',()=>{
+ assert.doesNotMatch(app,/Cómo vas esta semana/);
  assert.match(app,/Tengo un enlace o código de invitación/);
  assert.match(app,/Vincular mi cuenta/);
 });
@@ -27,8 +27,8 @@ test('borrador restaura hechas, 0 kg y circuito reps reales',()=>{
  assert.match(app,/raw\?\.done/);assert.match(app,/peso corporal, deja 0 kg/);
  assert.match(app,/actualReps/);assert.match(css,/\.circuit \.cbtns\{position:sticky/);
 });
-test('versiones v89 alineadas',()=>{
- assert.match(app,/APP_VERSION = 89/);assert.equal(JSON.parse(read('version.json')).version,89);
- assert.match(read('index.html'),/app\.js\?v=89/);assert.match(read('index.html'),/MY=89/);
- assert.match(read('service-worker.js'),/vm-v89/);
+test('versiones v90 alineadas',()=>{
+ assert.match(app,/APP_VERSION = 90/);assert.equal(JSON.parse(read('version.json')).version,90);
+ assert.match(read('index.html'),/app\.js\?v=90/);assert.match(read('index.html'),/MY=90/);
+ assert.match(read('service-worker.js'),/vm-v90/);
 });
