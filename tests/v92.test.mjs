@@ -5,5 +5,5 @@ test('v92 contraste editor y perfil',()=>{
  assert.match(css,/\.fmtbar button\{background:var\(--inset\)!important;color:var\(--oncard\)!important/);
  assert.match(css,/\.pfcard \.segtabbtn\{color:var\(--oncard\)!important/);
  assert.match(css,/\.pfcard \.segtabbtn\.on\{background:var\(--accent-fill\)!important;color:var\(--onpage\)!important/);
- assert.match(app,/APP_VERSION = 92/);
+ assert.match(app,/APP_VERSION = 93/);
 });

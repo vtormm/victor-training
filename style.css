@@ -1888,7 +1888,7 @@ nav .navind{background:color-mix(in srgb,var(--p2) 42%,var(--chrome))!important;
 .card b,.card strong,.tile b,.segcard b,.histcard b,.clientcard b,.paycard b,.basecard b{color:var(--oncard)!important}
 .card small,.tile small,.segcard small,.histcard small,.clientcard small,.paycard small,.basecard small,
 .card .muted,.tile .muted,.segcard .muted,.histcard .muted,.paycard .muted,.paysummary .muted{color:var(--mutedcard)!important;opacity:1!important}
-.card .btn,.card button:not(.ghost){color:var(--onpage)!important}
+.card .btn,.card button:not(.ghost):not(.segtabbtn):not(.prevuse):not(.actbtn):not(.vbtn):not(.stepb):not(.vtoggle):not(.mgchip):not(.fmtbtn):not(.vlnk):not(.ibtn):not(.linkbtn):not(.modx):not(.chip):not(.vchip):not(.emob):not(.swb):not(.rtl){color:var(--onpage)!important}
 .seghead b,.segmetrics b,.segtiles .tile b{color:var(--oncard)!important}
 .seghead small,.segmetrics small,.segtiles .tile small{color:var(--mutedcard)!important}
 .segmetrics>span,.segtiles .tile{background:var(--inset)!important;color:var(--oncard)!important}
@@ -2040,3 +2040,31 @@ details.card.it .exsum small{color:var(--mutedcard)!important}
 .pfcard .segtab{background:var(--inset)!important;border:1.5px solid var(--linecard)!important}
 .pfcard .segtabbtn{color:var(--oncard)!important;background:transparent!important;font-weight:800}
 .pfcard .segtabbtn.on{background:var(--accent-fill)!important;color:var(--onpage)!important;border-color:var(--accent-fill)!important}
+
+/* ===== v93 · segmentados: contraste de raíz en claro y oscuro =====
+   Causa del bug v92: .card button:not(.ghost) (0,2,1) ganaba a
+   .pfcard .segtabbtn (0,2,0) e imponía texto blanco (--onpage) sobre el
+   inset claro: «Oscuro»/«Mujer» ilegibles. Excluidos arriba y, además,
+   regla única de alta especificidad para TODOS los segmentados:
+   no elegido = texto del tema sobre inset; elegido = relleno del tema
+   con texto claro. Bodyswitch usa pastilla: elegido texto del tema. */
+.segtab{background:var(--inset)!important;border:1.5px solid var(--linecard)!important}
+.card .segtab>button.segtabbtn:not(.on),.segtab>button.segtabbtn:not(.on){background:transparent!important;color:var(--oncard)!important;border-color:transparent!important;box-shadow:none!important;font-weight:800}
+.card .segtab>button.segtabbtn.on,.segtab>button.segtabbtn.on{background:var(--accent-fill)!important;color:var(--onpage)!important;border-color:var(--accent-fill)!important;box-shadow:none!important;font-weight:900}
+.segtab.bodyswitch>button.segtabbtn{background:transparent!important}
+.segtab.bodyswitch .segpill{background:var(--accent-fill)!important}
+.card .segtab.bodyswitch>button.segtabbtn.on,.segtab.bodyswitch>button.segtabbtn.on{background:transparent!important;color:var(--onpage)!important;border-color:transparent!important}
+.card .segtab.bodyswitch>button.segtabbtn:not(.on),.segtab.bodyswitch>button.segtabbtn:not(.on){color:var(--mutedcard)!important}
+.clienttabs{background:var(--surface)!important;border:1.5px solid var(--themelin)!important}
+.clienttabs>a:not(.on){background:transparent!important;color:var(--mutedcard)!important}
+.clienttabs>a.on{background:var(--accent-fill)!important;color:var(--onpage)!important}
+.seg2 label{background:var(--inset)!important;color:var(--oncard)!important;border:1px solid var(--linecard)}
+.card .mgchip:not(.on),.mgchip:not(.on){background:var(--inset)!important;color:var(--oncard)!important;border:1px solid var(--linecard)!important}
+.card .mgchip.on,.mgchip.on{background:var(--accent-fill)!important;color:var(--onpage)!important;border-color:var(--accent-fill)!important}
+.pfcard .swb .swlab{color:var(--mutedcard)!important}
+.pfcard .swb.on .swlab{color:var(--oncard)!important}
+
+/* v93 · «Usar última» y secundarios de sesión: misma raíz que segmentados */
+.card .seswrap button.prevuse,.seswrap.list .setedit button.prevuse{background:var(--inset)!important;color:var(--accent-text)!important;border:1px solid var(--linecard)!important}
+
+.card button.vlnk,.card a.vlnk{color:var(--mutedcard)!important}
