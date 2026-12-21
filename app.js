@@ -1,4 +1,4 @@
-const APP_VERSION = 90, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 91, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -1750,6 +1750,7 @@ function circuitPlayer(d, ex, s, cfg) {
   const poseHtml = (name, cls) => { const p = poseFor(name); return p ? `<img class="cpose ${cls || ''}" data-poses="${p.join(',')}" src="${(window.POSES||{})[p[0]]||''}" alt="Avatar haciendo ${esc(name)}">` : `<div class="cpose cpose-none" aria-hidden="true">${esc((name || '?').slice(0, 1))}</div>`; };
   const nextWork = from => steps.slice(from + 1).find(x => x.kind === 'work');
   function shell(inner) {
+    window.scrollTo(0, 0); /* v91: cada paso empieza arriba, título entero */
     html(`<div class="circuit ${cfg.kind}"><a class="backlink" href="#/">← Inicio</a><div class="chead"><small>${cfg.kind === 'movilidad' ? 'Movilidad guiada' : 'Circuito HIIT'} · ${esc(d.day_name)}</small><h2>${esc(cleanTitle(d))}</h2><div class="sesprog"><i style="width:${totalWork ? st.rows.length / totalWork * 100 : 0}%"></i></div><small>${st.rows.length} de ${totalWork} ejercicios · ${cfg.rounds} ronda${cfg.rounds === 1 ? '' : 's'}</small></div>${inner}</div>`);
   }
   function intro() {

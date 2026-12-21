@@ -20,9 +20,9 @@ test('tarjetas redondeadas separadas ganan a la fila cuadrada v70, claro y oscur
   assert.ok(css.lastIndexOf('a.card.link.histcard') > css.lastIndexOf('.card.link{background:transparent'));
 });
 test('versiones v90 alineadas', () => {
-  assert.match(app, /APP_VERSION = 90/);
-  assert.equal(JSON.parse(read('version.json')).version,90);
-  assert.match(read('index.html'), /app\.js\?v=90/);
-  assert.match(read('index.html'), /MY=90/);
-  assert.match(read('service-worker.js'), /vm-v90/);
+  assert.match(app, /APP_VERSION = 91/);
+  assert.equal(JSON.parse(read('version.json')).version,91);
+  assert.match(read('index.html'), /app\.js\?v=91/);
+  assert.match(read('index.html'), /MY=91/);
+  assert.match(read('service-worker.js'), /vm-v91/);
 });

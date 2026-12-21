@@ -1914,3 +1914,121 @@ body{min-height:100dvh}
 .segmetrics>span{padding:10px 6px}
 .segmetrics b{font-size:14.5px}
 :root[data-mode="dark"] .wdi .whoy{color:var(--onpage)!important}
+
+/* ===== v91 local · sesión limpia y ordenada, bugs visuales =====
+   Jerarquía: ejercicio → serie actual (KG/REPS/Hecha protagonistas) →
+   ayudas y material discretos en tono del tema. Sin arcoíris de botones
+   ni inputs negros. Finalizar fijo abajo, sin flotar entre ejercicios. */
+/* --- Sesión: tarjeta y cabecera de ejercicio --- */
+.seswrap{padding-bottom:124px}
+.seswrap.list .excard{padding:18px;margin:14px 0}
+.seswrap .exhead{display:flex;align-items:flex-start;gap:12px}
+.seswrap .exnum{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:var(--inset)!important;color:var(--accent-text)!important;font-weight:900;font-size:15px}
+.seswrap .extitle{min-width:0}
+.seswrap .extitle b{display:block;font-size:20px;line-height:1.2;color:var(--oncard)}
+.seswrap .extitle small{display:block;margin-top:3px;font-size:13.5px;color:var(--mutedcard)}
+/* Ayudas: secundarias, mismo tono del tema, sin colores saturados */
+.seswrap.list .exhelp{display:flex;gap:8px;margin:14px 0 2px}
+.seswrap.list .exhelp .actbtn,.seswrap.list .exhelp .vlnk,
+.seswrap.list .setactions .act-info,.seswrap.list .setactions .act-video,.seswrap.list .setactions .act-last{
+  flex:1 1 0;min-width:0;min-height:44px;margin:0;padding:8px 4px;border-radius:999px;
+  background:var(--inset)!important;border:1px solid var(--linecard)!important;
+  color:var(--mutedcard)!important;font-size:13px;font-weight:700;white-space:nowrap;
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;text-decoration:none;box-shadow:none!important}
+/* Material: una línea discreta, no dos pastillas grandes */
+.seswrap.list .excard.open>.matwrap{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:10px}
+.seswrap .vtoggle{width:auto;min-height:44px;margin:0;padding:6px 2px;border:0;border-radius:8px;background:transparent!important;box-shadow:none!important;color:var(--mutedcard);font-size:13.5px;font-weight:600;display:inline-flex;gap:6px;align-items:center}
+.seswrap .vtoggle b{color:var(--accent-text)}
+.seswrap .vtoggle[data-sub]{text-decoration:underline;text-underline-offset:3px}
+.seswrap .vpick{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.seswrap .vpick[hidden]{display:none}
+.seswrap .vbtn{width:auto;min-height:44px;margin:0;padding:8px 14px;border-radius:999px;background:var(--inset)!important;color:var(--oncard);border:1px solid var(--linecard);font-size:14px;font-weight:700}
+.seswrap .vbtn.on{background:var(--accent-fill)!important;color:var(--onpage);border-color:var(--accent-fill)}
+.seswrap .subnote{flex:1 1 100%;margin:4px 0 0;font-size:13.5px;color:var(--mutedcard)}
+/* Series: filas limpias; la abierta manda */
+.seswrap.list .setrow,.seswrap.list .timerow{border-top:1px solid var(--linecard);border-radius:0;padding:2px 0;background:transparent!important;box-shadow:none!important}
+.seswrap.list .setrow.done,.seswrap.list .timerow.done{background:color-mix(in srgb,#22c55e 12%,var(--surface))!important;border:0;border-top:1px solid var(--linecard);box-shadow:inset 4px 0 0 #22c55e!important;border-radius:0}
+.seswrap.list .setsummary{min-height:56px;padding:10px 6px;color:var(--oncard)}
+.seswrap.list .sumval{color:var(--mutedcard)}
+.seswrap.list .setrow.open .setedit{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:8px 6px 18px}
+.seswrap.list .setedit .setlab{grid-column:1/-1;margin:0}
+.seswrap.list .prevuse{width:100%;min-height:48px;margin:0;padding:10px 14px;border-radius:12px;background:var(--inset)!important;border:1px solid var(--linecard)!important;color:var(--accent-text)!important;font-size:14.5px;font-weight:800}
+.seswrap.list .setlab .prev{color:var(--mutedcard);font-size:13.5px}
+.seswrap.list .step{display:block;min-width:0}
+.seswrap.list .steplab{display:block;margin:0 0 6px 2px;font-size:11.5px;font-weight:900;letter-spacing:.12em;color:var(--mutedcard)}
+.seswrap.list .stepin{display:flex;gap:6px;min-width:0}
+.seswrap.list .setedit .step input{flex:1 1 auto;min-width:0;width:auto;min-height:62px;margin:0;padding:8px 2px;border-radius:14px;background:var(--inset)!important;border:1.5px solid var(--linecard)!important;color:var(--oncard)!important;font-size:27px;font-weight:900;text-align:center}
+.seswrap.list .setedit .step input::placeholder{color:var(--mutedcard);font-size:19px;font-weight:700}
+.seswrap.list .setedit .stepb{flex:0 0 42px;width:42px;min-width:42px;min-height:62px;margin:0;padding:0;border-radius:14px;background:var(--inset)!important;border:1.5px solid var(--linecard)!important;color:var(--oncard)!important;font-size:24px;font-weight:800;box-shadow:none!important}
+.seswrap.list .setedit .doneb{grid-column:1/-1;width:100%;min-height:62px;margin:2px 0 0;border-radius:16px;background:#16a34a!important;border:2px solid #15803d!important;color:#fff!important;font-size:19px;font-weight:900}
+.seswrap.list .setedit .doneb.on{background:var(--inset)!important;color:#16a34a!important;border-color:#16a34a!important}
+.seswrap.list .setbtns{display:none}
+.seswrap.list .excard.open .setbtns{display:flex;gap:8px;margin-top:10px}
+.seswrap.list .setbtns button{flex:1;width:auto;min-height:44px;margin:0;border-radius:12px;background:transparent!important;border:1px dashed var(--linecard);color:var(--mutedcard);font-size:14px;font-weight:700;box-shadow:none!important}
+@media(max-width:360px){.seswrap.list .setedit .stepb{flex-basis:38px;width:38px;min-width:38px}.seswrap.list .setedit .step input{font-size:24px}}
+/* Finalizar: fijo abajo sobre la navegación, con hueco para no tapar contenido */
+.finishbar{position:fixed;left:50%;transform:translateX(-50%);width:min(608px,calc(100% - 32px));bottom:calc(88px + env(safe-area-inset-bottom));z-index:6;margin:0;padding:10px 12px;border-radius:18px;background:var(--surface)!important;border:1.5px solid var(--themelin)!important;box-shadow:0 12px 30px #0004!important;display:flex;align-items:center;gap:12px}
+.finishbar span{font-size:13.5px;font-weight:700;color:var(--mutedcard);white-space:nowrap}
+.finishbar button{flex:1;width:auto;margin:0;min-height:56px;border-radius:14px;background:var(--accent-fill)!important;border:0!important;color:var(--onpage)!important;font-size:16px;font-weight:900;letter-spacing:.02em}
+@media(max-width:430px){.finishbar span{display:none}}
+/* --- Circuito: título entero, botones en fila, Hecha protagonista --- */
+.circuit .ccard{padding:22px 18px 24px;text-align:center}
+.circuit .ckick{margin:0;color:var(--mutedcard);font-size:13.5px;font-weight:700}
+.circuit .cname{margin:8px 0 4px;font-size:30px;line-height:1.15;color:var(--oncard)}
+.circuit .cpose{max-height:30dvh;margin:10px auto}
+.circuit .ctime{font-size:58px;line-height:1.05;margin:8px 0;color:var(--oncard)}
+.circuit .cnext{margin:10px 0 0;color:var(--mutedcard)}
+.circuit .cnext b{color:var(--oncard)}
+.circuit .cbtns{position:static;display:flex;gap:10px;justify-content:center;flex-wrap:nowrap;margin-top:16px;padding:0;background:transparent}
+.circuit .cbtns button{flex:1 1 0;width:auto;min-width:0;min-height:58px;margin:0;padding:10px 8px;border-radius:16px;font-size:16.5px;font-weight:800;white-space:nowrap}
+.circuit .cbtns #cdone,.circuit .cbtns #cskip:not(.ghost){flex:1.5 1 0;background:#16a34a!important;color:#fff!important;border:2px solid #15803d}
+.circuit .cbtns button.ghost{background:var(--inset)!important;color:var(--oncard)!important;border:1px solid var(--linecard)}
+.circuit .chelp{margin-top:10px}
+.circuit .chelp button{flex:1 1 auto;min-height:48px;font-size:13.5px;font-weight:700;color:var(--mutedcard)!important;border-radius:999px}
+.circuit .cend{width:auto;min-height:48px;margin:12px auto 0;padding:8px 18px;background:transparent!important;border:0;color:var(--mutedcard)!important;font-size:14.5px;font-weight:700;text-decoration:underline;text-underline-offset:3px;box-shadow:none!important}
+.circuit .creps button{flex:none;width:52px;height:52px;min-height:52px;border-radius:50%}
+/* --- Modal: la ✕ es un círculo pequeño, no un óvalo --- */
+.mod>button.modx{position:sticky;top:0;float:right;width:44px;height:44px;min-height:44px;margin:0 0 8px 8px;padding:0;border-radius:50%;background:var(--inset)!important;color:var(--oncard)!important;border:1px solid var(--linecard);font-size:17px;line-height:1;z-index:2}
+.mod>button[data-x]:not(.modx){width:100%;min-height:52px;margin-top:14px;border-radius:14px;background:var(--inset)!important;color:var(--oncard)!important;border:1px solid var(--linecard);font-weight:800}
+/* --- Bases: Renombrar/Eliminar nunca cortados --- */
+#app>.row{flex-wrap:wrap;gap:10px}
+#app>.row>h2{min-width:0;overflow-wrap:anywhere}
+#app>.row>span{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+#app>.row>span button{width:auto;min-height:48px;margin:0;padding:10px 16px;border-radius:12px;background:var(--surface)!important;color:var(--oncard)!important;border:1.5px solid var(--themelin);font-weight:800;white-space:nowrap}
+.ex .acts{flex:none;display:flex;gap:6px}
+.ex .acts button{width:auto;min-height:48px;margin:0;padding:8px 12px;border-radius:12px;background:var(--inset)!important;color:var(--oncard)!important;border:1px solid var(--linecard);font-weight:700}
+@media(max-width:430px){.ex{flex-wrap:wrap}.ex .acts{flex:1 1 100%;justify-content:flex-end}}
+/* --- Ejercicios (biblioteca): texto según el fondo de su tarjeta --- */
+.card.row.it{background:var(--surface)!important;color:var(--oncard)!important}
+.card.row.it .exm b,.card.row.it .exm .desc{color:var(--oncard)!important}
+.card.row.it .exm small,.card.row.it .exm .muted{color:var(--mutedcard)!important;opacity:1!important}
+.card.row.it .acts button{background:var(--inset)!important;color:var(--oncard)!important;border:1px solid var(--linecard);min-height:48px}
+details.card.it{background:var(--surface)!important;color:var(--oncard)!important}
+details.card.it .exsum b{color:var(--oncard)!important}
+details.card.it .exsum small{color:var(--mutedcard)!important}
+/* v91 · ajustes tras captura real */
+:root[data-mode="dark"] .seswrap.list .setactions .act-info,
+:root[data-mode="dark"] .seswrap.list .setactions .act-video,
+:root[data-mode="dark"] .seswrap.list .setactions .act-last,
+:root[data-mode="dark"] .seswrap.list .prevuse{background:var(--inset)!important;border-color:var(--linecard)!important;color:var(--mutedcard)!important}
+:root[data-mode="dark"] .seswrap.list .prevuse{color:var(--accent-text)!important}
+.seswrap .vtoggle{color:var(--mutedcard)!important}
+.seswrap.list .setsummary{color:var(--oncard)!important}
+.seswrap.list .sumname{color:var(--oncard)!important}
+.seswrap.list .setrow.done .sumname{color:var(--oncard)!important}
+/* Finalizar al final de la sesión, sin flotar ni tapar la serie actual */
+.finishbar{position:static;transform:none;width:auto;margin:18px 0 8px}
+.seswrap{padding-bottom:24px}
+.circuit .cpose{max-height:23dvh}
+.circuit .ctime{font-size:50px}
+.circuit .ccard{padding:18px 16px 20px}
+.circuit .cbtns button{min-height:56px}
+.seswrap.list .excard .vtoggle{color:var(--mutedcard)!important}
+.circuit .chelp .vlnk{background:var(--inset)!important;color:var(--mutedcard)!important;border:1px solid var(--linecard)}
+.seswrap.list .exhelp{margin-top:12px}
+.seswrap.list .excard.open>.matwrap{margin-top:6px}
+.seswrap.list .setrow.open .setedit{gap:10px;padding-bottom:14px}
+.seswrap.list .setedit .step input,.seswrap.list .setedit .stepb{min-height:56px}
+.seswrap.list .setedit .doneb{min-height:58px}
+.card.row.it{display:flex!important;gap:12px;align-items:flex-start}
+.card.row.it .vlnk{background:var(--inset)!important;color:var(--oncard)!important;border:1px solid var(--linecard);border-radius:999px;padding:8px 14px;min-height:44px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:700;font-size:13.5px}
