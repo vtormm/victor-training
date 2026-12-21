@@ -1,4 +1,4 @@
-const APP_VERSION = 94, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 95, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -259,8 +259,8 @@ function bodySvg(view, hasData, active, sil) {
   const s = SIL[sil] || SIL.chico;
   const shapes = s.z[view].map(([k, p]) => {
     const on = hasData.has(k), sel = active === k;
-    const fill = sel ? 'var(--b)' : on ? 'var(--p3)' : '#000', fo = sel ? '.6' : on ? '.38' : '0';
-    return `<polygon data-mg="${esc(k)}" class="mgshape" points="${p}" fill="${fill}" fill-opacity="${fo}"/>`;
+    const fill = sel ? 'var(--b)' : on ? 'var(--b)' : '#000', fo = sel ? '.72' : on ? '.5' : '0';
+    return `<polygon data-mg="${esc(k)}" class="mgshape${on||sel?' on':''}" points="${p}" fill="${fill}" fill-opacity="${fo}"/>`;
   }).join('');
   const [vx, vy, vw, vh] = s.vb[view].split(' '), clipId = `silclip-${sil}-${view}`;
   return `<svg viewBox="${s.vb[view]}" class="bodysvg" preserveAspectRatio="xMidYMid meet"><defs><clipPath id="${clipId}"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}"/></clipPath></defs><g clip-path="url(#${clipId})"><image href="${s.img}" width="${s.w}" height="${s.h}"/>${shapes}</g></svg>`;
@@ -1217,7 +1217,7 @@ async function exView(cid, back) {
   const chipsHtml = view => zonesOf(view).map(k => `<button type="button" class="mgchip" data-mgchip="${esc(k)}" aria-pressed="false">${esc(k)}</button>`).join('');
   const silhouette = `<div class="silcard"><div class="segtab bodyswitch" data-view="front" role="group" aria-label="Vista del cuerpo"><i class="segpill" aria-hidden="true"></i><button type="button" class="segtabbtn on" data-view="front" aria-pressed="true">Frontal</button><button type="button" class="segtabbtn" data-view="back" aria-pressed="false">Posterior</button></div>
    <div class="bodywrap"><div id="bodyFront">${bodySvg('front', hasData, null, sil)}</div><div id="bodyBack" style="display:none">${bodySvg('back', hasData, null, sil)}</div></div>
-   <p class="muted c silhint">En azul, los músculos con registros. Toca la figura o un nombre.</p>
+   <p class="muted c silhint">Destacados, los músculos con registros. Toca la figura o un nombre.</p>
    <div class="mgchips" id="mgChips">${chipsHtml('front')}</div>
    <p class="muted c" id="mgLabel"></p></div>`;
   const byMuscle = v74SetsByMuscle(L.map(l => ({ d: l.workout_sessions.started_at, mg: l.workout_exercises.exercises.muscle_group, type: parseVariant(l.variant).type })), monday(today()));

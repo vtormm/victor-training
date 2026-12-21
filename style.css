@@ -1888,7 +1888,7 @@ nav .navind{background:color-mix(in srgb,var(--p2) 42%,var(--chrome))!important;
 .card b,.card strong,.tile b,.segcard b,.histcard b,.clientcard b,.paycard b,.basecard b{color:var(--oncard)!important}
 .card small,.tile small,.segcard small,.histcard small,.clientcard small,.paycard small,.basecard small,
 .card .muted,.tile .muted,.segcard .muted,.histcard .muted,.paycard .muted,.paysummary .muted{color:var(--mutedcard)!important;opacity:1!important}
-.card .btn,.card button:not(.ghost):not(.segtabbtn):not(.prevuse):not(.actbtn):not(.vbtn):not(.stepb):not(.vtoggle):not(.mgchip):not(.fmtbtn):not(.vlnk):not(.ibtn):not(.linkbtn):not(.modx):not(.chip):not(.vchip):not(.emob):not(.swb):not(.rtl):not([data-fmt]):not(.dmenubtn){color:var(--onpage)!important}
+.card .btn,.card button:not(.ghost):not(.segtabbtn):not(.prevuse):not(.actbtn):not(.vbtn):not(.stepb):not(.vtoggle):not(.mgchip):not(.fmtbtn):not(.vlnk):not(.ibtn):not(.linkbtn):not(.modx):not(.chip):not(.vchip):not(.emob):not(.swb):not(.rtl):not([data-fmt]):not(.dmenubtn):not([data-a="add"]):not([data-a="addmany"]):not([data-a="addex"]):not([data-a="addexmany"]){color:var(--onpage)!important}
 .seghead b,.segmetrics b,.segtiles .tile b{color:var(--oncard)!important}
 .seghead small,.segmetrics small,.segtiles .tile small{color:var(--mutedcard)!important}
 .segmetrics>span,.segtiles .tile{background:var(--inset)!important;color:var(--oncard)!important}
@@ -2114,3 +2114,55 @@ details.card.it .exsum small{color:var(--mutedcard)!important}
 .card .fmtbar>button[data-fmt]{background:var(--inset)!important;color:var(--oncard)!important;border:1px solid var(--linecard)!important}
 .card .dmenu-list>button[data-a]{background:transparent!important;color:var(--oncard)!important}
 .card .dmenu-list>button[data-a].danger{color:#dc2626!important}
+
+/* ===== v95 local · tanda 1: programados compactos + silueta ===== */
+/* Entrenos programados (entrenador y bases): fila compacta, nombre+dosis
+   a la izquierda y acciones pequeñas a la derecha en la misma línea. */
+.dcard .ex,.card>.ex{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center;padding:10px 0}
+.dcard .exn{grid-column:1}
+.dcard .exd{display:contents}
+.dcard .exd small{grid-column:1;margin-top:2px}
+.dcard .ex .acts,.card>.ex .acts{grid-column:2;grid-row:1/span 2;display:flex;gap:5px;align-self:center}
+.dcard .ex .acts button,.card>.ex .acts button{min-width:44px;min-height:44px;height:44px;padding:0 10px;border-radius:11px;font-size:14px}
+.dcard .ex .acts button[data-a="ed"],.card>.ex .acts button[data-a="ed"]{padding:0 12px;font-size:13.5px;font-weight:800}
+.card>.ex>div:first-child{min-width:0}
+.card>.ex>div:first-child small{color:var(--mutedcard)}
+/* Silueta: tarjeta del tema, figura grande y legible, destacado en el
+   color del tema y chips en rejilla sin corte. */
+.silcard{background:var(--surface)!important;border:1.5px solid var(--themelin)!important;border-radius:20px;padding:14px 14px 10px;box-shadow:0 10px 24px rgba(0,0,0,.14)}
+.bodywrap{background:var(--inset);border:1px solid var(--linecard);border-radius:16px;padding:6px 0 2px;margin-top:12px}
+.bodysvg{height:min(520px,62dvh)}
+.bodysvg image{filter:contrast(1.25) brightness(.92)}
+:root[data-mode="dark"] .bodysvg image{filter:invert(1) contrast(1.15) brightness(1.05)}
+.mgshape{stroke:var(--p3);stroke-width:2;stroke-linejoin:round}
+.silhint{color:var(--mutedcard)!important;font-weight:600}
+.mgchips{flex-wrap:wrap;overflow:visible;justify-content:center;padding:2px 0 8px}
+.mgchip{min-height:44px;padding:8px 16px}
+.mgshape{stroke:none}
+.mgshape.on{stroke:var(--p3);stroke-width:2.5}
+.dcard .progact button,.card>.progact button{background:var(--inset)!important;color:var(--oncard)!important;border:1.5px dashed var(--themelin)!important;font-weight:800}
+.card .progact>button[data-a="add"],.card .progact>button[data-a="addmany"],.card .progact>button[data-a="addex"],.card .progact>button[data-a="addexmany"]{background:var(--inset)!important;color:var(--oncard)!important;border:1.5px dashed var(--themelin)!important}
+
+/* v95 corrección programación: márgenes reales y jerarquía limpia.
+   La regla antigua .dcard{padding:16px 0} dejaba el texto pegado al borde. */
+.card.dcard{padding:18px 16px 16px!important}
+.dcard .dhead{padding:0 2px 12px;margin:0 0 12px;border-bottom:1px solid var(--linecard)}
+.dcard .dtitle b{font-size:18px;line-height:1.25}
+.dcard .dtitle span{margin-top:3px;font-size:14px}
+.dcard .ex,.card>.ex{display:block;background:var(--inset);border:1px solid var(--linecard);border-radius:14px;padding:12px 14px;margin:0 0 10px}
+.dcard .exn b,.card>.ex>div:first-child b{font-size:15.5px;line-height:1.35}
+.dcard .exd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+.dcard .exd small,.card>.ex>div:first-child small{display:block;margin-top:3px;font-size:13.5px;line-height:1.4;color:var(--mutedcard)}
+.dcard .ex .acts,.card>.ex .acts{display:flex;gap:6px;flex:none;margin:0}
+.card>.ex .acts{justify-content:flex-end;margin-top:10px}
+.dcard .ex .acts button,.card>.ex .acts button{min-width:40px;width:40px;min-height:44px;height:44px;padding:0;border-radius:11px;font-size:15px}
+.dcard .ex .acts button[data-a="ed"],.card>.ex .acts button[data-a="ed"]{width:auto;padding:0 14px;font-size:13.5px;font-weight:800}
+.dcard .progact{margin:4px 0 0}
+.dcard .progact button{min-height:48px}
+@media (max-width:380px){.dcard .exd{flex-wrap:wrap}.dcard .ex .acts{margin-left:auto}}
+.dcard .exd{flex-wrap:nowrap}
+.dcard .exd small{flex:1;min-width:0}
+.dcard .ex .acts{gap:5px}
+.dcard .ex .acts button{min-width:36px;width:36px}
+.dcard .ex .acts button[data-a="ed"]{width:auto;padding:0 11px}
+@media (max-width:380px){.dcard .exd{flex-wrap:wrap}}
