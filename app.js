@@ -1,4 +1,4 @@
-const APP_VERSION = 97, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 98, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -1655,45 +1655,9 @@ const T = {
     };
   },
   async bases() {
-    const [L, lib, clients] = await Promise.all([
-      ok(sb.from('session_templates').select('id,name,template_exercises(id)').order('name')),
-      ok(sb.from('exercises').select('id,name,category,muscle_group').order('name')),
-      ok(sb.from('profiles').select('id,nombre,apellidos').eq('trainer_id', me.id).order('nombre'))]);
-    const GOALS = [
-      {id:'grasa',name:'Pérdida de grasa',desc:'3 días · cuerpo completo + cardio suave. Ajusta cargas y material a cada cliente.',days:[
-        ['Lunes','Cuerpo completo A',[['Sentadilla goblet',3,10,12,2],['Press banca',3,8,10,2],['Jalón al pecho',3,10,12,2],['Bicicleta estática',1,0,0,3]]],
-        ['Miércoles','Cuerpo completo B',[['Peso muerto rumano',3,8,10,2],['Press inclinado',3,8,10,2],['Remo bilateral',3,10,12,2],['Plancha',3,0,0,2]]],
-        ['Viernes','Cuerpo completo C',[['Prensa de piernas',3,10,12,2],['Flexiones',3,8,15,2],['Remo unilateral',3,10,12,2],['Hip thrust',3,10,12,2]]]]},
-      {id:'fuerza',name:'Fuerza',desc:'3 días · básicos pesados, pocas reps y RIR bajo. Solo con técnica segura.',days:[
-        ['Lunes','Sentadilla y empuje',[['Sentadilla goblet',4,5,6,1],['Press banca',4,5,6,1],['Remo bilateral',3,6,8,2]]],
-        ['Miércoles','Peso muerto y tirón',[['Peso muerto rumano',4,5,6,1],['Jalón al pecho',4,6,8,1],['Press inclinado',3,6,8,2]]],
-        ['Viernes','Pierna y torso',[['Prensa de piernas',4,6,8,1],['Hip thrust',3,6,8,2],['Fondos en paralelas',3,6,10,2]]]]},
-      {id:'vuelta',name:'Vuelta tras pausa',desc:'2 días suaves · RIR alto, sin llegar al fallo. Sube poco a poco.',days:[
-        ['Lunes','Vuelta suave A',[['Sentadilla goblet',2,8,10,4],['Press banca',2,8,10,4],['Jalón al pecho',2,10,12,4]]],
-        ['Jueves','Vuelta suave B',[['Peso muerto rumano',2,8,10,4],['Flexiones',2,6,10,4],['Remo unilateral',2,10,12,4],['Plancha',2,0,0,3]]]]}];
+    const L = await ok(sb.from('session_templates').select('id,name,template_exercises(id)').order('name'));
     html(`<div class="row"><h2>Sesiones base</h2><button id="nb">+ Nueva</button></div><p class="muted">Plantillas para crear días rápido con “+ Día”. Al crear un día desde una, se copia: puedes cambiar series, reps y RIR de ese cliente sin tocar la base.</p>
-     ${secHead('Plantillas por objetivo','Una semana de partida en un toque. Después ajustas ejercicios, cargas y material a cada cliente.')}
-     <div class="goalgrid">${GOALS.map(g=>`<article class="card goalcard"><b>${g.name}</b><p class="muted">${g.desc}</p><small>${g.days.map(d=>d[0]).join(' · ')}</small><button data-goal="${g.id}">Aplicar a un cliente</button></article>`).join('')}</div>
-     ${secHead('Tus sesiones base','Toca una para ver o cambiar sus ejercicios.')}<div class="baselist">${L.map(t => `<a class="card link basecard" href="#/base/${t.id}"><span><b>${esc(t.name)}</b><small>${t.template_exercises.length} ejercicio${t.template_exercises.length===1?'':'s'}</small></span><span class="segchev">›</span></a>`).join('')}</div> || '<p class="muted">Aún no tienes sesiones base. Crea una con “+ Nueva” o desde un día con “Guardar como sesión base”.</p>'}`);
-    $app.querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{
-      const g=GOALS.find(x=>x.id===b.dataset.goal), byName=Object.fromEntries(lib.map(e=>[normTxt(e.name),e]));
-      const missing=[...new Set(g.days.flatMap(d=>d[2].map(x=>x[0]).filter(n=>!byName[normTxt(n)])))];
-      const m=modal(`<form id="goalf"><h3>${g.name}</h3><p class="muted">${g.desc}</p>
-       <label class="flab">Cliente<select name="dst">${clients.map(c=>`<option value="${c.id}">${esc(c.nombre+' '+c.apellidos)}</option>`).join('')}</select></label>
-       <label class="flab">Empieza el lunes<input name="start" type="date" required value="${dAdd(monday(today()),7)}"></label>
-       <p class="muted">${g.days.map(d=>`<b>${d[0]}</b> · ${d[1]}: ${d[2].map(x=>esc(x[0])).join(', ')}`).join('<br>')}</p>
-       ${missing.length?`<p class="err">No están en tu biblioteca y se saltarán: ${missing.map(esc).join(', ')}.</p>`:''}
-       <p class="err" id="goale"></p><button>Crear semana</button></form>`);
-      m.querySelector('#goalf').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target),start=monday(f.get('start')),dst=f.get('dst');
-        try{const all=await ok(sb.from('workout_weeks').select('id,week_number,week_start').eq('client_id',dst));
-          if(all.some(w=>String(w.week_start).slice(0,10)===start)){m.querySelector('#goale').textContent='Ese cliente ya tiene una semana que empieza ese lunes. Elige otra fecha.';unlockForm(ev.target);return}
-          const nw=await ok(sb.from('workout_weeks').insert({client_id:dst,week_number:Math.max(0,...all.map(w=>w.week_number))+1,week_start:start}).select().single());
-          let order=0; for(const [dayName,title,exs] of g.days){const nd=await ok(sb.from('workout_days').insert({week_id:nw.id,day_name:dayName,title,day_order:++order}).select().single());
-            const rows=exs.map(([n,sets,r1,r2,rir],i)=>{const e=byName[normTxt(n)];return e?{workout_day_id:nd.id,exercise_id:e.id,exercise_order:i+1,sets,reps_min:r1||8,reps_max:r2||12,rir_min:rir,rir_max:rir+1,track_mode:r1?'reps':'time',duration_target:r1?null:30,variant:null,trainer_notes:' [[VM-REST:90]]'}:null}).filter(Boolean);
-            if(rows.length)await ok(sb.from('workout_exercises').insert(rows));}
-          m.remove();toast('Semana creada desde plantilla');location.hash='#/w/'+nw.id;
-        }catch(er){console.error(er);unlockForm(ev.target);m.querySelector('#goale').textContent='No se ha podido crear la semana.'}};
-    });
+     ${secHead('Tus sesiones base','Toca una para ver o cambiar sus ejercicios.')}${L.length?`<div class="baselist">${L.map(t => `<a class="card link basecard" href="#/base/${t.id}"><span><b>${esc(t.name)}</b><small>${t.template_exercises.length} ejercicio${t.template_exercises.length===1?'':'s'}</small></span><span class="segchev">›</span></a>`).join('')}</div>`:'<p class="muted">Aún no tienes sesiones base. Crea una con “+ Nueva” o desde un día con “Guardar como sesión base”.</p>'}`);
     document.getElementById('nb').onclick = async () => {
       const nm = prompt('Nombre de la sesión base (ej. Pierna A)'); if (!nm || !nm.trim()) return;
       try { const t = await ok(sb.from('session_templates').insert({ trainer_id: me.id, name: nm.trim() }).select().single()); location.hash = '#/base/' + t.id; } catch (e) { console.error(e); toast('No se ha podido crear (¿nombre repetido?).'); }
@@ -2020,10 +1984,10 @@ const C = {
     const vPicker = x2 => { const cur = lgV(x2) || x2.variant || '', sub = lgSub(x2); return `<div class="matwrap"><button type="button" class="vtoggle" data-vtoggle="${x2.id}" aria-expanded="false">Material · <b>${cur && VARIANTS[cur] ? VARIANTS[cur] : 'Sin especificar'}</b><span aria-hidden="true">▾</span></button><button type="button" class="vtoggle" data-sub="${x2.id}">¿Material ocupado? Cambiar</button><div class="vpick" hidden>${Object.entries(VARIANTS).map(([k, l]) => `<button type="button" class="vbtn ${cur === k ? 'on' : ''}" data-vset="${x2.id}" data-v="${k}">${l}</button>`).join('')}</div><input type="hidden" name="v_${x2.id}" value="${cur || ''}"><input type="hidden" name="sub_${x2.id}" value="${esc(sub.sub || '')}"><input type="hidden" name="subname_${x2.id}" value="${esc(sub.subName || '')}"><p class="subnote" data-subnote="${x2.id}" ${sub.sub || sub.subName ? '' : 'hidden'}>Sustituido por <b>${esc(sub.subName || lib.find(e => e.id === sub.sub)?.name || 'otro ejercicio')}</b> · <button type="button" class="linkbtn" data-unsub="${x2.id}">Deshacer</button></p></div>`; };
     const totSets = ex.reduce((a, x) => a + nr(x), 0);
     html(`<div class="seswrap list"><a class="backlink" href="#/">← Inicio</a><div class="seshead"><small>${esc(d.day_name)}</small><h2>${esc(cleanTitle(d))}</h2><div class="sesprogrow"><span id="sesprogtext">0/${totSets} series</span><span>${ex.length} ejercicios</span>${s?.completed ? '<span>Editando sesión hecha</span>' : ''}</div><div class="sesprog" role="progressbar" aria-label="Series hechas" aria-valuemin="0" aria-valuemax="${totSets}" aria-valuenow="0" id="sesprogbar"><i id="sesprogfill"></i></div></div><div id="restbar" class="restbar" hidden role="timer" aria-label="Temporizador de descanso"><div class="resttop"><span class="restlab">${CLOCK_SVG} Descanso</span><b id="resttime">1:30</b><button type="button" class="restpause" data-restpause aria-label="Pausar descanso">${PAUSE_SVG}</button><button type="button" class="restx" data-restcancel aria-label="Saltar descanso">Saltar</button></div><div class="restprog"><i id="restprog"></i></div><div class="restchips">${[60, 90, 120, 180].map(s2 => `<button type="button" data-restsec="${s2}">${fmtClock(s2)}</button>`).join('')}<button type="button" data-restminus aria-label="Quitar 30 segundos">−30s</button><button type="button" data-restplus aria-label="Añadir 30 segundos">+30s</button></div></div>${s?.completed ? '<div class="card editnote">✏️ Estás editando una sesión ya completada (se puede hasta 3 días después).</div>' : ''}<form id="sf">
-     ${ex.map((x, xi) => x.track_mode === 'time' ? `<div class="card excard" data-excard="${xi}"><div class="exhead"><span class="exnum">${xi + 1}</span><div class="extitle"><b data-exname="${x.id}">${esc(x.exercises.name)}</b><small>${x.sets} × ${fmtTime(x.duration_target)}${x.exercises.muscle_group ? ' · ' + esc(x.exercises.muscle_group) : ''}</small></div></div>${exActions(x)}
+     ${ex.map((x, xi) => x.track_mode === 'time' ? `<div class="card excard" data-excard="${xi}"><div class="exhead"><span class="exnum">${xi + 1}</span><span class="exstatus" data-exstatus></span><div class="extitle"><b data-exname="${x.id}">${esc(x.exercises.name)}</b><small>${x.sets} × ${fmtTime(x.duration_target)}${x.exercises.muscle_group ? ' · ' + esc(x.exercises.muscle_group) : ''}</small></div></div>${exActions(x)}
       ${cleanNote(x) ? `<p class="quote">${esc(cleanNote(x))}</p>` : ''}${vPicker(x)}
       <div class="sets" data-x="${x.id}">${Array.from({ length: nr(x) }, (_, i) => timeRow(x, i + 1)).join('')}</div>${setBtns(x)}</div>`
-       : `<div class="card excard" data-excard="${xi}"><div class="exhead"><span class="exnum">${xi + 1}</span><div class="extitle"><b data-exname="${x.id}">${esc(x.exercises.name)}</b><small>${x.sets} × ${x.reps_min}–${x.reps_max} reps · RIR ${x.rir_min}–${x.rir_max}${loadOf(x) ? ' · Objetivo ' + fmtKg(loadOf(x)) + ' kg' : ''}${x.exercises.muscle_group ? ' · ' + esc(x.exercises.muscle_group) : ''}</small></div></div>${exActions(x)}
+       : `<div class="card excard" data-excard="${xi}"><div class="exhead"><span class="exnum">${xi + 1}</span><span class="exstatus" data-exstatus></span><div class="extitle"><b data-exname="${x.id}">${esc(x.exercises.name)}</b><small>${x.sets} × ${x.reps_min}–${x.reps_max} reps · RIR ${x.rir_min}–${x.rir_max}${loadOf(x) ? ' · Objetivo ' + fmtKg(loadOf(x)) + ' kg' : ''}${x.exercises.muscle_group ? ' · ' + esc(x.exercises.muscle_group) : ''}</small></div></div>${exActions(x)}
       ${cleanNote(x) ? `<p class="quote">${esc(cleanNote(x))}</p>` : ''}${vPicker(x)}
       <div class="sets" data-x="${x.id}">${Array.from({ length: nr(x) }, (_, i) => repRow(x, i + 1)).join('')}</div>${setBtns(x)}</div>`).join('')}
      <div class="card endcard"><b>¿Cómo te has sentido?</b><div class="rpe">${Array.from({ length: 10 }, (_, i) => `<label><input type="radio" name="rpe" value="${i + 1}" ${s?.rpe === i + 1 ? 'checked' : ''}><span style="--h:${130 - i * 13}">${RPE[i][0]}<small>${i + 1}</small></span></label>`).join('')}</div><p id="rl" class="rl muted">${s?.rpe ? RPE[s.rpe - 1].join(' ') + ' (' + s.rpe + '/10)' : 'Toca cómo ha sido de duro'}</p></div>
@@ -2051,6 +2015,13 @@ const C = {
     }
     function paintList() {
       let nextFound = false;
+      const states = cards().map((c, xi) => {
+        const rows = rowsIn(xi), allDone = rows.length && rows.every(r => r.classList.contains('done'));
+        const hasNext = rows.some(r => !r.classList.contains('done'));
+        return { allDone, hasNext };
+      });
+      const curIdx = curEx >= 0 ? curEx : states.findIndex(x => x.hasNext);
+      const nextIdx = states.findIndex((x, i) => i > curIdx && x.hasNext);
       cards().forEach((c, xi) => {
         let cardOpen = false;
         rowsIn(xi).forEach(r => {
@@ -2061,6 +2032,11 @@ const C = {
           r.classList.toggle('nextset', isNext); if (isNext) nextFound = true;
         });
         c.classList.toggle('open', cardOpen);
+        const st = states[xi].allDone ? 'done' : xi === curIdx ? 'current' : xi === nextIdx ? 'next' : 'todo';
+        c.classList.toggle('ex-done', st === 'done'); c.classList.toggle('ex-current', st === 'current');
+        c.classList.toggle('ex-next', st === 'next'); c.classList.toggle('ex-todo', st === 'todo');
+        const pill = c.querySelector('[data-exstatus]');
+        if (pill) pill.textContent = st === 'done' ? '✓ Hecho' : st === 'current' ? '● Ahora' : st === 'next' ? 'Siguiente' : 'Pendiente';
       });
       syncSummaries();
     }
