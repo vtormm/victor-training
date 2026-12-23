@@ -1,4 +1,4 @@
-const APP_VERSION = 99, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 100, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -97,7 +97,7 @@ const dayCfg=d=>{const m=String(d?.title||'').match(CIRCUIT_RE);let c=null;try{c
 const tplCfg=t=>dayCfg({title:t?.name||''});
 const isHiitTitle=t=>/^hiit\b/i.test(cleanTitle({title:t||''}));
 const effectiveCfg=(d,ex)=>dayCfg(d)||(isHiitTitle(d?.title)&&ex?.length&&ex.every(x=>x.track_mode==='time')?{type:'circuit',kind:'hiit',rounds:Math.min(12,Math.max(1,...ex.map(x=>+x.sets||1))),roundRest:60}:null);
-const cleanTitle=d=>String(d?.title||'').replace(CIRCUIT_RE,'').replace(/\s*\[\[VM-REPLY\|.*$/,'').trim();
+const cleanTitle=d=>String(d?.title??d?.name??'').replace(CIRCUIT_RE,'').replace(/\s*\[\[VM-REPLY\|.*$/,'').trim();
 const withCfg=(title,cfg)=>cleanTitle({title})+(cfg?` [[VM-CIRCUIT:${JSON.stringify(cfg)}]]`:'');
 const exRest=x=>{if(x?.rest_seconds!=null)return Math.max(0,+x.rest_seconds||0);const m=String(x?.trainer_notes||'').match(/\[\[VM-REST:(\d+)\]\]/);return m?+m[1]:20};
 const cleanNote=x=>String(x?.trainer_notes||'').replace(/\s*\[\[VM-(REST:\d+|LOAD:[\d.]+)\]\]\s*/g,' ').replace(/^\[\[VM-REPLY\|[^\]]*\]\].*$/gm,'').trim();
@@ -127,9 +127,9 @@ const POSE_MAP=[
  [/rotaciones? de hombro( con banda)?|hombro con banda/i,['movilidad-rotaciones-hombro-banda-inicio','movilidad-rotaciones-hombro-banda-final']],
  [/zancada con rotaci[oó]n|zancada.*rotaci/i,['movilidad-zancada-rotacion-inicio','movilidad-zancada-rotacion-final']],
  [/hombro.*puerta|pecho.*puerta|apertura de pecho/i,['movilidad-hombro-puerta-inicio','movilidad-hombro-puerta-final']],
- [/escalador/i,['escalador-a','escalador-b']],
- [/soldaditos|skipping/i,['soldaditos-a','soldaditos-b']],
- [/zancada con salto/i,['zancada-salto-a','zancada-salto-b']],
+ [/escalador/i,['escalador-a']],
+ [/soldaditos|skipping/i,['soldaditos-a']],
+ [/zancada con salto/i,['zancada-salto-a']],
  [/plancha lateral izquierda/i,['plancha-lateral-b']],
  [/plancha lateral/i,['plancha-lateral']],
  [/plancha tocando hombro|tocando hombro/i,['plancha-hombro']],
@@ -1681,18 +1681,19 @@ const T = {
   async base(h) {
     const id = h[1];
     const [t, lib] = await Promise.all([
-      ok(sb.from('session_templates').select('*,template_exercises(*,exercises(name,category))').eq('id', id).single()),
+      ok(sb.from('session_templates').select('*,template_exercises(*,exercises(name,category,description,video_url,muscle_group))').eq('id', id).single()),
       ok(sb.from('exercises').select('id,name,category,muscle_group').order('muscle_group').order('name'))]);
     const ex = t.template_exercises.sort((a, b) => a.exercise_order - b.exercise_order);
     const bcfg=tplCfg(t)||(isHiitTitle(t.name)&&ex.length&&ex.every(x=>x.track_mode==='time')?{type:'circuit',kind:'hiit',rounds:Math.max(1,...ex.map(x=>+x.sets||1)),roundRest:60}:null);
     html(`<a class="backlink" href="#/bases">← Sesiones base</a><div class="row"><h2>${esc(cleanTitle(t))}</h2><span><button class="sm ghost" data-a="ren">Renombrar</button> <button class="sm ghost" data-a="delb">Eliminar</button></span></div>
-     <div class="card">${ex.map((x, i) => `<div class="ex ${cc(x.exercises.category)}"><div><b>${i + 1}. ${esc(x.exercises.name)}</b><br><small>${x.track_mode === 'time' ? `${x.sets} series × ${fmtTime(x.duration_target)}` : `${x.sets} × ${x.reps_min}–${x.reps_max} · RIR ${x.rir_min}–${x.rir_max}`}${x.variant && VARIANTS[x.variant] ? ' · ' + esc(VARIANTS[x.variant]) : ''}${cleanNote(x) ? ' · ' + esc(cleanNote(x)) : ''}</small></div><div class="acts"><button class="sm ghost" data-a="up" data-id="${x.id}">↑</button><button class="sm ghost" data-a="dn" data-id="${x.id}">↓</button><button class="sm ghost" data-a="ed" data-id="${x.id}">Editar</button><button class="sm ghost" data-a="del" data-id="${x.id}">✕</button></div></div>`).join('') || '<p class="muted">Sin ejercicios todavía.</p>'}<div class="progact"><button data-a="add">+ Ejercicio</button><button type="button" class="ghost" data-a="addmany">+ Añadir varios</button></div></div>
+     ${bcfg?`<button class="cbig cstart-top" data-a="preview">▶ EMPEZAR${bcfg.kind==='hiit'?' EL HIIT':' LA VISTA PREVIA'}</button><p class="muted"><small>Vista previa del reproductor tal como lo verá el cliente. No se guarda ninguna sesión.</small></p>`:''}<div class="card">${ex.map((x, i) => `<div class="ex ${cc(x.exercises.category)}"><div><b>${i + 1}. ${esc(x.exercises.name)}</b><br><small>${x.track_mode === 'time' ? `${x.sets} series × ${fmtTime(x.duration_target)}` : `${x.sets} × ${x.reps_min}–${x.reps_max} · RIR ${x.rir_min}–${x.rir_max}`}${x.variant && VARIANTS[x.variant] ? ' · ' + esc(VARIANTS[x.variant]) : ''}${cleanNote(x) ? ' · ' + esc(cleanNote(x)) : ''}</small></div><div class="acts"><button class="sm ghost" data-a="up" data-id="${x.id}">↑</button><button class="sm ghost" data-a="dn" data-id="${x.id}">↓</button><button class="sm ghost" data-a="ed" data-id="${x.id}">Editar</button><button class="sm ghost" data-a="del" data-id="${x.id}">✕</button></div></div>`).join('') || '<p class="muted">Sin ejercicios todavía.</p>'}<div class="progact"><button data-a="add">+ Ejercicio</button><button type="button" class="ghost" data-a="addmany">+ Añadir varios</button></div></div>
      <form id="tplcfg" class="card"><h3>Tipo de sesión</h3><p class="muted">Si es circuito, al crear un día desde esta base se abrirá en el reproductor guiado a pantalla completa, ronda a ronda.</p><label>Tipo<select name="stype"><option value="gym">Gimnasio (series, peso y reps)</option><option value="circuit" ${bcfg?'selected':''}>Circuito guiado HIIT / movilidad</option></select></label><div class="g"><label>HIIT o movilidad<select name="ckind"><option value="hiit" ${bcfg?.kind!=='movilidad'?'selected':''}>HIIT</option><option value="movilidad" ${bcfg?.kind==='movilidad'?'selected':''}>Movilidad / estiramientos</option></select></label><label>Rondas<input name="rounds" type="number" inputmode="numeric" min="1" max="12" value="${bcfg?.rounds||2}"></label><label>Descanso entre rondas (s)<input name="roundRest" type="number" inputmode="numeric" min="0" max="600" value="${bcfg?.roundRest??60}"></label></div><button>Guardar tipo</button></form>
      <p class="muted"><small>Los cambios aquí solo afectan a los días que crees a partir de ahora, no a los ya creados.</small></p>`);
     document.getElementById('tplcfg').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await ok(sb.from('session_templates').update({name:withCfg(cleanTitle(t),f.get('stype')==='circuit'?{type:'circuit',kind:f.get('ckind'),rounds:+f.get('rounds')||1,roundRest:+f.get('roundRest')||0}:null)}).eq('id',id));toast('Tipo de sesión guardado');route()}catch(er){console.error(er);unlockForm(ev.target);toast('No se ha podido guardar el tipo.')}};
     $app.onclick = async e => {
       const b = e.target.closest('[data-a]'); if (!b) return; const { a, id: xid } = b.dataset;
       try {
+        if (a === 'preview') return circuitPlayer({id,title:t.name,day_name:'Sesión base'},ex,null,bcfg,true);
         if (a === 'add') return exModal(lib, null, r => ok(sb.from('template_exercises').insert({ ...r, template_id: id, exercise_order: Math.max(0, ...ex.map(y => y.exercise_order)) + 1 })));
         if (a === 'addmany') { const m = modal(`<form id="manyf"><h3>Añadir varios ejercicios</h3><p class="muted">${esc(cleanTitle(t))}. Marca todos los que quieras y se añaden de una vez.</p><input id="manyq" type="search" placeholder="Buscar ejercicio o músculo"><div class="g"><label class="flab">Series<input name="sets" type="number" min="1" max="12" value="3"></label><label class="flab">Reps desde<input name="r1" type="number" min="1" max="100" value="8"></label><label class="flab">Reps hasta<input name="r2" type="number" min="1" max="100" value="12"></label><label class="flab">RIR desde<input name="i1" type="number" min="0" max="10" value="1"></label><label class="flab">RIR hasta<input name="i2" type="number" min="0" max="10" value="2"></label></div><div id="manylist" class="manylist">${lib.map(e => { const dup = ex.some(x => x.exercise_id === e.id); return `<label class="manyrow" data-q="${esc(normTxt(e.name + ' ' + (e.muscle_group || '')))}"><input type="checkbox" name="ex" value="${e.id}" ${dup ? 'data-dup="1"' : ''}><span><b>${esc(e.name)}</b><small>${esc(e.muscle_group || '')}${dup ? ' · Ya está en esta base' : ''}</small></span></label>`; }).join('')}</div><button>Añadir marcados</button></form>`);
           try { const dose = JSON.parse(localStorage.getItem('vm_manydose') || 'null'); if (dose) Object.entries(dose).forEach(([k, v]) => { const i = m.querySelector(`[name=${k}]`); if (i) i.value = v; }); } catch (e) { }
@@ -1796,7 +1797,7 @@ async function finishScreen(rows, ex, sid, opts = {}) {
 }
 
 // ---------- REPRODUCTOR DE CIRCUITO ----------
-function circuitPlayer(d, ex, s, cfg) {
+function circuitPlayer(d, ex, s, cfg, preview) {
   const steps = circuitSteps(ex, cfg), totalWork = steps.filter(x => x.kind === 'work').length;
   const key = `circuit:${me.id}:${d.id}`, startKey = `vm_start:${me.id}:${d.id}`;
   let st = { i: -1, rows: [] };
@@ -1810,18 +1811,17 @@ function circuitPlayer(d, ex, s, cfg) {
   const nextWork = from => steps.slice(from + 1).find(x => x.kind === 'work');
   function shell(inner) {
     window.scrollTo(0, 0); /* v91: cada paso empieza arriba, título entero */
-    html(`<div class="circuit ${cfg.kind}"><a class="backlink" href="#/">← Inicio</a><div class="chead"><small>${cfg.kind === 'movilidad' ? 'Movilidad guiada' : 'Circuito HIIT'} · ${esc(d.day_name)}</small><h2>${esc(cleanTitle(d))}</h2><div class="sesprog"><i style="width:${totalWork ? st.rows.length / totalWork * 100 : 0}%"></i></div><small>${st.rows.length} de ${totalWork} ejercicios · ${cfg.rounds} ronda${cfg.rounds === 1 ? '' : 's'}</small></div>${inner}</div>`);
+    html(`<div class="circuit ${cfg.kind}"><a class="backlink" href="${preview?'#/base/'+d.id:'#/'}">← ${preview?'Volver a la base':'Inicio'}</a><div class="chead"><small>${cfg.kind === 'movilidad' ? 'Movilidad guiada' : 'Circuito HIIT'} · ${esc(d.day_name)}</small><h2>${esc(cleanTitle(d))}</h2><div class="sesprog"><i style="width:${totalWork ? st.rows.length / totalWork * 100 : 0}%"></i></div><small>${st.rows.length} de ${totalWork} ejercicios · ${cfg.rounds} ronda${cfg.rounds === 1 ? '' : 's'}</small></div>${inner}</div>`);
   }
   function intro() {
     stop();
     const mats = [...new Set(ex.flatMap(materialOf))], est = circuitEstimate(ex, cfg);
-    shell(`<div class="card ccard"><img class="cpose" src="${(window.POSES||{})['pensativo-v']||''}" alt="Avatar de Víctor preparándose"><h3>${st.i >= 0 ? 'Sigue donde ibas' : '¿Empezamos?'}</h3>
-     <p class="muted">${ex.length} ejercicios · ${cfg.rounds} ronda${cfg.rounds === 1 ? '' : 's'} · <b>unos ${fmtTime(est)}</b> en total.</p>
-     <p class="muted"><b>Material:</b> ${mats.length ? esc(mats.join(' · ')) : 'sin material, solo tu cuerpo'}.</p>
+    shell(`<div class="card ccard"><h3>${preview?'Vista previa · ':''}${st.i >= 0 && !preview ? 'Sigue donde ibas' : '¿Empezamos?'}</h3>
+     <p class="muted">${ex.length} ejercicios · ${cfg.rounds} ronda${cfg.rounds === 1 ? '' : 's'} · <b>unos ${fmtTime(est)}</b> en total. <b>Material:</b> ${mats.length ? esc(mats.join(' · ')) : 'sin material, solo tu cuerpo'}.</p>
+     <button class="cbig cstart-top" id="cstart">▶ ${st.i >= 0 && !preview ? 'SEGUIR' : 'EMPEZAR'}${cfg.kind==='hiit'?' EL HIIT':''}</button>
      <ol class="clist">${ex.map(x => { const [easy, hard] = easyHard(x); return `<li><b>${esc(x.exercises.name)}</b><span>${x.track_mode === 'time' ? fmtTime(x.duration_target) : (x.reps_min === x.reps_max ? x.reps_max : x.reps_min + '–' + x.reps_max) + ' reps'} · descanso ${exRest(x)}s</span><small class="eh"><b>Más fácil:</b> ${esc(easy)}<br><b>Más exigente:</b> ${esc(hard)}</small></li>`; }).join('')}</ol>
-     <p class="muted">Elige la versión que te vaya hoy: la app te guía paso a paso, trabaja, descansa y sigue.</p>
-     <button class="cbig" id="cstart">${st.i >= 0 ? 'SEGUIR' : 'EMPEZAR'}</button></div>`);
-    document.getElementById('cstart').onclick = () => go(st.i >= 0 ? st.i : 0);
+     <p class="muted">Elige la versión que te vaya hoy: la app te guía paso a paso, trabaja, descansa y sigue.${preview?' Esto es solo una vista previa: no se guarda ninguna sesión.':''}</p></div>`);
+    document.getElementById('cstart').onclick = () => go(st.i >= 0 && !preview ? st.i : 0);
   }
   function record(step, actual) {
     const x = step.x;
@@ -1871,6 +1871,7 @@ function circuitPlayer(d, ex, s, cfg) {
   }
   function endScreen() {
     stop();
+    if(preview){shell(`<div class="card ccard"><img class="cpose" src="${(window.POSES||{})['pulgar-arriba-v']||''}" alt="Avatar de Víctor con el pulgar arriba"><h3>Fin de la vista previa</h3><p class="muted">Has hecho ${st.rows.length} de ${totalWork} ejercicios. No se ha guardado nada.</p><a class="btn cbig cstart-top" href="#/base/${d.id}">← Volver a la base</a></div>`);return;}
     shell(`<div class="card ccard"><img class="cpose" src="${(window.POSES||{})['pulgar-arriba-v']||''}" alt="Avatar de Víctor con el pulgar arriba"><h3>¡Circuito terminado!</h3><button type="button" class="ghost" id="cbackend">← Volver al circuito</button><p class="muted">Has hecho ${st.rows.length} de ${totalWork} ejercicios.</p><form id="cform"><b>¿Cómo te has sentido?</b><div class="rpe">${Array.from({ length: 10 }, (_, i) => `<label><input type="radio" name="rpe" value="${i + 1}"><span style="--h:${130 - i * 13}">${RPE[i][0]}<small>${i + 1}</small></span></label>`).join('')}</div><textarea name="obs" maxlength="2000" placeholder="¿Cómo ha ido? (opcional)"></textarea><p class="err" id="cerr" role="alert"></p><button class="cbig">FINALIZAR SESIÓN</button></form></div>`);
     const cbe = document.getElementById('cbackend'); if (cbe) cbe.onclick = () => go(Math.max(0, steps.length - 1));
     document.getElementById('cform').onsubmit = async ev => {

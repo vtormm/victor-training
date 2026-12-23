@@ -2215,3 +2215,6 @@ a.btn.wabtn:active{transform:scale(.98);filter:brightness(.94)}
 .circuit .chead,.circuit .chead h2{color:#fff!important}
 .circuit .chead small{color:#ffffffd9!important}
 .circuit>.backlink{color:#fff!important}
+
+.cstart-top{min-height:68px;font-size:20px;font-weight:800;letter-spacing:.02em;margin:6px 0 14px;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.ccard .cstart-top,.circuit .cstart-top{background:#22c55e!important;color:#fff!important;border:0}
