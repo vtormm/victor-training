@@ -2355,3 +2355,20 @@ details.newex form,details.tplcfgbox form{padding-bottom:12px}
 .card button.favbtn.on{color:#d97706!important}
 .hoyacts .btn:not(.ghost):not(.hoywa),.hoyacts button:not(.ghost),.baseacts .btn:not(.ghost),.baseacts button:not(.ghost){background:var(--b)!important;background-image:none!important;color:#fff!important}
 .basehead{align-items:flex-start}.basehead h2{flex:1;min-width:0;margin:0}.basehead .favbtn{margin-top:2px}
+
+/* v104 audit fixes */
+.clienttools button{background:var(--b)!important;color:#fff!important}
+.clienttools .btn.ghost{background:var(--inset)!important;color:var(--oncard,var(--d))!important;border:1.5px solid var(--themelin,var(--bd))}
+.setrow input,.timerow input{min-width:0;padding-left:2px;padding-right:2px;font-size:20px}
+.circuit .cbtns button{flex:1 1 auto;padding:0 12px;white-space:nowrap}
+.circuit .cbtns .ghost{flex:1 1 30%}
+.toast{z-index:200}
+.paymonth b{text-transform:none}
+.seswrap .setedit input{font-size:19px!important;letter-spacing:-.02em}
+.circuit .cbtns{display:grid;grid-template-columns:1fr 1fr 1fr}
+.circuit .cbtns button{min-width:0;font-size:15px;padding:0 6px}
+.circuit .chelp button{font-size:13.5px!important}
+/* v104 circuito: ayudas en 2 columnas, Terminar a ancho completo (antes 3 col. cortaban el texto) */
+.circuit .chelp{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.circuit .chelp button{min-width:0;width:100%;padding:10px;white-space:normal;overflow-wrap:break-word;line-height:1.2;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center}
+.circuit .chelp .cend{grid-column:1/-1;justify-self:center;width:auto;min-width:min(220px,100%);margin:0}

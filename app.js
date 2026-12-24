@@ -1,4 +1,4 @@
-const APP_VERSION = 103, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 104, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -1477,7 +1477,7 @@ const T = {
       limitations: latestCk?.discomfort && latestCk.discomfort !== 'Sin molestias' ? 'Molestias compartidas: ' + latestCk.discomfort : '' });
     const payExpected = (+payRow?.expected_cents || 0) / 100, payPaid = (+payRow?.paid_cents || 0) / 100;
     const payState = payExpected ? payStatus(payExpected, payPaid, payRow?.due_date, today()) : 'Sin importe';
-    const monthName = new Date(monthFirst + 'T12:00:00').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+    const _mn = new Date(monthFirst + 'T12:00:00').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }); const monthName = _mn.charAt(0).toUpperCase() + _mn.slice(1);
     const intl = phoneIntl(file.phone);
     const fileRow = (label, value) => `<div class="cfrow"><span>${label}</span><b>${value || '—'}</b></div>`;
     const clientFileHtml = `${secHead('Ficha del cliente','Contacto, pago y datos para trabajar. Solo lo ves tú.')}
