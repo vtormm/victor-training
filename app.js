@@ -1,4 +1,4 @@
-const APP_VERSION = 110, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 111, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -148,7 +148,7 @@ const POSE_MAP=[
  [/plancha|plank/i,['plancha']],
  [/beber|hidrat/i,['beber-agua']]];
 const poseFor=name=>{const p=POSE_MAP.find(([re])=>re.test(name||''));return p?p[1]:null};
-/* Biblioteca: solo poses revisadas >=7 y movimiento exacto. La silueta de músculos se mantiene;
+/* Biblioteca: solo poses revisadas >=8 y movimiento exacto. La silueta de músculos se mantiene;
    el avatar en la tarjeta es una opción adicional, no la sustituye. */
 const LIB_POSE_MAP=[
  [/dominadas/i,['dominadas']],
