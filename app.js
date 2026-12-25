@@ -1,4 +1,4 @@
-const APP_VERSION = 104, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 105, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -1019,8 +1019,106 @@ const TUTORIAL = `<div class="card tutcard"><div class="tuthead"><svg viewBox="0
  <details class="tut2"><summary>${tIc('book')}Comentarios y recordatorio<i class="chev"></i></summary><div><p>Al terminar una sesión puedes dejar un <b>comentario</b> en la sesión o en un ejercicio concreto (por ejemplo, si algo te dolió). Víctor te responde ahí mismo o por WhatsApp.</p><p>Si pasan varios días sin entrenar, la app te lo recuerda con un mensaje amable <b>al abrirla</b> (no envía notificaciones). Puedes cambiar los días o desactivarlo en <b>Perfil</b>.</p></div></details>
  <details class="tut2"><summary>${tIc('clock')}Tu progreso y exportar tu historial<i class="chev"></i></summary><div><p>En <b>Ejercicios</b> verás tu último peso, tu mejor peso (PR), la tendencia de las últimas 4 y 12 semanas, las series por músculo de esta semana y, tu peso corporal si consta.</p><p>Tu historial es tuyo: en <b>Historial</b> o <b>Perfil</b> puedes <b>exportarlo en CSV</b> (para Excel) o <b>imprimirlo / guardarlo como PDF</b> desde el navegador.</p></div></details>
  <details class="tut2"><summary>${tIc('user')}Perfil y la app en tu móvil<i class="chev"></i></summary><div><p>En <b>Perfil</b> puedes cambiar el aspecto de la app (fondo claro u oscuro y color), la figura de hombre o mujer que se ve en Ejercicios, leer esta ayuda, contactar con tu entrenador, ver la privacidad, descargar o borrar tus datos y cerrar sesión.</p><p>La app está pensada para usarse con una mano y sin hacer zoom: todo se toca con botones grandes. Cuando haya una versión nueva, se actualizará sola al abrirla; no tienes que hacer nada.</p></div></details></div>`;
+
+/* v105 · Experiencia y logros: calculados de sesiones, semanas y series reales,
+   sin tabla nueva ni servicios externos. Logros exigentes a propósito. */
+const V105_LEVELS=[[0,'Arrancando'],[500,'En marcha'],[1200,'Constante'],[2200,'Fuerte'],[3500,'Imparable'],[5500,'Atleta'],[8000,'Élite'],[12000,'Leyenda']];
+const v105Progress=(sessions,weeks,logs)=>{
+ sessions=sessions||[];weeks=weeks||[];logs=logs||[];
+ const done=new Set(sessions.map(s=>s.workout_day_id));
+ const full=weeks.filter(w=>{const d=w.workout_days||[];return d.length>=2&&d.every(x=>done.has(x.id))})
+   .sort((a,b)=>String(a.week_start)<String(b.week_start)?-1:1);
+ let streak=0,best=0,prev=null;
+ full.forEach(w=>{const t=Date.parse(w.week_start);streak=(prev&&t-prev<=8*864e5)?streak+1:1;best=Math.max(best,streak);prev=t});
+ const n=sessions.length,f=full.length,xp=n*100+f*250;
+ let li=0;V105_LEVELS.forEach((l,i)=>{if(xp>=l[0])li=i});
+ const next=V105_LEVELS[li+1]||null;
+ /* fechas: semana natural lunes-domingo y mes natural */
+ const dayOf=v=>{const d=new Date(v);return isNaN(d)?null:new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+ const wkKey=d=>{const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return x.getTime()};
+ const sesDays=sessions.map(s=>dayOf(s.completed_at||s.started_at)).filter(Boolean);
+ const byWeek={},byMonth={};
+ sesDays.forEach(d=>{const k=wkKey(d);(byWeek[k]=byWeek[k]||new Set()).add(d.getTime());
+   const m=d.getFullYear()+'-'+d.getMonth();(byMonth[m]=byMonth[m]||new Set()).add(k)});
+ const weekKeys=Object.keys(byWeek).map(Number).sort((a,b)=>a-b);
+ let run=0,weekStreak=0,pk=null;
+ weekKeys.forEach(k=>{run=(pk!==null&&k-pk<=8*864e5)?run+1:1;weekStreak=Math.max(weekStreak,run);pk=k});
+ const maxDaysWeek=Math.max(0,...Object.values(byWeek).map(x=>x.size));
+ const weeks4=Object.values(byWeek).filter(x=>x.size>=4).length;
+ const weeks5=Object.values(byWeek).filter(x=>x.size>=5).length;
+ const fullMonths=Object.values(byMonth).filter(x=>x.size>=4).length;
+ /* series: volumen, repeticiones, tiempos por tipo y récords */
+ const dayTitle={};weeks.forEach(w=>(w.workout_days||[]).forEach(d=>dayTitle[d.id]=String(d.title||'')));
+ let sets=0,volume=0,reps=0,cardioMin=0,circuitMin=0,mobMin=0;
+ const volWeek={},cardioSes=new Set(),exSet=new Set(),catSet=new Set(),prDays={};
+ logs.forEach((l,i)=>{
+  if(String(l.variant||'').split('|').includes('calentamiento'))return;
+  const we=l.workout_exercises||{},ex=we.exercises||{},ws=l.workout_sessions||{};
+  const d=dayOf(ws.completed_at||ws.started_at),dur=+l.duration_seconds||0,w=+l.weight||0,r=+l.reps||0;
+  if(w>0&&r>0||r>0||dur>0)sets++;
+  if(ex.name)exSet.add(we.exercise_id||ex.name);
+  if(ex.category)catSet.add(ex.category);
+  if(w>0&&r>0){volume+=w*r;if(d){const k=wkKey(d);volWeek[k]=(volWeek[k]||0)+w*r}}
+  reps+=r;
+  if(dur>0){const title=dayTitle[ws.workout_day_id]||'';
+   if(ex.category==='cardio'||/cardio|el[ií]ptica|bici|remo erg/i.test(ex.name||'')){cardioMin+=dur/60;cardioSes.add(ws.started_at||l.session_id||i)}
+   else if(ex.category==='movilidad'||/movilidad|estiramiento/i.test(title))mobMin+=dur/60;
+   else if(/hiit|circuito/i.test(title)||ex.category==='funcional'){circuitMin+=dur/60;cardioSes.add(ws.started_at||l.session_id||i)}}
+  const mode=dur>0?'t':w>0?'w':'r',score=dur>0?dur:w>0?w*(1+Math.min(r,12)/30):r;
+  if(score>0&&d){const key=(we.exercise_id||ex.name||'?')+'|'+mode,dk=d.getTime();
+   prDays[key]=prDays[key]||{};if(!(prDays[key][dk]>=score))prDays[key][dk]=score}
+ });
+ let prs=0;
+ Object.values(prDays).forEach(days=>{let top=null;
+  Object.keys(days).map(Number).sort((a,b)=>a-b).forEach(k=>{if(top!==null&&days[k]>top+0.01)prs++;if(top===null||days[k]>top)top=days[k]})});
+ const bestWeekVol=Math.max(0,...Object.values(volWeek));
+ const A=(icon,name,cur,goal)=>({icon,name,cur:Math.floor(cur),goal,got:cur>=goal});
+ const groups=[
+  ['Constancia',[
+   A('🏅','10 sesiones',n,10),A('🥉','25 sesiones',n,25),A('🥈','50 sesiones',n,50),A('🥇','100 sesiones',n,100),A('🏆','200 sesiones',n,200),
+   A('📅','4 semanas completas',f,4),A('🔥','8 semanas completas',f,8),A('💎','12 semanas completas',f,12),A('👑','26 semanas completas',f,26),
+   A('⚡','4 semanas seguidas completas',best,4),A('🌟','12 semanas seguidas completas',best,12),
+   A('🔁','8 semanas seguidas entrenando',weekStreak,8),A('🧱','12 semanas seguidas entrenando',weekStreak,12),A('🗓️','26 semanas seguidas entrenando',weekStreak,26),
+   A('🌙','1 mes completo',fullMonths,1),A('🌕','3 meses completos',fullMonths,3),A('🚀','6 meses completos',fullMonths,6),A('🏔️','12 meses completos',fullMonths,12)]],
+  ['Fuerza',[
+   A('🧮','250 series hechas',sets,250),A('💪','500 series hechas',sets,500),A('🦾','1.000 series hechas',sets,1000),A('🏋️','2.500 series hechas',sets,2500),A('👑','5.000 series hechas',sets,5000),
+   A('⚖️','25.000 kg de volumen total',volume,25000),A('🚚','100.000 kg de volumen total',volume,100000),A('🏗️','250.000 kg de volumen total',volume,250000),A('🌋','500.000 kg de volumen total',volume,500000),A('🌍','1.000.000 kg de volumen total',volume,1000000),
+   A('📈','5.000 kg en una semana',bestWeekVol,5000),A('🔝','10.000 kg en una semana',bestWeekVol,10000),A('💥','20.000 kg en una semana',bestWeekVol,20000),
+   A('🔢','2.500 repeticiones totales',reps,2500),A('🎯','10.000 repeticiones totales',reps,10000),A('♾️','25.000 repeticiones totales',reps,25000),
+   A('⭐','5 récords personales',prs,5),A('🌠','10 récords personales',prs,10),A('🏆','25 récords personales',prs,25),A('👑','50 récords personales',prs,50)]],
+  ['Cardio y circuito',[
+   A('🚴','300 min de cardio',cardioMin,300),A('❤️','600 min de cardio',cardioMin,600),A('🔥','1.500 min de cardio',cardioMin,1500),A('🏅','3.000 min de cardio',cardioMin,3000),
+   A('⏱️','180 min de circuito',circuitMin,180),A('⚡','360 min de circuito',circuitMin,360),A('🌪️','900 min de circuito',circuitMin,900),A('🏆','1.800 min de circuito',circuitMin,1800),
+   A('🧘','120 min de movilidad',mobMin,120),A('🌿','300 min de movilidad',mobMin,300),A('🕊️','600 min de movilidad',mobMin,600),
+   A('🎽','10 sesiones de cardio o circuito',cardioSes.size,10),A('🥇','25 sesiones de cardio o circuito',cardioSes.size,25),A('👑','50 sesiones de cardio o circuito',cardioSes.size,50)]],
+  ['Ritmo semanal',[
+   A('📆','4 días en una semana',maxDaysWeek,4),A('🖐️','5 días en una semana',maxDaysWeek,5),A('🔥','6 días en una semana',maxDaysWeek,6),
+   A('🧭','4 semanas con 4 o más días',weeks4,4),A('🛤️','12 semanas con 4 o más días',weeks4,12),A('🏔️','26 semanas con 4 o más días',weeks4,26),
+   A('⭐','4 semanas de 5 días',weeks5,4),A('👑','12 semanas de 5 días',weeks5,12)]],
+  ['Variedad',[
+   A('🎲','15 ejercicios distintos',exSet.size,15),A('🧩','25 ejercicios distintos',exSet.size,25),A('🏆','40 ejercicios distintos',exSet.size,40),
+   A('🌈','4 tipos de entrenamiento',catSet.size,4),A('🎨','6 tipos de entrenamiento',catSet.size,6),A('👑','7 tipos de entrenamiento',catSet.size,7)]]
+ ].map(([cat,ach])=>({cat,ach,got:ach.filter(a=>a.got).length}));
+ return {xp,n,f,best,weekStreak,fullMonths,sets,volume:Math.round(volume),bestWeekVol:Math.round(bestWeekVol),reps,
+  cardioMin:Math.floor(cardioMin),circuitMin:Math.floor(circuitMin),mobMin:Math.floor(mobMin),prs,
+  level:li+1,levelName:V105_LEVELS[li][1],nextXp:next?next[0]:null,nextName:next?next[1]:null,
+  pct:next?Math.min(100,Math.round((xp-V105_LEVELS[li][0])/(next[0]-V105_LEVELS[li][0])*100)):100,
+  groups,ach:groups.flatMap(g=>g.ach)};
+};
+const v105XpHtml=p=>`<div class="card pfcard xpcard"><div class="xphead"><div><h3 class="pftitle">Tu experiencia</h3><p class="muted pfdesc">Cada sesión hecha suma 100 XP. Completar toda la semana, 250 XP extra.</p></div><div class="xplevel"><b>Nivel ${p.level}</b><span>${esc(p.levelName)}</span></div></div>
+ <div class="xpbar" role="progressbar" aria-valuenow="${p.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso al siguiente nivel"><i style="width:${p.pct}%"></i></div>
+ <p class="xpmeta"><b>${p.xp.toLocaleString('es-ES')} XP</b>${p.nextXp?` · faltan ${(p.nextXp-p.xp).toLocaleString('es-ES')} XP para ${esc(p.nextName)}`:' · nivel máximo'} · ${p.n} sesiones · ${p.f} semanas completas</p>
+ <h4 class="xptitle">Logros <small>${p.ach.filter(a=>a.got).length}/${p.ach.length}</small></h4>
+ ${p.groups.map((g,i)=>`<details class="achcat" ${i===0?'open':''}><summary><b>${esc(g.cat)}</b><span>${g.got}/${g.ach.length}</span></summary><div class="achgrid">${g.ach.map(a=>`<div class="ach ${a.got?'got':''}"><span aria-hidden="true">${a.icon}</span><b>${esc(a.name)}</b><small>${a.got?'Conseguido':`${Math.min(a.cur,a.goal).toLocaleString('es-ES')}/${a.goal.toLocaleString('es-ES')}`}</small></div>`).join('')}</div></details>`).join('')}</div>`;
+const TERMS_HTML=`<h3>Términos y condiciones</h3><div class="desc rich"><p>Esta app es la herramienta de entrenamiento de <b>Víctor Martínez</b> para sus clientes. Al usarla aceptas usarla solo para tu entrenamiento y cuidar tu contraseña.</p><p>El entrenamiento lo programa tu entrenador a partir de lo que compartes. Si algo te duele o tienes una lesión, para y avísale antes de seguir; la app no sustituye el consejo médico.</p><p>La experiencia y los logros se calculan de tus sesiones registradas y son solo un reconocimiento de tu constancia.</p><p>Qué datos se guardan y tus derechos están explicados en <b>Privacidad en claro</b>, en este mismo apartado.</p></div>`;
 async function perfil() {
   const t = me.role === 'TRAINER';
+  let xpHtml = '';
+  if (!t) { try { const [ses, wks, logs] = await Promise.all([
+      allRows(() => sb.from('workout_sessions').select('workout_day_id,completed_at').eq('client_id', me.id).eq('completed', true)),
+      allRows(() => sb.from('workout_weeks').select('id,week_start,workout_days(id,title)').eq('client_id', me.id)),
+      allRows(() => sb.from('set_logs').select('session_id,weight,reps,duration_seconds,variant,workout_exercises(exercise_id,exercises(name,category)),workout_sessions!inner(client_id,completed,started_at,completed_at,workout_day_id)').eq('workout_sessions.client_id', me.id).eq('workout_sessions.completed', true)).catch(() => [])]);
+    xpHtml = v105XpHtml(v105Progress(ses, wks, logs)); } catch (e) { console.error(e); xpHtml = v105XpHtml(v105Progress([], [])); } }
   let localClientData = {}; try { localClientData = JSON.parse(localStorage.getItem('vm_clientdata_' + me.id) || '{}'); } catch (e) {}
   const cd = { contact_phone: me.contact_phone || localClientData.contact_phone || '', training_goal: me.training_goal || localClientData.training_goal || '',
     training_days_per_week: me.training_days_per_week || localClientData.training_days_per_week || '', training_place: me.training_place || localClientData.training_place || '',
@@ -1032,34 +1130,42 @@ async function perfil() {
     [cd.training_days_per_week ? `${esc(cd.training_days_per_week)} días/semana` : '', esc(cd.training_place)].filter(Boolean).join(' · '),
     [cdPhone ? `Teléfono ···${esc(cdPhone.slice(-3))}` : '', cd.equipment ? `Material: ${esc(cd.equipment)}` : '', cd.limitations ? 'Limitaciones compartidas' : ''].filter(Boolean).join(' · ')
   ].filter(Boolean);
-  html(`<div class="pflist"><div class="hero pf"><div class="av" aria-hidden="true">${esc(((me.nombre[0] || '') + (me.apellidos[0] || '')).toUpperCase())}</div><div class="pfwho"><h2>${esc(me.nombre + ' ' + me.apellidos)}</h2><small>${esc(me.email)}</small><span class="pfrole">${t ? 'Entrenador' : 'Tu cuenta de entrenamiento'}</span></div></div>
-   <div class="card pfcard"><h3 class="pftitle">Aspecto de la app</h3><p class="muted pfdesc">Elige el fondo y el color principal. Se guarda solo, al momento.</p><p class="pflab" id="pflab-fondo">Fondo</p><div class="segtab" role="group" aria-labelledby="pflab-fondo"><button type="button" class="segtabbtn ${normTheme(me.theme).startsWith('pro_') ? '' : 'on'}" data-tm="light" aria-pressed="${!normTheme(me.theme).startsWith('pro_')}">Claro</button><button type="button" class="segtabbtn ${normTheme(me.theme).startsWith('pro_') ? 'on' : ''}" data-tm="dark" aria-pressed="${normTheme(me.theme).startsWith('pro_')}">Oscuro</button></div><p class="pflab" id="pflab-color">Color principal</p><div class="sw" id="sw" role="group" aria-labelledby="pflab-color">${swatchesHtml(normTheme(me.theme))}</div></div>
-   ${t ? '' : `<div class="card pfcard"><h3 class="pftitle">Figura de Ejercicios</h3><p class="muted pfdesc">La figura que se ve en la pestaña Ejercicios para mostrar los músculos que trabajas.</p><div class="segtab" role="group" aria-label="Figura"><button type="button" class="segtabbtn ${me.silueta === 'chica' ? '' : 'on'}" data-s="chico" aria-pressed="${me.silueta !== 'chica'}">Hombre</button><button type="button" class="segtabbtn ${me.silueta === 'chica' ? 'on' : ''}" data-s="chica" aria-pressed="${me.silueta === 'chica'}">Mujer</button></div></div>`}
-   ${t ? '' : `<div class="card pfcard clientdata" id="clientdatacard"><div class="clientdata-head"><h3 class="pftitle">Datos para tu entrenamiento</h3><span class="clientdata-badge ${cdComplete ? 'done' : ''}">${cdComplete ? 'Completo' : `${cdCore}/4`}</span></div>
-    <div class="clientdata-summary">${cdSummary.length ? cdSummary.map(x => `<p>${x}</p>`).join('') : '<p>Aún no has añadido tus datos.</p>'}
+  const personalizar = `<div class="card pfcard"><h3 class="pftitle">Personalizar</h3><p class="muted pfdesc">Color de la app, tu avatar y avisos. Se guarda solo, al momento.</p><p class="pflab" id="pflab-fondo">Fondo</p><div class="segtab" role="group" aria-labelledby="pflab-fondo"><button type="button" class="segtabbtn ${normTheme(me.theme).startsWith('pro_') ? '' : 'on'}" data-tm="light" aria-pressed="${!normTheme(me.theme).startsWith('pro_')}">Claro</button><button type="button" class="segtabbtn ${normTheme(me.theme).startsWith('pro_') ? 'on' : ''}" data-tm="dark" aria-pressed="${normTheme(me.theme).startsWith('pro_')}">Oscuro</button></div><p class="pflab" id="pflab-color">Color de la aplicación</p><div class="sw" id="sw" role="group" aria-labelledby="pflab-color">${swatchesHtml(normTheme(me.theme))}</div>
+   ${t ? '' : `<p class="pflab">Tu avatar en Ejercicios</p><div class="segtab" role="group" aria-label="Avatar"><button type="button" class="segtabbtn ${me.silueta === 'chica' ? '' : 'on'}" data-s="chico" aria-pressed="${me.silueta !== 'chica'}">Chico</button><button type="button" class="segtabbtn ${me.silueta === 'chica' ? 'on' : ''}" data-s="chica" aria-pressed="${me.silueta === 'chica'}">Chica</button></div>
+   <p class="pflab">Recordatorio amable</p><p class="muted pfdesc">Si pasan estos días sin entrenar, te lo recordamos al abrir la app, sin notificaciones.</p><label class="flab">Recordarme si no entreno en<select id="remindsel">${[[0,'Nunca (desactivado)'],[2,'2 días'],[3,'3 días'],[4,'4 días'],[5,'5 días'],[7,'7 días']].map(([v,l]) => `<option value="${v}" ${reminderDays() === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}</div>`;
+  const datos = t
+    ? `<div class="card pfcard"><h3 class="pftitle">Datos personales</h3><p class="muted pfdesc">El teléfono que verán tus clientes en su Perfil. Se guarda en tu cuenta, no en el código de la app.</p><label class="flab">Teléfono / WhatsApp<input id="myphone" inputmode="tel" autocomplete="tel" placeholder="Ej. 600 123 123" value="${esc(me.contact_phone || '')}"></label><button type="button" id="savephone" class="pfbtn">Guardar contacto</button></div>`
+    : `<div class="card pfcard clientdata" id="clientdatacard"><div class="clientdata-head"><h3 class="pftitle">Datos personales</h3><span class="clientdata-badge ${cdComplete ? 'done' : ''}">${cdComplete ? 'Completo' : `${cdCore}/4`}</span></div>
+    <div class="clientdata-summary"><p><b>${esc(me.nombre + ' ' + me.apellidos)}</b> · ${esc(me.email)}</p>${cdSummary.map(x => `<p>${x}</p>`).join('')}
      <p class="muted">${cdComplete ? 'Solo los ve Víctor.' : `Te ${cdMissing === 1 ? 'falta 1 dato básico' : `faltan ${cdMissing} datos básicos`} para adaptar mejor tu plan. Es opcional y solo los ve Víctor.`}</p></div>
-    <button type="button" id="clientdataedit" class="ghost pfbtn clientdata-toggle" aria-expanded="false" aria-controls="clientdataform">${cdComplete ? 'Editar datos' : 'Completar datos'}</button>
+    <button type="button" id="clientdataedit" class="ghost pfbtn clientdata-toggle" aria-expanded="false" aria-controls="clientdataform">${cdComplete ? 'Cambiar mis datos' : 'Completar datos'}</button>
     <form id="clientdataform" hidden>
-     <p class="muted pfdesc">Opcional. Solo los ve Víctor, para contactarte y adaptar tu plan. No los ven otros clientes. Puedes dejarlos en blanco o borrarlos cuando quieras.</p>
+     <p class="muted pfdesc">Solo los ve Víctor, para contactarte y adaptar tu plan. No los ven otros clientes.</p>
+     <label class="flab">Nombre<input name="nombre" autocomplete="given-name" maxlength="60" required value="${esc(me.nombre)}"></label>
+     <label class="flab">Apellidos<input name="apellidos" autocomplete="family-name" maxlength="80" required value="${esc(me.apellidos)}"></label>
      <label class="flab">Tu teléfono / WhatsApp<input name="phone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="Ej. 600 123 123" value="${esc(cd.contact_phone)}"></label>
      <label class="flab">Tu objetivo<input name="goal" maxlength="160" placeholder="Ej. perder grasa y ganar fuerza" value="${esc(cd.training_goal)}"></label>
      <label class="flab">Días que puedes entrenar por semana<input name="days" type="number" inputmode="numeric" min="1" max="7" placeholder="Ej. 5" value="${esc(cd.training_days_per_week)}"></label>
      <label class="flab">Dónde entrenas<input name="place" maxlength="120" placeholder="Ej. gimnasio, casa, parque" value="${esc(cd.training_place)}"></label>
      <label class="flab">Material que tienes<input name="equipment" maxlength="240" placeholder="Ej. máquinas, mancuernas, banda" value="${esc(cd.equipment)}"></label>
-     <label class="flab">Lesiones o limitaciones que quieras compartir<textarea name="limitations" maxlength="500" rows="3" placeholder="Solo si quieres contarlo. Ej. me molesta el hombro derecho">${esc(cd.limitations)}</textarea></label>
+     <label class="flab">Lesiones o limitaciones que quieras compartir<textarea name="limitations" maxlength="500" rows="3" placeholder="Solo si quieres contarlo">${esc(cd.limitations)}</textarea></label>
      <div class="clientdata-actions"><button type="button" id="clientdatacancel" class="ghost pfbtn">Cancelar</button><button type="submit" class="pfbtn">Guardar mis datos</button></div>
-    </form></div>`}
-   ${t ? '' : TUTORIAL}
-    ${t ? `<div class="card pfcard"><h3 class="pftitle">Tu contacto para clientes</h3><p class="muted pfdesc">El teléfono que verán tus clientes en su Perfil. Se guarda en tu cuenta, no en el código de la app.</p><label class="flab">Teléfono / WhatsApp<input id="myphone" inputmode="tel" autocomplete="tel" placeholder="Ej. 600 123 123" value="${esc(me.contact_phone || '')}"></label><button type="button" id="savephone" class="pfbtn">Guardar contacto</button></div>`
-      : `<div class="card pfcard" id="contactcard"><h3 class="pftitle">Habla con tu entrenador</h3><p class="muted pfdesc">¿Dudas con tu entrenamiento o con la app? Escríbele a <b>Víctor Martínez</b>.</p><div id="contactbody"><p class="muted">Buscando su contacto…</p></div></div>`}
-    <div class="card pfcard"><h3 class="pftitle">Privacidad y tus datos</h3><p class="muted pfdesc">Qué se guarda, para qué, y cómo descargar o borrar tus datos.</p>
+    </form></div>`;
+  html(`<div class="pflist"><div class="hero pf"><div class="av" aria-hidden="true">${esc(((me.nombre[0] || '') + (me.apellidos[0] || '')).toUpperCase())}</div><div class="pfwho"><h2>${esc(me.nombre + ' ' + me.apellidos)}</h2><small>${esc(me.email)}</small><span class="pfrole">${t ? 'Entrenador' : 'Tu cuenta de entrenamiento'}</span></div></div>
+   ${xpHtml}
+   ${t ? '' : `<div class="card pfcard" id="contactcard"><h3 class="pftitle">Habla con tu entrenador</h3><p class="muted pfdesc">¿Dudas con tu entrenamiento o con la app? Escríbele a <b>Víctor Martínez</b>.</p><div id="contactbody"><p class="muted">Buscando su contacto…</p></div></div>`}
+   <h3 class="pfsection">Ajustes</h3>
+   ${datos}
+   ${personalizar}
+   ${t ? '' : `<h3 class="pfsection">Tutorial</h3>${TUTORIAL}`}
+    <div class="card pfcard"><h3 class="pftitle">Términos y condiciones</h3><p class="muted pfdesc">Las reglas de uso, tu privacidad y cómo descargar o borrar tus datos.</p>
+     <button type="button" id="termsbtn" class="ghost pfbtn">Ver términos y condiciones</button>
      <button type="button" id="privbtn" class="ghost pfbtn">Ver privacidad en claro</button>
      ${t ? '<p class="muted pfdesc">El consentimiento de salud lo acepta cada cliente en su cuenta; en la tuya de entrenador no hace falta marcarlo.</p>' : `<label class="checkrow"><input type="checkbox" id="consent" ${me.consent_at || localStorage.getItem(consentKey()) ? 'checked' : ''}><span>Acepto que se guarde mi entrenamiento para programarlo y seguirlo.</span></label>`}
      <button type="button" id="exportbtn" class="ghost pfbtn">Descargar mis datos</button>
+     ${t ? '' : `<p class="pflab">Exportar mi historial</p>${exportBtnsHtml}`}
      <button type="button" id="deletebtn" class="ghost pfbtn dangerbtn">Borrar mi cuenta</button></div>
-   ${t ? '' : `<div class="card pfcard"><h3 class="pftitle">Recordatorio amable</h3><p class="muted pfdesc">Si pasan estos días sin entrenar, te lo recordamos al abrir la app. Sin notificaciones push: solo un mensaje dentro de la app.</p><label class="flab">Recordarme si no entreno en<select id="remindsel">${[[0,'Nunca (desactivado)'],[2,'2 días'],[3,'3 días'],[4,'4 días'],[5,'5 días'],[7,'7 días']].map(([v,l]) => `<option value="${v}" ${reminderDays() === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-   <div class="card pfcard"><h3 class="pftitle">Exportar mi historial</h3><p class="muted pfdesc">Tus sesiones y series, para guardarlas o compartirlas.</p>${exportBtnsHtml}</div>`}
-   <div class="card pfcard"><h3 class="pftitle">Salir</h3><p class="muted pfdesc">Cierra tu cuenta en este móvil. Tus entrenamientos quedan guardados.</p><button type="button" id="lo" class="ghost pfbtn">Cerrar sesión</button></div><p class="muted pfversion">Versión ${APP_VERSION} de la app</p></div>`);
+   <div class="card pfcard"><h3 class="pftitle">Cerrar sesión</h3><p class="muted pfdesc">Cierra tu cuenta en este móvil. Tus entrenamientos quedan guardados.</p><button type="button" id="lo" class="ghost pfbtn">Cerrar sesión</button></div><p class="muted pfversion">Versión ${APP_VERSION} de la app</p></div>`);
   $app.onclick = async e => {
     const sv = e.target.dataset.s;
     if (sv) {
@@ -1078,6 +1184,7 @@ async function perfil() {
     const k = e.target.dataset.t; if (!k) return; await setTheme(k);
   };
   document.getElementById('privbtn').onclick = privacyModal;
+  document.getElementById('termsbtn').onclick = () => modal(TERMS_HTML);
   document.getElementById('exportbtn').onclick = async ev => { ev.target.disabled = true; try { await exportMyData(); toast('Datos descargados'); } catch (e) { console.error(e); toast('No se han podido descargar.'); } finally { ev.target.disabled = false; } };
   document.getElementById('deletebtn').onclick = deleteAccountFlow;
   const consentEl=document.getElementById('consent'); if(consentEl) consentEl.onchange = async ev => { const saved = await setConsent(ev.target.checked); toast(saved ? 'Preferencia guardada' : 'Guardado solo en este móvil por ahora.'); };
@@ -1096,7 +1203,7 @@ async function perfil() {
   if (cdCancel) cdCancel.onclick = () => { cdf.reset(); setClientDataOpen(false); cdEdit.focus({ preventScroll: true }); };
   if (cdf) cdf.onsubmit = async ev => {
     ev.preventDefault(); const f = new FormData(ev.target), btn = cdf.querySelector('button'); btn.disabled = true;
-    const row = { contact_phone: phoneDigits(f.get('phone')) || null, training_goal: String(f.get('goal') || '').trim() || null,
+    const row = { nombre: String(f.get('nombre') || '').trim() || me.nombre, apellidos: String(f.get('apellidos') || '').trim() || me.apellidos, contact_phone: phoneDigits(f.get('phone')) || null, training_goal: String(f.get('goal') || '').trim() || null,
       training_days_per_week: f.get('days') ? Math.min(7, Math.max(1, +f.get('days') || 0)) : null,
       training_place: String(f.get('place') || '').trim() || null, equipment: String(f.get('equipment') || '').trim() || null,
       limitations: String(f.get('limitations') || '').trim() || null };
