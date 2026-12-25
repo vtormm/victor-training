@@ -1,4 +1,4 @@
-const APP_VERSION = 108, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 109, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -151,6 +151,26 @@ const poseFor=name=>{const p=POSE_MAP.find(([re])=>re.test(name||''));return p?p
 /* Biblioteca: solo poses revisadas >=7 y movimiento exacto. La silueta de músculos se mantiene;
    el avatar en la tarjeta es una opción adicional, no la sustituye. */
 const LIB_POSE_MAP=[
+ [/dominadas/i,['dominadas']],
+ [/remo unilateral.*polea|remo.*unilateral.*desde arriba/i,['remo-unilateral-polea']],
+ [/katana/i,['katana-triceps']],
+ [/press inclinado.*smith/i,['press-inclinado-smith']],
+ [/remo erg[oó]metro/i,['remo-ergometro']],
+ [/abdominales con disco/i,['abdominales-disco-cabeza']],
+ [/remo.*polea baja|remo en polea/i,['remo-polea-baja']],
+ [/press inclinado.*m[aá]quina/i,['press-inclinado-maquina']],
+ [/press (de )?hombro.*m[aá]quina|press militar.*m[aá]quina/i,['press-hombro-maquina']],
+ [/pallof/i,['pallof']],
+ [/crunch.*m[aá]quina/i,['crunch-maquina']],
+ [/aperturas.*(m[aá]quina|pecho)/i,['aperturas-maquina']],
+ [/extensi[oó]n de tr[ií]ceps.*polea|tr[ií]ceps en polea/i,['triceps-polea']],
+ [/curl.*cabeza corta/i,['curl-cabeza-corta-polea']],
+ [/curl.*cabeza larga/i,['curl-cabeza-larga-polea']],
+ [/curl de b[ií]ceps.*polea|curl.*polea baja/i,['curl-biceps-polea']],
+ [/elevaciones laterales.*polea/i,['elevaciones-laterales-polea']],
+ [/extensi[oó]n de cu[aá]driceps/i,['extension-cuadriceps']],
+ [/curl femoral/i,['curl-femoral-tumbado']],
+ [/jal[oó]n neutro/i,['jalon-neutro']],
  [/jal[oó]n al pecho/i,['jalon-pecho']],
  [/remo en m[aá]quina/i,['remo-maquina']],
  [/press de pecho en m[aá]quina|press pecho.*m[aá]quina/i,['press-pecho-maquina']],
@@ -2451,6 +2471,10 @@ function circuitPlayer(d, ex, s, cfg, preview) {
   function shell(inner) {
     window.scrollTo(0, 0); /* v91: cada paso empieza arriba, título entero */
     html(`<div class="circuit ${cfg.kind}"><a class="backlink" href="${preview?'#/base/'+d.id:'#/'}">← ${preview?'Volver a la base':'Inicio'}</a><div class="chead"><small>${cfg.kind === 'movilidad' ? 'Movilidad guiada' : 'Circuito HIIT'} · ${esc(d.day_name)}</small><h2>${esc(cleanTitle(d))}</h2><div class="sesprog"><i style="width:${totalWork ? st.rows.length / totalWork * 100 : 0}%"></i></div><small>${st.rows.length} de ${totalWork} ejercicios · ${cfg.rounds} ronda${cfg.rounds === 1 ? '' : 's'}</small></div>${inner}</div>`);
+    /* v109: la vista previa no cambia el hash (sigues en #/base/<id>), así que
+       pulsar «Volver a la base» no dispara hashchange y no pasaba nada.
+       Se intercepta y se re-ejecuta route() a mano. */
+    document.querySelectorAll('.circuit a[href^="#/base/"]').forEach(a=>a.onclick=e=>{e.preventDefault();stop();const target=a.getAttribute('href');if(location.hash===target)route();else location.hash=target;});
   }
   function intro() {
     stop();

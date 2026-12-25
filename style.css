@@ -2704,3 +2704,13 @@ button:active,.btn:active{transform:scale(.97)}
 .card button.favbtn.on{color:#92400e!important}
 :root[data-mode="dark"] .card button.favbtn.on{color:#fbbf24!important}
 #nb{background:var(--accent-fill)!important;background-image:none!important;color:#fff!important;border:1.5px solid var(--themelin)!important;border-radius:999px;padding:10px 18px;font-weight:900;box-shadow:0 8px 20px #0003}
+
+/* v109 · tutorial sin franja negra: --sf oscuro (#1a1a1a) no es tono del tema;
+   cabecera y desplegables del tutorial en inset del tema, claro y oscuro */
+.pflist .tuthead{background:var(--inset)!important;background-image:none!important;color:var(--oncard,var(--d))!important;border-bottom:1px solid var(--linecard,var(--bd))!important}
+.pflist .tuthead svg{stroke:var(--accent-text,var(--b))!important}
+.pflist .tut2,details.tut,.tut2{background:var(--inset)!important;border:1px solid var(--linecard,var(--bd))!important;color:var(--oncard,var(--d))}
+.pflist .tut2 .ic{background:color-mix(in srgb,var(--p3) 22%,transparent)!important}
+.pflist .tuthead{margin:0 0 14px!important;border-radius:14px;border:1px solid var(--linecard,var(--bd))!important}
+.tuthead{margin:0 0 14px!important;border-radius:14px;background:var(--inset)!important;background-image:none!important;color:var(--oncard,var(--d))!important;border:1px solid var(--linecard,var(--bd))!important}
+.tuthead svg{stroke:var(--accent-text,var(--b))!important}
