@@ -1,4 +1,4 @@
-const APP_VERSION = 106, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 107, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -140,7 +140,8 @@ const POSE_MAP=[
  [/abdominales con bal[oó]n/i,['abdominal-balon']],
  [/desplazamientos laterales/i,['correr-izquierda','correr-derecha']],
  [/abdominales/i,['plancha']],
- [/sentadilla|squat|zancada|lunge/i,['sentadilla-arriba','sentadilla-abajo']],
+ [/sentadilla con salto|jump squat/i,['sentadilla-salto']],
+ [/sentadilla goblet/i,['sentadilla-arriba','sentadilla-abajo']],
  [/correr|carrera|run|sprint|skipping|talones/i,['correr-izquierda','correr-derecha']],
  [/flexi|push.?up|fondos/i,['flexiones-arriba','flexiones-abajo']],
  [/peso muerto|deadlift|bisagra/i,['peso-muerto-arriba','peso-muerto-abajo']],
@@ -169,6 +170,7 @@ const LIB_POSE_MAP=[
  [/plancha tocando hombro/i,['plancha-hombro']],[/^lumbares$/i,['lumbares']],
  [/elevaci[oó]n de isquios|puente de gl[uú]teo/i,['puente-final']],
  [/n[oó]rdic/i,['nordica']],[/abdominales con bal[oó]n/i,['abdominal-balon']],
+ [/sentadilla con salto|jump squat/i,['sentadilla-salto']],
  [/sentadilla goblet/i,['sentadilla-abajo']],
  [/^flexiones$/i,['flexiones-arriba']],
  [/peso muerto/i,['peso-muerto-abajo']],
@@ -340,7 +342,7 @@ const infoText = (name, desc, video, muscle) => {
   if (d) return head + d + (safeUrl(video) ? '' : '\n\n**Sin vídeo todavía**\n- Empieza con poco peso o la versión más fácil.\n- Haz el movimiento despacio y controlado.\n- Para si notas dolor, no solo esfuerzo.\n- Si no lo tienes claro, pregunta a Víctor por WhatsApp antes de cargar más.');
   return head + '**Cómo hacerlo sin vídeo**\n1. Colócate cómodo y con el material a mano.\n2. Empieza con poco peso o la versión más fácil.\n3. Haz el movimiento despacio, sin tirones, y respira al esfuerzo.\n4. Para si notas dolor, no solo esfuerzo.\n5. Si no lo tienes claro, pregunta a Víctor por WhatsApp antes de cargar más.';
 };
-const infoAttrs = (name, desc, video, muscle) => `data-name="${esc(name || 'Información')}" data-info="${esc(infoText(name, desc, video, muscle))}"`;
+const infoAttrs = (name, desc, video, muscle) => `data-name="${esc(name || 'Información')}" data-muscle="${esc(muscle || '')}" data-info="${esc(infoText(name, desc, video, muscle))}"`;
 function infoBtn(desc, name, video, muscle) {
   return `<button type="button" class="ibtn" ${infoAttrs(name, desc, video, muscle)} title="Información del ejercicio" aria-label="Información del ejercicio"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button>`;
 }
@@ -368,7 +370,13 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-info]'); if (!b) return;
-  modal(`<h3>${esc(b.dataset.name||'Información')}</h3><div class="desc rich">${fmtRich(b.dataset.info)}</div>`);
+  const name=b.dataset.name||'Información', muscle=b.dataset.muscle||'';
+  const lp=libPoseFor(name), src=lp&&(window.POSES||{})[lp[0]];
+  const back=/Espalda|Tríceps|Glúteo|Isquios|Gemelo/.test(muscle);
+  const sil=typeof me!=='undefined'&&me?me.silueta:'chico';
+  const hero=`<div class="exdetail-hero">${src?`<figure class="exdetail-avatar"><img src="${src}" alt="Avatar de Víctor haciendo ${esc(name)}"><figcaption>Así se hace</figcaption></figure>`:''}<figure class="exdetail-sil">${bodySvg(back?'back':'front',new Set(muscle?[muscle]:[]),muscle||null,sil)}<figcaption>${muscle?'Trabaja: '+esc(muscle):'Músculos'}</figcaption></figure></div>`;
+  const mat=/polea/i.test(name)?'Polea':/m[aá]quina/i.test(name)?'Máquina':/smith/i.test(name)?'Smith':/goblet/i.test(name)?'Peso libre':/el[ií]ptica|bicicleta|bici|remo erg/i.test(name)?'Cardio':'';
+  modal(`<div class="exdetail"><p class="ckick">Ejercicio</p><h3>${esc(name)}</h3><div class="exchips">${muscle?`<span>🎯 ${esc(muscle)}</span>`:''}${mat?`<span>🧰 ${mat}</span>`:''}${src?'<span>🎬 Con avatar</span>':''}</div>${hero}<div class="desc rich">${fmtRich(b.dataset.info)}</div></div>`);
 });
 const isGif = u => /\.gif(\?.*)?$/i.test(u);
 const PLAYI = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
@@ -493,7 +501,7 @@ function authView(mode) {
   const reg = mode === 'reg' && invited;          /* sin invitación no hay registro */
   const request = mode === 'reg' && !invited;     /* sin invitación: solicitud clara */
   if (request) {
-    html(`<div class="auth"><div class="authlogo" aria-hidden="true">VM</div><h1>Víctor Martínez</h1><p class="muted c">Entrenamiento</p>
+    html(`<div class="auth"><div class="authlogo" aria-hidden="true">VM</div><h1>Víctor Martínez</h1><p class="authsub">Entrenamiento personal · Tu salud no se negocia</p>
      <form id="f" class="card"><h3>Quiero entrenar con Víctor</h3>
      <p class="muted">Las cuentas son solo por invitación, para cuidar los datos de cada cliente. Deja tu solicitud y Víctor te enviará un enlace si hay plaza.</p>
      <label class="flab">Nombre<input name="n" required maxlength="80" autocomplete="name" placeholder="Tu nombre"></label>
@@ -519,7 +527,7 @@ function authView(mode) {
     };
     return;
   }
-  html(`<div class="auth"><div class="authlogo" aria-hidden="true">VM</div><h1>Víctor Martínez</h1><p class="muted c">Entrenamiento</p><form id="f" class="card">
+  html(`<div class="auth"><div class="authlogo" aria-hidden="true">VM</div><h1>Víctor Martínez</h1><p class="authsub">Entrenamiento personal · Tu salud no se negocia</p><form id="f" class="card">
     ${reg ? '<p class="muted">Has abierto un enlace de invitación. Crea tu cuenta y quedarás asignado a Víctor.</p><label class="flab">Nombre<input name="n" placeholder="Nombre" required maxlength="80" autocomplete="given-name"></label><label class="flab">Apellidos<input name="a" placeholder="Apellidos" required maxlength="120" autocomplete="family-name"></label>' : ''}
     <label class="flab">Email<input name="e" type="email" placeholder="tu@email.com" required autocomplete="email" inputmode="email" autocapitalize="none"></label>
     ${mode === 'forgot' ? '' : `<label class="flab">Contraseña<input name="p" type="password" placeholder="Mín. 8 caracteres" minlength="8" required autocomplete="${reg ? 'new-password' : 'current-password'}"></label>`}
@@ -775,13 +783,13 @@ function onboardingIfNew(sesCount) {
   if (me.role !== 'CLIENT' || sesCount > 0) return;
   const k = 'vm_onb_' + me.id;
   try { if (localStorage.getItem(k)) return; } catch (e) { return; }
-  const steps = [['1 · Tu semana', 'En Inicio verás tus días: azul es entreno por hacer, verde es hecho y gris es descanso. Toca un día para ver su tarjeta.'],
-    ['2 · Entrenar sin pensar', 'Pulsa «Empezar sesión», toca una serie y anota peso y repeticiones. Al terminarla pulsa «Hecha» y el descanso arranca solo.'],
-    ['3 · Cuéntanos cómo vas', 'Al final dinos cómo de duro ha sido (1–10) y deja un comentario si algo te molesta. En Perfil puedes dejar, si quieres, tu teléfono, objetivo, material y limitaciones para que solo los vea Víctor.']];
+  const steps = [['📅','1 · Tu semana', 'En Inicio verás tus días: azul es entreno por hacer, verde es hecho y gris es descanso. Toca un día para ver su tarjeta.'],
+    ['🏋️','2 · Entrenar sin pensar', 'Pulsa «Empezar sesión», toca una serie y anota peso y repeticiones. Al terminarla pulsa «Hecha» y el descanso arranca solo.'],
+    ['💬','3 · Cuéntanos cómo vas', 'Al final dinos cómo de duro ha sido (1–10) y deja un comentario si algo te molesta. En Perfil puedes dejar, si quieres, tu teléfono, objetivo, material y limitaciones para que solo los vea Víctor.']];
   let i = 0;
   const m = modal(`<div id="onb"></div>`, 'center');
   new MutationObserver((_, ob) => { if (!document.body.contains(m)) { ob.disconnect(); try { localStorage.setItem(k, new Date().toISOString()); } catch (e) {} } }).observe(document.body, { childList: true });
-  const paint = () => { m.querySelector('#onb').innerHTML = `<p class="muted">Bienvenido/a, ${esc(String(me.nombre).split(' ')[0])} · paso ${i + 1} de 3</p><h3>${steps[i][0]}</h3><p>${steps[i][1]}</p>
+  const paint = () => { m.querySelector('#onb').innerHTML = `<div class="onbhero"><span class="onbicon" aria-hidden="true">${steps[i][0]}</span><p class="muted">Bienvenido/a, ${esc(String(me.nombre).split(' ')[0])} · paso ${i + 1} de 3</p><div class="onbdots" aria-hidden="true">${steps.map((_,j)=>`<i class="${j<=i?'on':''}"></i>`).join('')}</div></div><h3>${steps[i][1]}</h3><p>${steps[i][2]}</p>
     <div class="v74row"><button type="button" class="ghost v74btn" id="onbskip">Saltar</button><button type="button" class="v74btn" id="onbnext">${i === 2 ? '¡Empezar!' : 'Siguiente'}</button></div>`;
     const done = () => { try { localStorage.setItem(k, new Date().toISOString()); } catch (e) {} try { sb.from('profiles').update({ onboarded_at: new Date().toISOString() }).eq('id', me.id).then(() => {}, () => {}); } catch (e) {} m.remove(); };
     m.querySelector('#onbskip').onclick = done;
@@ -1030,7 +1038,7 @@ async function copyWeeksModal(srcClientId, srcWeeks) {
   };
 }
 
-const TUTORIAL = `<div class="card tutcard"><div class="tuthead"><svg viewBox="0 0 24 24" aria-hidden="true">${TIC.book}</svg>Aprende a usar la app</div><p class="muted">Toca una sección para ver la explicación. Sin prisa: puedes volver aquí cuando quieras.</p>
+const TUTORIAL = `<div class="card tutcard"><div class="tutstrip" aria-hidden="true"><span>📅<small>Tu semana</small></span><span>🏋️<small>Entrena</small></span><span>🏅<small>Logros</small></span><span>💬<small>Víctor</small></span></div><div class="tuthead"><svg viewBox="0 0 24 24" aria-hidden="true">${TIC.book}</svg>Aprende a usar la app</div><p class="muted">Toca una sección para ver la explicación. Sin prisa: puedes volver aquí cuando quieras.</p>
  <details class="tut2"><summary>${tIc('home')}Inicio: tu semana<i class="chev"></i></summary><div><h4>La barra de la semana</h4><p>Cada círculo es un día, de lunes a domingo. <b>Azul</b> = entrenamiento aún por hacer. <b>Verde</b> = entrenamiento ya completado. <b>Gris</b> = descanso o día sin entrenamiento. El círculo con anillo alrededor marca el día de hoy. Toca un día para ver su tarjeta; las flechas ‹ › cambian de semana.</p><h4>Cómo hacer una sesión, paso a paso</h4><ol class="steps"><li>Pulsa <b>EMPEZAR SESIÓN</b> en la tarjeta del día.</li><li>Verás la <b>sesión completa</b>: todos los ejercicios y series de un vistazo. Toca una serie y se abre grande para anotarla.</li><li>En cada ejercicio verás cuántas <b>series</b> y <b>repeticiones</b> tocan. Una repetición es hacer el movimiento una vez. También verás el <b>RIR</b>: las repeticiones que te deberían quedar antes de no poder hacer otra. Ejemplo: RIR 2 significa parar cuando aún podrías hacer 2 más.</li><li>Anota el <b>peso en kilos</b> y las <b>repeticiones</b> que has hecho. Toca el número para escribirlo, o usa los botones <b>−</b> y <b>+</b>. En gris verás lo que hiciste la <b>última vez</b>, para que te sirva de guía. Lo que escribas en la primera serie se copia a las demás; puedes cambiarlo si hiciste otra cosa.</li><li>Dentro de la serie tienes tres botones: <b>Información</b> explica cómo hacer el ejercicio, <b>Vídeo</b> lo muestra en movimiento y <b>Última serie</b> enseña lo que hiciste la vez anterior.</li><li>Al terminar cada serie pulsa <b>Hecha</b>. Empezará el <b>descanso entre series</b>: una cuenta atrás que te avisa al acabar. Puedes pausarla, añadir 30 segundos o cerrarla con la ✕.</li><li>Algunos ejercicios van por <b>tiempo</b> en vez de por repeticiones: pulsa ▶ Empezar y la app cuenta el tiempo por ti.</li><li>Si cambias de material (por ejemplo, de barra a mancuernas), tócalo en «Material» dentro del ejercicio. Al final de cada ejercicio, con los botones <b>+ Serie</b> y <b>− Serie</b> puedes añadir o quitar series.</li><li>Al acabar, la app te pregunta <b>cómo te has sentido</b> del 1 al 10. Eso es el <b>RPE</b>: 1 es muy fácil y 10 es el máximo esfuerzo. Escribe una nota si quieres y pulsa <b>FINALIZAR SESIÓN</b>.</li></ol><div class="tip">Hasta que pulses FINALIZAR SESIÓN, tu entrenador no ve la sesión.</div><p>Si sales a mitad, lo escrito se guarda en tu móvil y lo encontrarás al volver. Si en el gimnasio no hay cobertura, finaliza igual: la sesión queda guardada en tu móvil y se envía sola cuando vuelva la conexión. Puedes corregir una sesión hasta 3 días después de terminarla.</p></div></details>
  <details class="tut2"><summary>${tIc('dumb')}Circuito guiado: HIIT y movilidad<i class="chev"></i></summary><div><p>Algunas sesiones son un <b>circuito guiado</b>: la app te enseña un ejercicio cada vez, con el avatar de Víctor haciendo el movimiento, y te dice cuánto tiempo o cuántas repeticiones tocan. Al terminar, descansas lo que marque la pantalla y pasas al siguiente, ronda a ronda.</p><ol class="steps"><li>Antes de empezar verás cuánto dura en total, qué material necesitas y una versión más fácil y otra más exigente de cada ejercicio. Pulsa <b>EMPEZAR</b> y sigue la pantalla: ejercicio grande, tiempo o repeticiones, y qué viene después.</li><li>Si el ejercicio va por <b>repeticiones</b>, hazlas a tu ritmo y pulsa <b>Hecha</b>.</li><li>Puedes <b>pausar</b>, <b>saltar</b> un ejercicio o <b>terminar aquí</b> y guardar lo hecho.</li><li>En <b>movilidad y estiramientos</b> el ritmo es tranquilo: mantén la postura y respira despacio.</li><li>Al acabar, dinos cómo te has sentido y pulsa <b>FINALIZAR SESIÓN</b>.</li></ol></div></details>
  <details class="tut2"><summary>${tIc('clock')}Historial: lo que ya hiciste<i class="chev"></i></summary><div><p>Aquí están tus sesiones terminadas, ordenadas por semanas. Toca una para ver los pesos y repeticiones que apuntaste; puedes corregirla durante 3 días.</p><p>El círculo de color con un número es cómo te sentiste ese día, del 1 (muy fácil) al 10 (máximo esfuerzo):</p>${RPEBAR}</div></details>
@@ -1133,11 +1141,11 @@ const v105Progress=(sessions,weeks,logs)=>{
   pct:next?Math.min(100,Math.round((xp-V105_LEVELS[li][0])/(next[0]-V105_LEVELS[li][0])*100)):100,
   groups,ach:groups.flatMap(g=>g.ach)};
 };
-const v105XpHtml=p=>`<div class="card pfcard xpcard"><div class="xphead"><div><h3 class="pftitle">Tu experiencia</h3><p class="muted pfdesc">Cada sesión hecha suma 100 XP. Completar toda la semana, 250 XP extra.</p></div><div class="xplevel"><b>Nivel ${p.level}</b><span>${esc(p.levelName)}</span></div></div>
+const v105XpHtml=p=>{const nx=p.ach.filter(a=>!a.got).sort((a,b)=>(b.cur/b.goal)-(a.cur/a.goal))[0];return `<div class="card pfcard xpcard"><div class="xpmedal"><div class="xpmedal-ic" aria-hidden="true">🏅<span>${p.level}</span></div><div class="xpmedal-tx"><h3 class="pftitle">Tu experiencia</h3><p class="xpbig">Nivel ${p.level} · ${esc(p.levelName)}</p><p class="muted pfdesc">${p.xp.toLocaleString('es-ES')} XP · ${p.n} sesiones · ${p.f} semanas completas${nx?`<br>Próximo logro: <b>${esc(nx.name)}</b> (${Math.min(nx.cur,nx.goal).toLocaleString('es-ES')}/${nx.goal.toLocaleString('es-ES')})`:''}</p></div></div>
  <div class="xpbar" role="progressbar" aria-valuenow="${p.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso al siguiente nivel"><i style="width:${p.pct}%"></i></div>
  <p class="xpmeta"><b>${p.xp.toLocaleString('es-ES')} XP</b>${p.nextXp?` · faltan ${(p.nextXp-p.xp).toLocaleString('es-ES')} XP para ${esc(p.nextName)}`:' · nivel máximo'} · ${p.n} sesiones · ${p.f} semanas completas</p>
  <h4 class="xptitle">Logros <small>${p.ach.filter(a=>a.got).length}/${p.ach.length}</small></h4>
- ${p.groups.map((g,i)=>`<details class="achcat" ${i===0?'open':''}><summary><b>${esc(g.cat)}</b><span>${g.got}/${g.ach.length}</span></summary><div class="achgrid">${g.ach.map(a=>`<div class="ach ${a.got?'got':''}"><span aria-hidden="true">${a.icon}</span><b>${esc(a.name)}</b><small>${a.got?'Conseguido':`${Math.min(a.cur,a.goal).toLocaleString('es-ES')}/${a.goal.toLocaleString('es-ES')}`}</small></div>`).join('')}</div></details>`).join('')}</div>`;
+ ${p.groups.map((g,i)=>`<details class="achcat" ${i===0?'open':''}><summary><b>${esc(g.cat)}</b><span>${g.got}/${g.ach.length}</span></summary><div class="achgrid">${g.ach.map(a=>`<div class="ach ${a.got?'got':''}"><span aria-hidden="true">${a.icon}</span><b>${esc(a.name)}</b><small>${a.got?'Conseguido':`${Math.min(a.cur,a.goal).toLocaleString('es-ES')}/${a.goal.toLocaleString('es-ES')}`}</small></div>`).join('')}</div></details>`).join('')}</div>`};
 /* v106 · Celebración al completar: compara progreso antes/después de ESTA sesión.
    Sin repetir: lo ya celebrado se guarda en el móvil y no vuelve a salir. */
 const v106Celebration=(before,after,seen)=>{
@@ -2438,7 +2446,7 @@ function circuitPlayer(d, ex, s, cfg, preview) {
   const saveDraft = () => { try { localStorage.setItem(key, JSON.stringify({ ...st, ts: Date.now() })); } catch (e) {} };
   const beep = soft => { try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const ac = new AC(), o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = soft ? 520 : 880; g.gain.value = soft ? .05 : .12; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + (soft ? .18 : .35)); } catch (e) {} try { navigator.vibrate?.(soft ? 60 : [200, 100, 200]); } catch (e) {} };
   const stop = () => { if (timer) clearInterval(timer); timer = null; };
-  const poseHtml = (name, cls) => { const p = poseFor(name); return p ? `<img class="cpose ${cls || ''}" data-poses="${p.join(',')}" src="${(window.POSES||{})[p[0]]||''}" alt="Avatar haciendo ${esc(name)}">` : `<img class="cpose" src="${(window.POSES||{})['pensativo-v']||''}" alt="Avatar de Víctor">`; };
+  const poseHtml = (name, cls) => { const p = poseFor(name); return p ? `<img class="cpose ${cls || ''}" data-poses="${p.join(',')}" src="${(window.POSES||{})[p[0]]||''}" alt="Avatar haciendo ${esc(name)}">` : ''; };
   const nextWork = from => steps.slice(from + 1).find(x => x.kind === 'work');
   function shell(inner) {
     window.scrollTo(0, 0); /* v91: cada paso empieza arriba, título entero */
@@ -2467,11 +2475,11 @@ function circuitPlayer(d, ex, s, cfg, preview) {
     if (i >= steps.length) return endScreen();
     const step = steps[i], nw = nextWork(i);
     if (step.kind === 'rest') {
-      shell(`<div class="card ccard crest"><p class="ckick">Descanso · respira</p>${poseHtml(step.next.exercises.name)}<h3>Siguiente: ${esc(step.next.exercises.name)}</h3><div class="ctime" id="ctime">${fmtClock(step.rest)}</div><p class="muted">Ronda ${step.nextRound} de ${cfg.rounds}</p><div class="cbtns chelp"><button type="button" class="ghost" ${infoAttrs(step.next.exercises.name, step.next.exercises.description, step.next.exercises.video_url, step.next.exercises.muscle_group)}>ⓘ Información</button>${videoBtn(step.next.exercises.video_url)}</div><div class="cbtns">${i > 0 ? '<button class="ghost" id="cback">← Anterior</button>' : ''}<button class="ghost" id="cpause">Pausa</button><button id="cskip">Empezar ya</button></div><button class="ghost cend" id="cfinish">Terminar aquí</button></div>`);
+      const rpose=poseHtml(step.next.exercises.name);shell(`<div class="card ccard crest"><p class="ckick">Descanso · respira · ronda ${step.nextRound} de ${cfg.rounds}</p><h3 class="cname">Siguiente: ${esc(step.next.exercises.name)}</h3><div class="cstage${rpose?'':' nopose'}">${rpose||'<div class="cnopose" aria-hidden="true">🧘</div>'}</div><div class="ctimebar" role="progressbar" aria-label="Tiempo de descanso"><i id="ctimefill"></i></div><p class="ctimelab"><b id="ctime">${fmtClock(step.rest)}</b> de descanso</p><div class="cbtns chelp"><button type="button" class="ghost" ${infoAttrs(step.next.exercises.name, step.next.exercises.description, step.next.exercises.video_url, step.next.exercises.muscle_group)}>ⓘ Información</button>${videoBtn(step.next.exercises.video_url)}</div><div class="cbtns">${i > 0 ? '<button class="ghost" id="cback">← Anterior</button>' : ''}<button class="ghost" id="cpause">Pausa</button><button id="cskip">Empezar ya</button></div><button class="ghost cend" id="cfinish">Terminar aquí</button></div>`);
       startCount(step.rest, () => { beep(cfg.kind === 'movilidad'); go(i + 1); });
     } else {
-      const x = step.x, isTime = x.track_mode === 'time';
-      shell(`<div class="card ccard"><p class="ckick">Ronda ${step.round} de ${cfg.rounds} · Ejercicio ${step.idx + 1} de ${ex.length}</p><h3 class="cname">${esc(x.exercises.name)}</h3>${poseHtml(x.exercises.name)}${cleanNote(x) ? `<p class="quote">${esc(cleanNote(x))}</p>` : ''}${isTime ? `<div class="ctime" id="ctime">${fmtClock(x.duration_target)}</div>` : `<div class="ctime">${x.reps_min === x.reps_max ? x.reps_max : x.reps_min + '–' + x.reps_max}<small> repeticiones</small></div><div class="creps"><span>Hechas:</span><button type="button" class="ghost" id="crepminus" aria-label="Una menos">−</button><b id="crepval">${x.reps_max}</b><button type="button" class="ghost" id="crepplus" aria-label="Una más">+</button></div>${cfg.kind === 'movilidad' ? '<p class="muted">Mantén la postura · respira despacio</p>' : ''}`}<p class="cnext">${nw ? `Siguiente: <b>${esc(nw.x.exercises.name)}</b>` : 'Último ejercicio 💪'}</p><div class="cbtns">${isTime ? '<button class="ghost" id="cpause">Pausa</button>' : ''}<button id="cdone">${isTime ? 'Hecha' : '✓ Hecha'}</button><button class="ghost" id="cskip">Saltar</button></div><div class="cbtns chelp"><button type="button" class="ghost" ${infoAttrs(x.exercises.name, x.exercises.description, x.exercises.video_url, x.exercises.muscle_group)}>ⓘ Información</button>${videoBtn(x.exercises.video_url)}${i > 0 ? '<button class="ghost" id="cback">← Anterior</button>' : ''}<button class="ghost cend" id="cfinish">Terminar aquí</button></div></div>`);
+      const x = step.x, isTime = x.track_mode === 'time', wpose = poseHtml(x.exercises.name);
+      shell(`<div class="card ccard"><p class="ckick">Ronda ${step.round} de ${cfg.rounds} · Ejercicio ${step.idx + 1} de ${ex.length}</p><h3 class="cname">${esc(x.exercises.name)}</h3><div class="cstage${wpose?'':' nopose'}">${wpose||'<div class="cnopose" aria-hidden="true">🏋️</div>'}</div>${isTime ? `<div class="ctimebar" role="progressbar" aria-label="Tiempo del ejercicio"><i id="ctimefill"></i></div><p class="ctimelab"><b id="ctime">${fmtClock(x.duration_target)}</b> · sigue el movimiento</p>` : `<p class="ctimelab crepslab"><b>${x.reps_min === x.reps_max ? x.reps_max : x.reps_min + '–' + x.reps_max}</b> repeticiones</p>`}${cleanNote(x) ? `<p class="quote">${esc(cleanNote(x))}</p>` : ''}${isTime ? '' : `<div class="creps"><span>Hechas:</span><button type="button" class="ghost" id="crepminus" aria-label="Una menos">−</button><b id="crepval">${x.reps_max}</b><button type="button" class="ghost" id="crepplus" aria-label="Una más">+</button></div>${cfg.kind === 'movilidad' ? '<p class="muted">Mantén la postura · respira despacio</p>' : ''}`}<p class="cnext">${nw ? `Siguiente: <b>${esc(nw.x.exercises.name)}</b>` : 'Último ejercicio 💪'}</p><div class="cbtns">${isTime ? '<button class="ghost" id="cpause">Pausa</button>' : ''}<button id="cdone">${isTime ? 'Hecha' : '✓ Hecha'}</button><button class="ghost" id="cskip">Saltar</button></div><div class="cbtns chelp"><button type="button" class="ghost" ${infoAttrs(x.exercises.name, x.exercises.description, x.exercises.video_url, x.exercises.muscle_group)}>ⓘ Información</button>${videoBtn(x.exercises.video_url)}${i > 0 ? '<button class="ghost" id="cback">← Anterior</button>' : ''}<button class="ghost cend" id="cfinish">Terminar aquí</button></div></div>`);
       poseT = Date.now();
       if (isTime) startCount(x.duration_target, () => { record(step); beep(cfg.kind === 'movilidad'); go(i + 1); });
       else startPose();
@@ -2496,7 +2504,7 @@ function circuitPlayer(d, ex, s, cfg, preview) {
       if (!document.querySelector('.circuit')) { stop(); return; }
       flipPose(); if (paused) return;
       left = Math.ceil((endAt - Date.now()) / 1000);
-      const el = document.getElementById('ctime'); if (el) el.textContent = fmtClock(Math.max(0, left));
+      const el = document.getElementById('ctime'); if (el) el.textContent = fmtClock(Math.max(0, left)); const fill=document.getElementById('ctimefill'); if(fill) fill.style.width=Math.max(0,Math.min(100,left/sec*100))+'%';
       if (left <= 0) { stop(); done(); }
     }, 200);
   }
@@ -2555,7 +2563,7 @@ const C = {
       st.days.filter(x => wdIdx(x.day_name) < 0).forEach(d => items.push({ wd: -1, key: d.id, html: dayCard(d, sid, false), done: st.doneSet.has(d.id) }));
     }
     const bar = !st.w ? '' : `<div class="wbar"><div class="wrow"><a class="wnav ${pv ? '' : 'off'}" href="#/sem/${(pv || st.w).week_number}" aria-label="Semana anterior">‹</a><div class="wdays">${order.map(k => { const l = WDL[k], it = items.find(x => x.wd === k), est = it.rest ? 'descanso' : it.done ? 'entreno completado' : 'entreno pendiente'; return `<button type="button" class="wdi ${it.rest ? 'rest' : it.done ? 'dn' : 'has'} ${tdi === k ? 'td' : ''}" data-wd="${k}" data-goto="${it.key}" aria-label="${WDN[k]}: ${est}${tdi === k ? ', hoy' : ''}"><span class="wc" aria-hidden="true">${l}</span><small>${WABB[k]}</small></button>`; }).join('')}</div><a class="wnav ${nx ? '' : 'off'}" href="#/sem/${(nx || st.w).week_number}" aria-label="Semana siguiente">›</a></div><div class="wleg" aria-hidden="true"><span><i class="lg-has"></i>Entreno</span><span><i class="lg-dn"></i>Hecho</span><span><i class="lg-rest"></i>Descanso</span></div></div>`;
-    const wk3 = !st.w ? '' : `<section class="wkline" aria-label="Progreso de la semana"><div class="wkrow"><b>${isCur ? 'Esta semana' : 'Semana ' + st.w.week_number}</b><span>${st.done} de ${st.days.length} sesiones</span></div><div class="wkprog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${pct}% de la semana"><i style="width:${pct}%"></i></div>${ad.streak >= 2 ? `<small class="muted">Racha: ${ad.streak} días</small>` : ''}</section>`;
+    const wk3 = !st.w ? '' : `<section class="wkline wkprem" aria-label="Progreso de la semana"><div class="wkprem-top"><div><b>${isCur ? 'Esta semana' : 'Semana ' + st.w.week_number}</b><small>${st.done} de ${st.days.length} sesiones${ad.streak >= 2 ? ` · 🔥 racha ${ad.streak} días` : ''}</small></div><span class="wkpct">${pct}%</span></div><div class="wkprog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${pct}% de la semana"><i style="width:${pct}%"></i></div><div class="wkdots" aria-hidden="true">${st.days.map(d=>`<i class="${st.doneSet.has(d.id)?'on':''}"></i>`).join('')}</div></section>`;
     const pend = (st.days || []).filter(d => !st.doneSet.has(d.id)).sort((x, y) => { const p = wdIdx(x.day_name), q = wdIdx(y.day_name); return (p < 0 ? 9 : p) - (q < 0 ? 9 : q); });
     const rng = arr => arr.length ? (Math.min(...arr) === Math.max(...arr) ? `${Math.min(...arr)}` : `${Math.min(...arr)}–${Math.max(...arr)}`) : '';
     const ps = pend.map(d => { const ex = d.workout_exercises || [], sets = rng(ex.map(x => x.sets)), reps = rng(ex.filter(x => x.track_mode !== 'time').flatMap(x => [x.reps_min, x.reps_max])); return `<a class="ps" href="#/sesion/${d.id}"><span class="pd">${esc((d.day_name || '').slice(0, 3))}</span><div><b>${esc(cleanTitle(d))}</b><small>${ex.length} ejercicio${ex.length === 1 ? '' : 's'}${sets ? ' · ' + sets + ' series' : ''}${reps ? ' · ' + reps + ' reps' : ''}</small></div></a>`; }).join('');
@@ -2610,11 +2618,18 @@ const C = {
       logs.forEach(l=>{if(String(l.variant||'').split('|').includes('calentamiento'))return;const w=+l.weight||0,r=+l.reps||0,name=l.workout_exercises?.exercises?.name;if(!name||w<=0||r<=0)return;if(!best[name]||w>best[name].w||(w===best[name].w&&r>best[name].r))best[name]={w,r}});
       const marks=Object.entries(best).sort((a,b)=>b[1].w-a[1].w).slice(0,3);
       const marksHtml=marks.length?`<div class="card prem"><div class="premhead"><h3>🏆 Mejores marcas</h3></div>${marks.map(([name,m])=>`<div class="markrow"><div><b>${esc(name)}</b><small>${m.w.toLocaleString('es-ES')} kg × ${m.r} reps</small></div><span class="markup" aria-hidden="true">↑</span></div>`).join('')}</div>`:'';
+      const volWk={}; logs.forEach(l=>{if(String(l.variant||'').split('|').includes('calentamiento'))return;const w=+l.weight||0,r=+l.reps||0;if(w<=0||r<=0)return;const m=monOf(l.workout_sessions?.completed_at||l.workout_sessions?.started_at);if(m)volWk[m.getTime()]=(volWk[m.getTime()]||0)+w*r});
+      const volKeys=Object.keys(volWk).map(Number).sort((a,b)=>a-b).slice(-8);
+      const volLab=v=>v>=1000?((v/1000).toLocaleString('es-ES',{maximumFractionDigits:1})+' t'):(Math.round(v).toLocaleString('es-ES')+' kg');
+      let volChart='';
+      if(volKeys.length>=2){const mx=Math.max(...volKeys.map(k=>volWk[k])),W=320,H=110,px=i=>18+i*(W-36)/(volKeys.length-1),py=k=>H-22-(volWk[k]/mx)*(H-44);
+       const pts=volKeys.map((k,i)=>px(i).toFixed(1)+','+py(k).toFixed(1)).join(' ');
+       volChart=`<div class="card prem histvol"><div class="premhead"><h3>Volumen por semana</h3><span>${volLab(volWk[volKeys[volKeys.length-1]])} esta semana</span></div><svg class="voline" viewBox="0 0 ${W} ${H}" role="img" aria-label="${volKeys.map(k=>'Semana del '+wkLab(k)+': '+volLab(volWk[k])).join(', ')}"><polygon class="volarea" points="18,${H-22} ${pts} ${W-18},${H-22}"/><polyline class="volstroke" points="${pts}"/>${volKeys.map((k,i)=>`<circle class="voldot" cx="${px(i).toFixed(1)}" cy="${py(k).toFixed(1)}" r="4"/><text class="voltx" x="${px(i).toFixed(1)}" y="${H-6}" text-anchor="middle">${wkLab(k)}</text>`).join('')}</svg></div>`;}
       statsHtml=`<div class="card prem histstats" aria-label="Tu progreso"><div class="statgrid">
         <div><span aria-hidden="true">◎</span><small>Adherencia</small><b>${ad.pct==null?'—':ad.pct+'%'}</b></div>
         <div><span aria-hidden="true">🏋️</span><small>Sesiones este mes</small><b>${mes}</b></div>
         <div><span aria-hidden="true">🔥</span><small>Racha</small><b>${ad.streak} días</b></div>
-        <div><span aria-hidden="true">▦</span><small>Volumen total</small><b>${vol}</b></div></div></div>${chart}${marksHtml}`;
+        <div><span aria-hidden="true">▦</span><small>Volumen total</small><b>${vol}</b></div></div></div>${chart}${volChart}${marksHtml}`;
     }catch(e){console.error(e)}
     const rc = v => `hsl(${130 - (v - 1) * 13} 55% 85%)`, g = {};
     s.forEach(x => { if (!x.workout_days) return; const wn = x.workout_days.workout_weeks?.week_number ?? '—'; (g[wn] ??= []).push(x); });

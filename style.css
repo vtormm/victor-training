@@ -2569,3 +2569,125 @@ details.card.it .exsum{gap:12px}
 .seswrap.list .setedit .doneb{min-height:46px}
 .seswrap.list .excard.open>.matwrap{gap:2px 8px}
 .seswrap.list .excard .vtoggle{font-size:11.5px;letter-spacing:-.02em}
+
+/* v107 · entrenador premium, vacíos y transiciones (local) */
+.clientcard,.segcard,.paycard,.basecard2,.hoyrow,.v102top,.dcard{background:linear-gradient(160deg,color-mix(in srgb,var(--surface) 88%,var(--p3)),var(--surface) 58%)!important;border:1.5px solid var(--themelin)!important;border-radius:20px!important;box-shadow:0 14px 32px #0004,0 0 28px color-mix(in srgb,var(--p2) 14%,transparent)!important}
+.clientcard:active,.segcard:active,.basecard2:active,.hoyrow:active{transform:scale(.99)}
+.clientcard-name b,.seghead b,.payhead b,.basecard2-link b{font-size:19px;letter-spacing:-.01em}
+.clientcard-pct,.payamounts b,.segmetrics b,.hoytiles .tile b{font-size:22px;font-weight:900;color:var(--oncard)}
+.payamounts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.payamounts span{background:var(--inset);border:1px solid var(--linecard);border-radius:14px;padding:10px}
+.segmetrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.segmetrics span{background:var(--inset);border:1px solid var(--linecard);border-radius:14px;padding:9px}
+.empty,.hoyempty{position:relative;overflow:hidden;text-align:center;padding:30px 20px;border:1.5px dashed var(--themelin)!important;background:radial-gradient(300px 160px at 50% -40px,color-mix(in srgb,var(--p3) 30%,transparent),transparent 70%),var(--surface)!important}
+.empty::before{content:'✦';display:grid;place-items:center;width:52px;height:52px;margin:0 auto 12px;border-radius:50%;font-size:24px;color:#fff;background:linear-gradient(150deg,var(--p3),var(--accent-fill,var(--b)));box-shadow:0 10px 24px #0005}
+.empty b,.hoyempty b{font-size:19px}
+main>*{animation:v107in .28s ease both}main>*:nth-child(2){animation-delay:.03s}main>*:nth-child(3){animation-delay:.06s}main>*:nth-child(4){animation-delay:.09s}
+@keyframes v107in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.mod{animation:v107in .22s ease both}details[open]>*:not(summary){animation:v107in .2s ease both}
+button:active,.btn:active{transform:scale(.97)}
+@media(prefers-reduced-motion:reduce){main>*,.mod,details[open]>*:not(summary){animation:none}button:active,.btn:active,.clientcard:active{transform:none}}
+
+/* v107b · login, onboarding, detalle ejercicio y circuito premium (local) */
+.auth{position:relative;max-width:400px;margin:7vh auto 4vh;padding:28px 20px 22px;border:1.5px solid var(--themelin,var(--bd));border-radius:28px;background:radial-gradient(340px 200px at 85% -60px,color-mix(in srgb,var(--p3) 42%,transparent),transparent 70%),radial-gradient(300px 220px at -80px 105%,color-mix(in srgb,var(--p2) 30%,transparent),transparent 70%),linear-gradient(165deg,color-mix(in srgb,var(--surface,var(--card)) 90%,var(--p3)),var(--surface,var(--card)) 60%);box-shadow:0 24px 54px #0006,0 0 36px color-mix(in srgb,var(--p2) 18%,transparent);overflow:hidden}
+.authlogo{width:76px;height:76px;border-radius:22px;font-size:28px;background:linear-gradient(150deg,var(--p3),var(--accent-fill,var(--b)))!important;box-shadow:0 14px 30px #0006,0 0 24px color-mix(in srgb,var(--p3) 45%,transparent)!important}
+.auth h1{font-size:32px;letter-spacing:-.02em;text-align:center}
+.authsub{text-align:center;color:var(--m);font-weight:700;margin:4px 0 18px}
+.auth .card{background:color-mix(in srgb,var(--surface,var(--card)) 82%,transparent)!important;border:1px solid var(--linecard,var(--bd))!important;border-radius:20px!important;padding:18px}
+.auth input{min-height:54px;border-radius:14px;font-size:17px}
+.auth form>button{min-height:56px;border-radius:16px;font-size:18px;font-weight:900}
+.onbhero{text-align:center;padding:8px 0 4px}
+.onbicon{display:grid;place-items:center;width:84px;height:84px;margin:0 auto 12px;font-size:42px;border-radius:26px;background:radial-gradient(90px 70px at 50% 0,color-mix(in srgb,var(--p3) 55%,transparent),transparent 75%),var(--inset,var(--sf));border:1.5px solid var(--themelin,var(--bd));box-shadow:0 14px 30px #0005}
+.onbdots{display:flex;gap:7px;justify-content:center;margin:10px 0 2px}
+.onbdots i{width:26px;height:6px;border-radius:99px;background:var(--linecard,var(--bd))}
+.onbdots i.on{background:linear-gradient(90deg,var(--p3),var(--accent-fill,var(--b)))}
+.tutstrip{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.tutstrip span{display:grid;justify-items:center;gap:3px;padding:12px 4px;font-size:26px;border-radius:16px;background:var(--inset,var(--sf));border:1px solid var(--linecard,var(--bd))}
+.tutstrip small{font-size:11.5px;font-weight:800;color:var(--m)}
+.exdetail h3{font-size:26px;line-height:1.15;margin:2px 0 12px}
+.exdetail-hero{display:grid;grid-template-columns:1.25fr .75fr;gap:10px;margin-bottom:14px}
+.exdetail-hero figure{margin:0;border-radius:20px;overflow:hidden;border:1.5px solid var(--themelin,var(--bd));background:radial-gradient(220px 150px at 50% -30px,color-mix(in srgb,var(--p3) 38%,transparent),transparent 72%),var(--inset,var(--sf));display:grid;justify-items:center;padding:10px 8px 8px}
+.exdetail-avatar img{width:100%;height:210px;object-fit:contain}
+.exdetail-sil .bodysvg{height:210px;width:auto;max-width:100%}
+.exdetail-hero figcaption{font-size:12.5px;font-weight:900;color:var(--m);margin-top:6px;text-align:center}
+.circuit .chead{border:1.5px solid var(--themelin,var(--bd));border-radius:24px;padding:16px;background:radial-gradient(320px 170px at 90% -50px,color-mix(in srgb,var(--p3) 40%,transparent),transparent 72%),linear-gradient(160deg,color-mix(in srgb,var(--surface) 88%,var(--p3)),var(--surface) 60%);box-shadow:0 16px 36px #0005}
+.circuit .ccard{border:1.5px solid var(--themelin,var(--bd))!important;border-radius:26px!important;padding:20px 16px!important;background:radial-gradient(340px 210px at 50% -70px,color-mix(in srgb,var(--p3) 34%,transparent),transparent 72%),linear-gradient(165deg,color-mix(in srgb,var(--surface) 90%,var(--p3)),var(--surface) 62%)!important;box-shadow:0 20px 44px #0006,0 0 30px color-mix(in srgb,var(--p2) 15%,transparent)!important}
+.circuit .cname{font-size:30px;line-height:1.12;letter-spacing:-.01em}
+.circuit .cpose{max-width:min(84vw,360px);max-height:44dvh;filter:drop-shadow(0 16px 24px #0007)}
+.circuit .ctime{display:grid;place-items:center;width:168px;height:168px;margin:14px auto;border-radius:50%;font-size:52px;font-weight:900;letter-spacing:-.02em;color:var(--oncard,var(--d));background:radial-gradient(circle at 50% 32%,color-mix(in srgb,var(--p3) 30%,transparent),transparent 68%),var(--inset,var(--sf));border:6px solid color-mix(in srgb,var(--p3) 65%,var(--accent-fill,var(--b)));box-shadow:0 0 0 8px color-mix(in srgb,var(--p2) 14%,transparent),0 18px 36px #0006}
+.circuit .ctime small{font-size:15px;font-weight:800;color:var(--m)}
+.circuit .cnext{font-size:17px;padding:11px 14px;border-radius:14px;background:var(--inset,var(--sf));border:1px solid var(--linecard,var(--bd))}
+.circuit .cbig,.circuit #cdone{min-height:62px;border-radius:18px;font-size:19px;font-weight:900}
+@media(max-width:360px){.exdetail-avatar img,.exdetail-sil .bodysvg{height:175px}.circuit .ctime{width:148px;height:148px;font-size:46px}}
+.auth h1{color:var(--oncard,var(--d))!important}
+.auth>p.c,.auth>p.c a{color:var(--oncard,var(--d));font-weight:700}
+.auth{--authink:var(--p1)}html[data-mode="dark"] .auth{--authink:#fff}
+.auth>p.c,.auth>p.c a{color:var(--authink)!important}
+
+/* v107 circuito compacto: anillo, botones y avatar moderado en primera vista */
+.circuit .chead{padding:12px 16px;margin:2px 0 10px;border-radius:20px}
+.circuit .chead h2{font-size:23px;margin:0 0 6px}
+.circuit .ccard{padding:16px 14px 14px!important;border-radius:24px!important}
+.circuit .ckick{font-size:12.5px}
+.circuit .cname{font-size:27px;margin:5px 0 2px}
+.circuit .cstage{display:grid;grid-template-columns:1fr 1fr;align-items:center;justify-items:center;gap:8px;margin:8px 0 4px;min-height:172px}
+.circuit .cstage.nopose{grid-template-columns:1fr;min-height:158px}
+.circuit .cpose{max-width:150px;max-height:172px;margin:0;filter:drop-shadow(0 10px 16px #0006)}
+.circuit .ctime{--p:100%;width:148px;height:148px;margin:0;font-size:44px;border:0;background:conic-gradient(color-mix(in srgb,var(--p3) 80%,var(--accent-fill,var(--b))) var(--p),color-mix(in srgb,var(--p3) 18%,transparent) 0);box-shadow:inset 0 0 0 13px var(--inset,var(--sf)),0 12px 26px #0005}
+.circuit .cstage.nopose .ctime{width:154px;height:154px}
+.circuit .quote{margin:6px 0 0;font-size:14.5px}
+.circuit .cnext{margin:8px 0 0;padding:9px 12px;font-size:15.5px}
+.circuit .cbtns{margin-top:12px}
+.circuit .cbtns button{min-height:54px}
+.circuit .chelp{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:10px}
+.circuit .chelp button{flex:0 1 auto;width:auto;min-height:44px;padding:8px 14px}
+.circuit .chelp .cend{grid-column:auto;min-width:0;margin:0}
+.circuit .creps{margin-top:8px}
+@media(max-width:360px){.circuit .cpose{max-width:132px;max-height:152px}.circuit .ctime{width:134px;height:134px;font-size:40px}.circuit .cstage{min-height:154px}}
+
+/* v107c · circuito visual + barra fina, medalla perfil, línea volumen, semana premium, detalle */
+.circuit .cstage{display:grid;place-items:center;min-height:272px;margin:6px 0 2px;background:radial-gradient(240px 180px at 50% 38%,color-mix(in srgb,var(--p3) 26%,transparent),transparent 72%);border-radius:22px}
+.circuit .cstage.nopose{min-height:220px}
+.circuit .cpose{max-width:min(72vw,300px);max-height:292px;margin:0;filter:drop-shadow(0 16px 24px #0006)}
+.circuit .cnopose{font-size:110px;line-height:1;filter:drop-shadow(0 14px 22px #0005)}
+.circuit .ctimebar{height:8px;border-radius:999px;background:color-mix(in srgb,var(--p3) 18%,transparent);overflow:hidden;margin:10px 2px 6px}
+.circuit .ctimebar i{display:block;height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,var(--p2,var(--b)),var(--p3,var(--b)));transition:width .25s linear}
+.circuit .ctimelab{margin:2px 0 0;font-size:15px;color:var(--mutedcard,var(--m))}
+.circuit .ctimelab b{font-size:22px;color:var(--oncard,var(--d));font-variant-numeric:tabular-nums}
+.circuit .crepslab b{font-size:30px}
+.circuit .cname{font-size:28px}
+@media(max-width:360px){.circuit .cstage{min-height:236px}.circuit .cpose{max-height:248px}}
+.xpmedal{display:flex;gap:16px;align-items:center;margin-bottom:12px}
+.xpmedal-ic{position:relative;flex:none;width:92px;height:92px;display:grid;place-items:center;font-size:62px;border-radius:50%;background:radial-gradient(circle at 50% 32%,color-mix(in srgb,var(--p3) 38%,transparent),transparent 70%),var(--inset,var(--sf));border:2px solid color-mix(in srgb,var(--p3) 60%,var(--bd));box-shadow:0 14px 30px #0005,0 0 26px color-mix(in srgb,var(--p2) 22%,transparent)}
+.xpmedal-ic span{position:absolute;right:-4px;bottom:-4px;min-width:34px;height:34px;padding:0 6px;display:grid;place-items:center;border-radius:999px;background:linear-gradient(135deg,var(--p2,var(--b)),var(--p3,var(--b)));color:#fff;font-size:17px;font-weight:900;border:2px solid var(--surface,#fff)}
+.xpmedal-tx{min-width:0}.xpbig{margin:2px 0 4px;font-size:24px;font-weight:900;letter-spacing:-.01em;color:var(--oncard,var(--d))}
+.histvol .voline{width:100%;height:auto;display:block;margin-top:6px}
+.volarea{fill:color-mix(in srgb,var(--p3) 22%,transparent);stroke:none}
+.volstroke{fill:none;stroke:var(--p3,var(--b));stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round}
+.voldot{fill:var(--surface,#fff);stroke:var(--p3,var(--b));stroke-width:3}
+.voltx{font-size:11px;font-weight:700;fill:var(--mutedcard,var(--m))}
+.wkprem{border:1.5px solid var(--themelin,var(--bd));border-radius:22px;padding:16px;background:radial-gradient(300px 150px at 92% -40px,color-mix(in srgb,var(--p3) 34%,transparent),transparent 72%),linear-gradient(160deg,color-mix(in srgb,var(--surface) 90%,var(--p3)),var(--surface) 62%);box-shadow:0 16px 34px #0005}
+.wkprem-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.wkprem-top b{font-size:19px;color:var(--oncard,var(--d))}
+.wkprem-top small{display:block;margin-top:2px;color:var(--mutedcard,var(--m));font-size:14px}
+.wkpct{font-size:40px;font-weight:900;letter-spacing:-.03em;color:var(--oncard,var(--d));font-variant-numeric:tabular-nums}
+.wkprem .wkprog{height:12px;border-radius:999px;background:color-mix(in srgb,var(--p3) 16%,transparent);overflow:hidden;margin:12px 0 10px}
+.wkprem .wkprog i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#16a34a,#22c55e)}
+.wkdots{display:flex;gap:7px}.wkdots i{flex:1;height:7px;border-radius:999px;background:color-mix(in srgb,var(--p3) 18%,transparent)}
+.wkdots i.on{background:#22c55e}
+.exchips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.exchips span{padding:7px 12px;border-radius:999px;background:var(--inset,var(--sf));border:1px solid var(--linecard,var(--bd));font-size:13.5px;font-weight:800;color:var(--oncard,var(--d))}
+/* v107c ajuste: botones circuito en primera vista */
+.circuit .chead{padding:10px 14px;margin-bottom:8px}
+.circuit .chead h2{font-size:21px}
+.circuit .ccard{padding:12px 14px 12px!important}
+.circuit .cstage{min-height:208px}
+.circuit .cpose{max-height:224px;max-width:min(60vw,240px)}
+.circuit .cnopose{font-size:84px}
+.circuit .quote{margin:4px 0 0;font-size:13px;line-height:1.3}
+.circuit .cnext{margin-top:6px;padding:7px 10px}
+.circuit .cbtns{margin-top:9px}
+.circuit .cbtns button{min-height:50px}
+.circuit .chelp{margin-top:8px}
+.circuit .chelp button{min-height:40px;padding:6px 12px}
+.circuit .cstage{justify-items:center;min-height:186px}
+.circuit .cpose{justify-self:center;margin:0 auto;max-height:202px}
+.circuit .cstage{grid-template-columns:1fr}
