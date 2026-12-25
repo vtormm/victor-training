@@ -2393,3 +2393,179 @@ details.newex form,details.tplcfgbox form{padding-bottom:12px}
 .achcat summary span{flex:none;background:var(--sf);border:1px solid var(--bd);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:800;color:var(--m)}
 .achcat .achgrid{margin-top:4px}
 .xptitle small{color:var(--m);font-size:13px}
+
+/* v106 · premium claro equivalente + oscuro: borde del tema, números grandes */
+.card.prem,.wkline,.dc,.histcard{border:1.5px solid var(--themelin,var(--bd))!important;border-radius:20px}
+.card.prem{padding:18px}
+.premhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
+.premhead h3{margin:0;font-size:19px;color:var(--oncard,var(--d))}
+.premhead span{font-size:13.5px;color:var(--mutedcard,var(--m));white-space:nowrap}
+.statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.statgrid>div{padding:4px 2px;min-width:0}
+.statgrid>div+div{border-left:1px solid var(--bd)}
+.statgrid span{font-size:22px;display:block}
+.statgrid small{display:block;color:var(--mutedcard,var(--m));font-size:12.5px;line-height:1.25;min-height:32px;margin:4px 0 2px}
+.statgrid b{font-size:clamp(19px,5.6vw,27px);color:var(--oncard,var(--d));white-space:nowrap}
+.bars{display:flex;align-items:flex-end;gap:8px;height:150px;padding-top:6px}
+.barcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;min-width:0}
+.barcol b{font-size:14px;color:var(--oncard,var(--d))}
+.barcol i{display:block;width:100%;max-width:44px;border-radius:9px 9px 4px 4px;background:linear-gradient(180deg,#22c55e,#16a34a)}
+.barcol small{color:var(--mutedcard,var(--m));font-weight:700;font-size:12.5px}
+.markrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 2px;border-top:1px solid var(--bd)}
+.markrow b{display:block;font-size:16.5px;color:var(--oncard,var(--d))}
+.markrow small{color:var(--mutedcard,var(--m));font-size:14px}
+.markup{flex:none;width:34px;height:34px;border-radius:50%;background:#16a34a;color:#fff;display:grid;place-items:center;font-weight:900}
+.greet h2{font-size:clamp(38px,11vw,52px)!important;letter-spacing:-.02em}
+.greet .gsal{font-size:20px!important}
+.greet .gwk{border:1.5px solid var(--themelin,var(--bd));border-radius:999px;padding:7px 14px!important;font-weight:800}
+.wkline{padding:16px!important;margin:10px 0;background:var(--card)}
+.wkrow b{font-size:19px}.wkprog{height:12px!important}
+.histtitle{font-size:clamp(32px,9vw,42px);letter-spacing:-.02em}
+.xpcard{border:1.5px solid var(--themelin,var(--bd))!important;border-radius:20px}
+.wkline{color:var(--oncard,var(--d))}
+.wkline .wkrow,.wkline .wkrow b,.wkline .wkrow span{color:var(--oncard,var(--d))!important}
+.wkline .muted{color:var(--mutedcard,var(--m))!important}
+
+/* v106 · fondo difuminado global claro/oscuro, cliente y entrenador */
+body{
+  background:
+    radial-gradient(560px 340px at 112% -70px,color-mix(in srgb,var(--p3) 38%,transparent),transparent 68%),
+    radial-gradient(480px 420px at -18% 34%,color-mix(in srgb,var(--p2) 30%,transparent),transparent 70%),
+    radial-gradient(560px 420px at 108% 82%,color-mix(in srgb,var(--p3) 26%,transparent),transparent 72%),
+    radial-gradient(420px 300px at -10% 96%,color-mix(in srgb,var(--p2) 22%,transparent),transparent 70%),
+    linear-gradient(180deg,color-mix(in srgb,var(--page) 88%,var(--p2)) 0,var(--page) 42%,color-mix(in srgb,var(--page) 82%,#000) 100%)!important;
+  background-attachment:fixed!important;
+}
+:root[data-mode="dark"] body{
+  background:
+    radial-gradient(560px 340px at 112% -70px,color-mix(in srgb,var(--p3) 34%,transparent),transparent 68%),
+    radial-gradient(480px 420px at -18% 34%,color-mix(in srgb,var(--p2) 26%,transparent),transparent 70%),
+    radial-gradient(560px 420px at 108% 82%,color-mix(in srgb,var(--p3) 24%,transparent),transparent 72%),
+    radial-gradient(420px 300px at -10% 98%,color-mix(in srgb,var(--p2) 20%,transparent),transparent 70%),
+    linear-gradient(180deg,color-mix(in srgb,var(--p1) 82%,#020617) 0,#050d1f 38%,#030712 72%,#02040c 100%)!important;
+  background-attachment:fixed!important;
+}
+body::before,body::after{content:"";position:fixed;z-index:0;pointer-events:none;border-radius:50%}
+body::before{
+  width:145vw;height:360px;left:-23vw;top:-150px;
+  background:radial-gradient(ellipse 72% 62% at 50% 50%,transparent 57%,color-mix(in srgb,var(--p3) 62%,transparent) 68%,color-mix(in srgb,var(--p2) 30%,transparent) 76%,transparent 86%);
+  transform:rotate(-7deg);filter:blur(14px);opacity:.95;
+}
+body::after{
+  width:132vw;height:520px;right:-38vw;bottom:-300px;
+  background:
+    radial-gradient(ellipse 72% 62% at 50% 50%,transparent 56%,color-mix(in srgb,var(--p3) 46%,transparent) 68%,color-mix(in srgb,var(--p2) 24%,transparent) 77%,transparent 87%),
+    radial-gradient(ellipse 60% 52% at 28% 62%,transparent 58%,color-mix(in srgb,var(--p3) 30%,transparent) 72%,transparent 86%);
+  transform:rotate(-9deg);filter:blur(18px);opacity:.85;
+}
+header#top,main{position:relative;z-index:1}
+.wkline,.dc{box-shadow:0 18px 42px #0009,0 2px 0 #ffffff14 inset,0 0 34px color-mix(in srgb,var(--p2) 18%,transparent)}
+:root[data-mode="dark"] .wkline,:root[data-mode="dark"] .dc:not(.ph){
+  background:linear-gradient(155deg,color-mix(in srgb,var(--p1) 52%,#0b1220),#070d1a 58%,#050914)!important;
+}
+/* v106 · Ejercicios premium: buscador, filtros y tarjetas con icono */
+.exhero{font-size:clamp(32px,9vw,42px);letter-spacing:-.02em;margin:.2em 0 .1em;color:var(--onpage)}
+.exfilters{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 4px;scrollbar-width:none}
+.exfilters::-webkit-scrollbar{display:none}
+.exfchip{flex:none;width:auto;min-height:44px;margin:0;padding:9px 16px;border-radius:999px;background:var(--surface)!important;color:var(--oncard)!important;border:1.5px solid var(--themelin)!important;font-weight:800;box-shadow:none!important}
+.exfchip.on{background:var(--accent-fill)!important;color:#fff!important;border-color:var(--p3)!important}
+.exseg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:6px;margin:10px 0;background:color-mix(in srgb,var(--surface) 82%,transparent);border:1.5px solid var(--themelin);border-radius:16px}
+.exseg button{width:auto;min-height:46px;margin:0;padding:8px 4px;border-radius:12px;background:transparent!important;color:var(--oncard)!important;border:0!important;font-weight:800;box-shadow:none!important;font-size:14.5px}
+.exseg button.on{background:var(--accent-fill)!important;color:#fff!important}
+.excard2{display:flex;gap:12px;align-items:center;padding:14px!important;border-radius:20px!important}
+.exic{flex:none;width:88px;height:104px;border-radius:16px;display:grid;place-items:center;background:var(--inset);border:1px solid var(--linecard);overflow:hidden;font-size:26px}
+.exic img{display:block;width:100%;height:100%;min-height:0;object-fit:contain;object-position:center}
+.exmeta{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:3px}
+.exmeta span{color:var(--mutedcard,var(--m));font-size:13.5px;font-weight:650}
+.libsearch input{border-radius:16px!important;border:1.5px solid var(--themelin)!important;background:var(--surface)!important;padding-left:16px}
+details.card.it .exsum{gap:12px}
+/* v106 · hoy solo con anillo, sin etiqueta HOY */
+.wdi.td .wc{outline:3px solid #fff;outline-offset:3px}
+.wdi{min-height:72px}
+
+/* v106 · tarjeta entrenador: descripción a ancho completo; avatar adicional a la silueta */
+.card.row.it.excard2.exfull{display:block!important}
+.exhead{display:flex;gap:12px;align-items:flex-start}
+.exhead .exm{flex:1;min-width:0}
+.exhead .acts{flex:none;display:flex;gap:6px;align-items:center}
+.exfull .exvideo{margin-top:10px}
+.exfull .exdesc,.exfull .exalt{width:100%;margin-top:10px;line-height:1.5}
+
+/* v106 · celebración logro/nivel + sesión protagonista */
+.fin{background:radial-gradient(520px 340px at 112% -60px,color-mix(in srgb,var(--p3) 38%,transparent),transparent 68%),radial-gradient(460px 420px at -18% 38%,color-mix(in srgb,var(--p2) 28%,transparent),transparent 70%),radial-gradient(520px 420px at 108% 86%,color-mix(in srgb,var(--p3) 26%,transparent),transparent 72%),linear-gradient(180deg,var(--page,var(--bg)),color-mix(in srgb,var(--page,var(--bg)) 84%,#000))!important}
+.finach{position:relative;overflow:hidden;text-align:center;background:linear-gradient(160deg,color-mix(in srgb,var(--accent-fill,var(--b)) 88%,#fff),var(--accent-fill,var(--b)) 55%,color-mix(in srgb,var(--accent-fill,var(--b)) 72%,#000));color:#fff;border:1.5px solid color-mix(in srgb,var(--p3) 70%,#fff);border-radius:22px;padding:22px 18px 18px;margin:0 0 14px;box-shadow:0 18px 42px #0006,0 0 44px color-mix(in srgb,var(--p3) 34%,transparent)}
+.finmedal{font-size:64px;line-height:1;filter:drop-shadow(0 10px 18px #0007);animation:finpop .55s cubic-bezier(.2,1.6,.4,1) both}
+.finkick{margin:8px 0 2px;font-size:13px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;opacity:.92}
+.finach h3{margin:2px 0;font-size:26px;line-height:1.15;color:#fff}
+.finxp{margin:8px 0 0;font-weight:800}
+.finach .finxp{color:#fff;opacity:.95}
+.finach .xpbar{margin-top:12px;background:#ffffff38}
+.finach .xpbar i{background:#fff}
+.finconf i{position:absolute;top:-12px;width:8px;height:14px;border-radius:3px;background:#fff;opacity:.9;animation:finfall 1.6s ease-in both}
+.finconf i:nth-child(3n){background:#fde047}.finconf i:nth-child(4n){background:#86efac}.finconf i:nth-child(5n){background:#f9a8d4}
+.finconf i:nth-child(1){left:6%}.finconf i:nth-child(2){left:14%;animation-delay:.12s}.finconf i:nth-child(3){left:22%;animation-delay:.05s}.finconf i:nth-child(4){left:30%;animation-delay:.2s}.finconf i:nth-child(5){left:38%;animation-delay:.08s}.finconf i:nth-child(6){left:46%;animation-delay:.16s}.finconf i:nth-child(7){left:54%;animation-delay:.03s}.finconf i:nth-child(8){left:62%;animation-delay:.22s}.finconf i:nth-child(9){left:70%;animation-delay:.1s}.finconf i:nth-child(10){left:78%;animation-delay:.18s}.finconf i:nth-child(11){left:86%;animation-delay:.06s}.finconf i:nth-child(12){left:92%;animation-delay:.14s}.finconf i:nth-child(13){left:50%;animation-delay:.26s}.finconf i:nth-child(14){left:18%;animation-delay:.3s}
+@keyframes finpop{from{transform:scale(.4) rotate(-10deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
+@keyframes finfall{from{transform:translateY(0) rotate(0);opacity:1}to{transform:translateY(240px) rotate(320deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.finmedal,.finconf i{animation:none}.finconf{display:none}}
+.seshead .sesprogrow{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+#sesprogpct{font-size:34px;line-height:1;color:var(--onpage);letter-spacing:-.02em}
+.sesprog{height:14px!important;border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--surface) 72%,transparent);border:1.5px solid var(--themelin)}
+.sesprog i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--p2),var(--p3));transition:width .35s ease}
+.seswrap.list .expose{flex:none;width:76px;height:90px;border-radius:16px;display:grid;place-items:center;background:var(--inset);border:1.5px solid var(--linecard);overflow:hidden}
+.seswrap.list .expose img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}
+.seswrap.list .ex-current .expose{width:108px;height:128px;border-color:var(--accent-fill,var(--b));box-shadow:0 10px 24px #0004}
+.seswrap.list .ex-current{box-shadow:0 18px 42px #0007,0 0 38px color-mix(in srgb,var(--p2) 26%,transparent)!important}
+.seswrap.list .ex-current .extitle b{font-size:22px}
+.seswrap.list .setsummary{min-height:60px}
+.seswrap.list .setedit .step input{min-height:68px;font-size:29px}
+.seswrap.list .setedit .stepb{flex-basis:48px;width:48px;min-width:48px;min-height:68px}
+.seswrap.list .setedit .doneb{min-height:66px;font-size:20px}
+.seswrap.list .exhelp .actbtn{min-height:48px}
+.finishbar button{min-height:60px;font-size:17px}
+@media(max-width:360px){.exic{width:76px;height:90px}.seswrap.list .ex-current .expose{width:88px;height:104px}.seswrap.list .setedit .stepb{flex-basis:44px;width:44px;min-width:44px}}
+
+/* v106 compacta: ejercicio completo 3 series en una vista 390x844 */
+.seswrap.list{padding-top:2px}
+.seswrap.list .backlink{display:inline-block;padding:2px 0;font-size:15px}
+.seswrap.list .seshead{margin:2px 0 8px}
+.seswrap.list .seshead small{font-size:13px}
+.seswrap.list .seshead h2{font-size:27px;line-height:1.1;margin:0}
+.seswrap.list .sesprogrow{gap:8px;margin-top:2px;font-size:13.5px}
+.seswrap.list #sesprogpct{font-size:24px}
+.seswrap.list .sesprog{height:9px!important;margin-top:4px}
+.seswrap.list .excard{padding:12px!important;margin:8px 0!important}
+.seswrap.list .exhead{gap:8px}
+.seswrap.list .expose{width:56px;height:66px;border-radius:13px}
+.seswrap.list .ex-current .expose{width:72px;height:84px}
+.seswrap.list .ex-current .extitle b{font-size:20px}
+.seswrap.list .extitle small{font-size:12.5px;line-height:1.35}
+.seswrap.list .exhelp{margin-top:8px;gap:6px}
+.seswrap.list .exhelp .actbtn{min-height:40px;padding:6px 8px;font-size:13.5px}
+.seswrap.list .excard.open>.matwrap{margin-top:4px;gap:2px 12px}
+.seswrap.list .excard .vtoggle{min-height:34px;padding:4px 0;font-size:13.5px}
+.seswrap.list .excard .quote{margin-top:6px;padding:8px 10px;font-size:14px;line-height:1.4}
+.seswrap.list .setrow,.seswrap.list .timerow{margin-top:6px}
+.seswrap.list .setsummary{min-height:44px;padding:6px}
+.seswrap.list .setrow.open .setedit{gap:7px;padding:2px 4px 10px}
+.seswrap.list .setedit .prev,.seswrap.list .setedit .prevuse{font-size:13px;padding:3px 10px;min-height:0}
+.seswrap.list .setedit .steplab{font-size:11px;margin:0 0 2px}
+.seswrap.list .setedit .step input{min-height:52px;font-size:24px}
+.seswrap.list .setedit .stepb{flex-basis:44px;width:44px;min-width:44px;min-height:52px}
+.seswrap.list .setedit .doneb{min-height:50px;font-size:17px;margin-top:0}
+.seswrap.list .excard.open .setbtns{margin-top:6px}
+.seswrap.list .setbtns button{min-height:40px}
+@media(max-width:360px){.seswrap.list .ex-current .expose{width:64px;height:76px}.seswrap.list .setedit .stepb{flex-basis:40px;width:40px;min-width:40px}}
+.seswrap.list .seshead small{display:none}
+.seswrap.list .seshead h2{font-size:24px}
+.seswrap.list #sesprogpct{font-size:20px}
+.seswrap.list .ex-current .expose{width:64px;height:76px}
+.seswrap.list .exhelp .actbtn{min-height:36px}
+.seswrap.list .excard.open>.matwrap{flex-wrap:nowrap;overflow:hidden}
+.seswrap.list .excard .vtoggle{white-space:nowrap;font-size:12.5px;min-height:30px}
+.seswrap.list .setsummary{min-height:40px}
+.seswrap.list .setedit .steplab{display:none}
+.seswrap.list .setedit .prevnone{display:none}
+.seswrap.list .setedit .step input,.seswrap.list .setedit .stepb{min-height:48px}
+.seswrap.list .setedit .doneb{min-height:46px}
+.seswrap.list .excard.open>.matwrap{gap:2px 8px}
+.seswrap.list .excard .vtoggle{font-size:11.5px;letter-spacing:-.02em}
