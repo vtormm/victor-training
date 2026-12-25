@@ -1888,7 +1888,7 @@ nav .navind{background:color-mix(in srgb,var(--p2) 42%,var(--chrome))!important;
 .card b,.card strong,.tile b,.segcard b,.histcard b,.clientcard b,.paycard b,.basecard b{color:var(--oncard)!important}
 .card small,.tile small,.segcard small,.histcard small,.clientcard small,.paycard small,.basecard small,
 .card .muted,.tile .muted,.segcard .muted,.histcard .muted,.paycard .muted,.paysummary .muted{color:var(--mutedcard)!important;opacity:1!important}
-.card .btn,.card button:not(.ghost):not(.segtabbtn):not(.prevuse):not(.actbtn):not(.vbtn):not(.stepb):not(.vtoggle):not(.mgchip):not(.fmtbtn):not(.vlnk):not(.ibtn):not(.linkbtn):not(.modx):not(.chip):not(.vchip):not(.emob):not(.swb):not(.rtl):not([data-fmt]):not(.dmenubtn):not(.favbtn):not([data-a="add"]):not([data-a="addmany"]):not([data-a="addex"]):not([data-a="addexmany"]){color:var(--onpage)!important}
+.card .btn,.card button:not(.ghost):not(.segtabbtn):not(.prevuse):not(.actbtn):not(.vbtn):not(.stepb):not(.vtoggle):not(.mgchip):not(.fmtbtn):not(.vlnk):not(.ibtn):not(.linkbtn):not(.modx):not(.chip):not(.vchip):not(.emob):not(.swb):not(.rtl):not([data-fmt]):not(.dmenubtn):not(.favbtn):not([data-a="add"]):not([data-a="addmany"]):not([data-a="addex"]):not([data-a="addexmany"]):not([data-pay]){color:var(--onpage)!important}
 .seghead b,.segmetrics b,.segtiles .tile b{color:var(--oncard)!important}
 .seghead small,.segmetrics small,.segtiles .tile small{color:var(--mutedcard)!important}
 .segmetrics>span,.segtiles .tile{background:var(--inset)!important;color:var(--oncard)!important}
@@ -2691,3 +2691,16 @@ button:active,.btn:active{transform:scale(.97)}
 .circuit .cstage{justify-items:center;min-height:186px}
 .circuit .cpose{justify-self:center;margin:0 auto;max-height:202px}
 .circuit .cstage{grid-template-columns:1fr}
+
+/* v108 · contraste botones (local, sin publicar)
+   Causa raíz Registrar pago: la regla genérica .card button:not(...) imponía
+   --onpage (casi blanco) sobre el inset claro de .progact en modo claro
+   (ratio 1,04). Excluido [data-pay] de esa regla y primario con relleno
+   del tema, como Hoy/Bases. Auditoría claro/oscuro en preview-v108. */
+.card.paycard .progact>button[data-pay]{background:var(--accent-fill)!important;color:#fff!important;border:1.5px solid var(--accent-fill)!important;border-radius:14px;min-height:52px;font-weight:900;box-shadow:0 8px 20px #0003}
+.card.paycard .progact>button[data-payedit]{min-height:52px;border-radius:14px}
+.exseg button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.exseg .segic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.card button.favbtn.on{color:#92400e!important}
+:root[data-mode="dark"] .card button.favbtn.on{color:#fbbf24!important}
+#nb{background:var(--accent-fill)!important;background-image:none!important;color:#fff!important;border:1.5px solid var(--themelin)!important;border-radius:999px;padding:10px 18px;font-weight:900;box-shadow:0 8px 20px #0003}

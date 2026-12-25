@@ -1,4 +1,4 @@
-const V='vm-v107',CORE=['./','index.html','style.css?v=107','app.js?v=107','sil.js?v=107','config.js','supabase.js?v=107','manifest.json','icon.svg'],EXTRA=['poses.js?v=107','icon-192.png','icon-512.png'];
+const V='vm-v108',CORE=['./','index.html','style.css?v=108','app.js?v=108','sil.js?v=108','config.js','supabase.js?v=108','manifest.json','icon.svg'],EXTRA=['poses.js?v=108','icon-192.png','icon-512.png'];
 // v70: sin fotos decorativas en precarga. v69: precache resiliente. Antes addAll() era atómico: si un solo archivo
 // (p.ej. poses.js o una foto) fallaba en el móvil, la instalación entera se
 // rechazaba y el service worker nuevo nunca activaba -> la app se quedaba en
