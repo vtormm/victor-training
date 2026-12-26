@@ -1,4 +1,4 @@
-const APP_VERSION = 111, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 112, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -151,6 +151,34 @@ const poseFor=name=>{const p=POSE_MAP.find(([re])=>re.test(name||''));return p?p
 /* Biblioteca: solo poses revisadas >=8 y movimiento exacto. La silueta de músculos se mantiene;
    el avatar en la tarjeta es una opción adicional, no la sustituye. */
 const LIB_POSE_MAP=[
+ [/press inclinado.*smith/i,['press-inclinado-smith']],
+ [/press inclinado.*m[aá]quina/i,['press-inclinado-maquina']],
+ [/press (de )?hombro.*m[aá]quina|press militar.*m[aá]quina/i,['press-hombro-maquina']],
+ [/remo unilateral.*polea|remo.*unilateral.*desde arriba/i,['remo-unilateral-polea']],
+ [/sentadilla b[uú]lgara/i,['sentadilla-bulgara']],
+ [/sentadilla con pausa/i,['sentadilla-pausa']],
+ [/^sentadilla$/i,['sentadilla-barra']],
+ [/zancadas?/i,['zancadas']],
+ [/press banca/i,['press-banca']],
+ [/press inclinado.*mancuerna/i,['press-inclinado-mancuernas']],
+ [/^press inclinado/i,['press-inclinado-barra']],
+ [/remo inclinado|remo bilateral/i,['remo-inclinado-barra']],
+ [/remo unilateral/i,['remo-unilateral-mancuerna']],
+ [/^curl de b[ií]ceps$/i,['curl-biceps-mancuernas']],
+ [/fondos/i,['fondos-paralelas']],
+ [/^elevaciones laterales$/i,['elevaciones-laterales-mancuernas']],
+ [/press (militar|de hombro)/i,['press-hombro-mancuernas']],
+ [/flexiones diamante/i,['flexiones-diamante']],
+ [/flexiones tocando pecho/i,['flexiones-pecho']],
+ [/abdominales inferiores/i,['abdominales-inferiores']],
+ [/desplazamientos laterales/i,['desplazamientos-laterales']],
+ [/hip thrust/i,['hip-thrust']],
+ [/face pull/i,['face-pull']],
+ [/tras (la )?nuca/i,['triceps-tras-nuca']],
+ [/abductores/i,['abductores-maquina']],
+ [/aductores/i,['aductores-maquina']],
+ [/gemelo/i,['gemelo-pie']],
+ [/peso muerto rumano/i,['peso-muerto-rumano-mancuernas']],
  [/dominadas/i,['dominadas']],
  [/remo unilateral.*polea|remo.*unilateral.*desde arriba/i,['remo-unilateral-polea']],
  [/katana/i,['katana-triceps']],
