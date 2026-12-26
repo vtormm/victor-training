@@ -101,7 +101,7 @@ create table if not exists public.workout_sessions(
   rpe int check (rpe between 1 and 10), observations text check (length(observations)<=2000),
   completed boolean not null default false,
   unique(client_id,workout_day_id),
-  check (not completed or (rpe is not null and completed_at is not null)));
+  check (not completed or completed_at is not null));
 create index if not exists workout_sessions_client_idx on public.workout_sessions(client_id,completed_at desc);
 
 -- weight/reps son NULL en series por tiempo (duration_seconds); por eso no son NOT NULL.
@@ -328,7 +328,7 @@ begin
   if auth.uid() is null or public.client_of_day(p_day) is distinct from auth.uid() then
     raise exception 'No permitido';
   end if;
-  if p_rpe is null or p_rpe not between 1 and 10 then raise exception 'RPE no válido'; end if;
+  if p_rpe is not null and p_rpe not between 1 and 10 then raise exception 'RPE no válido'; end if;
   if p_rows is null or jsonb_typeof(p_rows)<>'array' or jsonb_array_length(p_rows)=0 then
     raise exception 'Sin series';
   end if;
@@ -482,7 +482,7 @@ begin
   if auth.uid() is null or public.client_of_day(p_day) is distinct from auth.uid() then
     raise exception 'No permitido';
   end if;
-  if p_rpe is null or p_rpe not between 1 and 10 then raise exception 'RPE no válido'; end if;
+  if p_rpe is not null and p_rpe not between 1 and 10 then raise exception 'RPE no válido'; end if;
   if p_rows is null or jsonb_typeof(p_rows)<>'array' or jsonb_array_length(p_rows)=0 then
     raise exception 'Sin series';
   end if;
@@ -668,3 +668,130 @@ create policy tcp_tr on public.trainer_client_profiles for all to authenticated
     and public.is_trainer_of(client_id));
 revoke all on public.trainer_client_profiles from anon;
 grant select, insert, update, delete on public.trainer_client_profiles to authenticated;
+
+-- ============ v113 · MOVER SESIÓN DENTRO DE LA SEMANA (PENDIENTE de ejecutar) ============
+-- El cliente no puede actualizar workout_days por RLS (solo lectura), así que
+-- el cambio de día va por esta RPC: valida dueño/entrenador, no mueve sesiones
+-- completadas y, si el día destino tiene otra pendiente, las intercambia en la
+-- misma transacción. Solo cambia day_name/day_order: id, ejercicios, sesión y
+-- series quedan intactos. Sin ejecutar, el entrenador sigue pudiendo mover
+-- por actualización directa (fallback en app.js) y el cliente ve un aviso claro.
+create or replace function public.move_day_in_week(p_day uuid, p_target text)
+returns text language plpgsql security definer set search_path=public as $$
+declare
+  d record; occ record; owner uuid; to_idx int;
+  names text[] := array['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+  norm text := lower(translate(trim(p_target),'áéíóúÁÉÍÓÚ','aeiouAEIOU'));
+begin
+  to_idx := array_position(names, p_target);
+  if to_idx is null then raise exception 'Día no válido'; end if;
+  select wd.id, wd.week_id, wd.day_name, wd.day_order, ww.client_id
+    into d
+    from workout_days wd join workout_weeks ww on ww.id = wd.week_id
+   where wd.id = p_day
+   for update of wd;
+  if not found then raise exception 'Sesión no encontrada'; end if;
+  owner := d.client_id;
+  if auth.uid() is distinct from owner and not public.is_trainer_of(owner) then
+    raise exception 'No permitido';
+  end if;
+  if exists (select 1 from workout_sessions s
+              where s.workout_day_id = p_day and s.completed) then
+    raise exception 'La sesión ya está completada y no se puede mover';
+  end if;
+  if lower(translate(trim(d.day_name),'áéíóúÁÉÍÓÚ','aeiouAEIOU')) = norm then
+    return 'same';
+  end if;
+  if exists (select 1 from workout_days wd
+               join workout_sessions s on s.workout_day_id = wd.id and s.completed
+              where wd.week_id = d.week_id and wd.id <> p_day
+                and lower(translate(trim(wd.day_name),'áéíóúÁÉÍÓÚ','aeiouAEIOU')) = norm) then
+    raise exception 'Ese día ya tiene una sesión completada';
+  end if;
+  select wd.id, wd.day_name, wd.day_order into occ
+    from workout_days wd
+   where wd.week_id = d.week_id and wd.id <> p_day
+     and lower(translate(trim(wd.day_name),'áéíóúÁÉÍÓÚ','aeiouAEIOU')) = norm
+   order by wd.day_order
+   limit 1
+   for update;
+  if found then
+    if exists (select 1 from workout_sessions s
+                where s.workout_day_id = occ.id and s.completed) then
+      raise exception 'Ese día ya tiene una sesión completada';
+    end if;
+    update workout_days set day_name = d.day_name, day_order = d.day_order where id = occ.id;
+    update workout_days set day_name = p_target, day_order = to_idx where id = p_day;
+    return 'swapped';
+  end if;
+  update workout_days set day_name = p_target, day_order = to_idx where id = p_day;
+  return 'moved';
+end $$;
+revoke execute on function public.move_day_in_week(uuid,text) from public, anon;
+grant execute on function public.move_day_in_week(uuid,text) to authenticated;
+
+-- ============ v113 facilitadora · RPE OPCIONAL (PENDIENTE de ejecutar) ============
+-- Cierre sin examen: una sesión completada puede no llevar RPE (null).
+-- Sin ejecutar esto, finalizar sin marcar RPE fallará en el servidor
+-- (la RPC actual lo exige y la tabla lo impone con un check).
+-- Aditivo y seguro: no borra datos; solo relaja la exigencia.
+do $$
+declare c record;
+begin
+  for c in
+    select conname from pg_constraint
+    where conrelid = 'public.workout_sessions'::regclass and contype = 'c'
+      and pg_get_constraintdef(oid) ilike '%rpe is not null%'
+  loop
+    execute format('alter table public.workout_sessions drop constraint %I', c.conname);
+  end loop;
+end $$;
+alter table public.workout_sessions
+  drop constraint if exists workout_sessions_completed_at_check;
+alter table public.workout_sessions
+  add constraint workout_sessions_completed_at_check
+  check (not completed or completed_at is not null);
+
+create or replace function public.save_session(
+  p_day uuid, p_rpe int, p_obs text, p_rows jsonb,
+  p_started_at timestamptz default now(), p_completed_at timestamptz default now()
+) returns uuid language plpgsql security definer set search_path=public as $$
+declare sid uuid; r jsonb; sub uuid;
+begin
+  if auth.uid() is null or public.client_of_day(p_day) is distinct from auth.uid() then
+    raise exception 'No permitido';
+  end if;
+  if p_rpe is not null and p_rpe not between 1 and 10 then raise exception 'RPE no válido'; end if;
+  if p_rows is null or jsonb_typeof(p_rows)<>'array' or jsonb_array_length(p_rows)=0 then
+    raise exception 'Sin series';
+  end if;
+  insert into workout_sessions(client_id,workout_day_id,started_at,completed_at,rpe,observations,completed)
+  values(auth.uid(),p_day,coalesce(p_started_at,now()),coalesce(p_completed_at,now()),p_rpe,left(p_obs,2000),true)
+  on conflict (client_id,workout_day_id) do update
+    set completed_at=excluded.completed_at, rpe=excluded.rpe,
+        observations=excluded.observations, completed=true
+  returning id into sid;
+  for r in select * from jsonb_array_elements(p_rows) loop
+    if public.client_of_wex((r->>'workout_exercise_id')::uuid) is distinct from auth.uid() then
+      raise exception 'Ejercicio no permitido';
+    end if;
+    sub := nullif(r->>'exercise_id','')::uuid;
+    if sub is not null and not exists(
+      select 1 from exercises e where e.id=sub and e.trainer_id=public.my_trainer()) then
+      raise exception 'Sustitución no permitida';
+    end if;
+    insert into set_logs(session_id,workout_exercise_id,set_number,weight,reps,duration_seconds,variant,set_type,exercise_id)
+    values(sid,(r->>'workout_exercise_id')::uuid,(r->>'set_number')::int,
+           (r->>'weight')::numeric,(r->>'reps')::int,(r->>'duration_seconds')::int,r->>'variant',
+           coalesce(nullif(r->>'set_type',''),'normal'), sub)
+    on conflict (session_id,workout_exercise_id,set_number) do update
+      set weight=excluded.weight, reps=excluded.reps,
+          duration_seconds=excluded.duration_seconds, variant=excluded.variant,
+          set_type=excluded.set_type, exercise_id=excluded.exercise_id;
+  end loop;
+  delete from set_logs l where l.session_id=sid and not exists(
+    select 1 from jsonb_array_elements(p_rows) x
+    where (x->>'workout_exercise_id')::uuid=l.workout_exercise_id
+      and (x->>'set_number')::int=l.set_number);
+  return sid;
+end $$;
