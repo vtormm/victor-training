@@ -1,4 +1,4 @@
-const APP_VERSION = 113, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 114, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -155,6 +155,12 @@ const LIB_POSE_MAP=[
  [/press inclinado.*m[aá]quina/i,['press-inclinado-maquina']],
  [/press (de )?hombro.*m[aá]quina|press militar.*m[aá]quina/i,['press-hombro-maquina']],
  [/remo unilateral.*polea|remo.*unilateral.*desde arriba/i,['remo-unilateral-polea']],
+ [/fondo en banco/i,['fondo-en-banco']],
+ [/plancha copenhagen/i,['plancha-copenhagen']],
+ [/hack squat/i,['hack-squat']],
+ [/patada de gl[uú]teo/i,['patada-gluteo-polea']],
+ [/hiperextensi[oó]n|banco romano/i,['hiperextension-banco-romano']],
+ [/caminar en cinta|cinta de correr/i,['caminar-en-cinta']],
  [/sentadilla b[uú]lgara/i,['sentadilla-bulgara']],
  [/sentadilla con pausa/i,['sentadilla-pausa']],
  [/^sentadilla$/i,['sentadilla-barra']],
@@ -204,7 +210,7 @@ const LIB_POSE_MAP=[
  [/press de pecho en m[aá]quina|press pecho.*m[aá]quina/i,['press-pecho-maquina']],
  [/^prensa( de piernas)?$/i,['prensa-piernas']],
  [/el[ií]ptica/i,['eliptica']],
- [/^(bici|bicicleta est[aá]tica|bicicleta)$/i,['bici-estatica']],
+ [/bicicleta est[aá]tica|bici est[aá]tica|^(bici|bicicleta)$/i,['bici-estatica']],
  [/apertura tor[aá]cica|rotaci[oó]n tor[aá]cica/i,['movilidad-rotacion-toracica-final']],
  [/gato[-\s]?(camello|vaca)/i,['movilidad-gato-vaca-final']],
  [/movilidad de tobillo/i,['movilidad-tobillo-pared-final']],
@@ -220,7 +226,7 @@ const LIB_POSE_MAP=[
  [/n[oó]rdic/i,['nordica']],[/abdominales con bal[oó]n/i,['abdominal-balon']],
  [/sentadilla con salto|jump squat/i,['sentadilla-salto']],
  [/sentadilla goblet/i,['sentadilla-abajo']],
- [/^flexiones$/i,['flexiones-arriba']],
+ [/^flexiones(\s*\(.*\))?$/i,['flexiones-arriba']],
  [/peso muerto/i,['peso-muerto-abajo']],
  [/^plancha$/i,['plancha']],
  [/^(correr|carrera)$/i,['correr-derecha']]];
