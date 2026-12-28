@@ -1,4 +1,4 @@
-const APP_VERSION = 116, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 117, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -863,6 +863,8 @@ const LIB_POSE_MAP=[
  [/fondos?\b.*\bbanco\b|fondo de tr[ií]ceps(?!.*paralelas)/i,['fondo-en-banco']],
  [/copenhagen/i,['plancha-copenhagen']],
  [/hack squat/i,['hack-squat']],
+ [/gluteo en maquina/i,['gluteo-maquina']],
+ [/abduccion.*polea/i,['abduccion-polea']],
  [/patada de gl[uú]teo/i,['patada-gluteo-polea']],
  [/patada de cu[aá]driceps/i,['extension-cuadriceps']],
  [/hiperextensi[oó]n|banco romano/i,['hiperextension-banco-romano']],
