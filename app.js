@@ -1,4 +1,4 @@
-const APP_VERSION = 117, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 118, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -2276,6 +2276,119 @@ const baseRecentIds=()=>v102Ls('vm_base_recent',[]);
 const pushBaseRecent=id=>v102LsSet('vm_base_recent',[...new Set([id,...baseRecentIds()])].slice(0,20));
 const toggleBaseFav=id=>{const f=baseFavIds(),i=f.indexOf(id);i<0?f.push(id):f.splice(i,1);v102LsSet('vm_base_fav',f);return i<0};
 const DAY_NAMES=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+
+/* ---------- v118 · CARGAR UNA BASE DE SESIÓN EN UN DÍA ----------
+   Mismo selector (buscador, favoritas, recientes) para montar una base de
+   semana y para programar la semana de un cliente. Siempre copia
+   independiente: editar el destino no toca la base y viceversa. Si el día
+   ya tiene ejercicios se pregunta sustituir o añadir debajo. */
+const baseCfgOf=t=>{const cfg=tplCfg(t);if(cfg)return cfg;const ex=t?.template_exercises||[];
+  return isHiitTitle(t?.name)&&ex.length&&ex.every(x=>x.track_mode==='time')
+    ?{type:'circuit',kind:'hiit',rounds:Math.min(12,Math.max(1,...ex.map(x=>+x.sets||1))),roundRest:60}:null};
+const basePickSub=t=>{const cfg=baseCfgOf(t),n=t.template_exercises?.length||0;
+  return `${cfg?`Circuito ${cfg.kind==='movilidad'?'movilidad':'HIIT'} · ${cfg.rounds} rondas · `:''}${n?n+' ejercicio'+(n===1?'':'s'):'Sin ejercicios todavía'}`};
+const sortedTplEx=full=>[...(full.template_exercises||[])].sort((a,b)=>(a.exercise_order||0)-(b.exercise_order||0));
+async function loadBaseIntoDayModal({contextLabel,currentCount=0,onLoad}){
+  let bases=[];
+  try{bases=await ok(sb.from('session_templates').select('id,name,template_exercises(id)').order('name'));}
+  catch(e){console.error(e);toast('No se han podido cargar tus bases de sesión.');return;}
+  if(!bases.length){toast('Aún no tienes bases de sesión. Crea una en Bases → Sesiones.');return;}
+  const m=modal(`<h3>Cargar desde una base</h3>
+   <p class="muted">${esc(contextLabel)}. Se copia el entreno completo (título, tipo y ejercicios con su dosis). La base no se toca.</p>
+   <input id="pickbaseq" type="search" placeholder="🔎 Buscar base de sesión" aria-label="Buscar base de sesión">
+   <div class="manytabs" role="group" aria-label="Lista de bases"><button type="button" data-btab="all" class="on">Todas</button><button type="button" data-btab="recent">Recientes</button><button type="button" data-btab="fav">★ Favoritas</button></div>
+   <div id="pickbaselist" class="manylist"></div><p class="muted" id="pickbaseempty" hidden></p>
+   <p class="err" id="pickbasee" role="alert"></p>`);
+  let tab='all',busy=false;
+  const list=m.querySelector('#pickbaselist'),err=m.querySelector('#pickbasee');
+  const paintTabs=()=>m.querySelectorAll('[data-btab]').forEach(b=>{b.classList.toggle('on',b.dataset.btab===tab);b.style.setProperty('color',b.dataset.btab===tab?'#fff':'var(--d)','important');});
+  const paint=()=>{
+    const q=normTxt(m.querySelector('#pickbaseq').value);
+    let rows=bases.filter(t=>!q||normTxt(tplTitle(t)).includes(q));
+    if(tab==='recent'){const r=baseRecentIds();rows=rows.filter(t=>r.includes(t.id)).sort((a,b)=>r.indexOf(a.id)-r.indexOf(b.id));}
+    if(tab==='fav'){const f=baseFavIds();rows=rows.filter(t=>f.includes(t.id));}
+    const favs=baseFavIds();
+    list.innerHTML=rows.map(t=>`<div class="manyrow basepickrow">
+      <button type="button" class="basepick" data-pickbase="${t.id}"><span><b>${esc(tplTitle(t))}</b><small>${esc(basePickSub(t))}</small></span></button>
+      <button type="button" class="favbtn ${favs.includes(t.id)?'on':''}" data-pickfav="${t.id}" aria-label="${favs.includes(t.id)?'Quitar de favoritas':'Marcar favorita'}: ${esc(tplTitle(t))}" aria-pressed="${favs.includes(t.id)}">${favs.includes(t.id)?'★':'☆'}</button></div>`).join('');
+    const em=m.querySelector('#pickbaseempty');em.hidden=rows.length>0;
+    em.textContent=tab==='recent'?'Aún no hay recientes: las bases que uses aparecerán aquí.':tab==='fav'?'Sin favoritas todavía: toca la ☆ de una base para guardarla.':'Ninguna base con ese nombre.';
+  };
+  paint();paintTabs();
+  m.querySelector('#pickbaseq').oninput=paint;
+  const finish=async(full,mode,confirmModal)=>{
+    await onLoad(full,mode);
+    pushBaseRecent(full.id);
+    confirmModal?.remove();m.remove();
+    toast(mode==='append'?`«${tplTitle(full)}» añadida debajo`:`«${tplTitle(full)}» cargada`);
+    route();
+  };
+  m.addEventListener('click',async e=>{
+    const tb=e.target.closest('[data-btab]');
+    if(tb){tab=tb.dataset.btab;paintTabs();paint();return;}
+    const fv=e.target.closest('[data-pickfav]');
+    if(fv){toggleBaseFav(fv.dataset.pickfav);paint();return;}
+    const pick=e.target.closest('[data-pickbase]');
+    if(!pick||busy)return;
+    busy=true;err.textContent='';pick.disabled=true;
+    try{
+      const full=await ok(sb.from('session_templates')
+        .select('*,template_exercises(*,exercises(name,category))').eq('id',pick.dataset.pickbase).single());
+      if(!sortedTplEx(full).length){
+        err.textContent=`«${tplTitle(full)}» no tiene ejercicios todavía. Añádele ejercicios en Bases → Sesiones o elige otra base.`;
+        busy=false;pick.disabled=false;return;
+      }
+      if(!currentCount){await finish(full,'replace',null);return;}
+      const cm=modal(`<h3>Este día ya tiene ${currentCount} ejercicio${currentCount===1?'':'s'}</h3>
+       <p class="muted">¿Qué hago con «${esc(tplTitle(full))}» (${sortedTplEx(full).length} ejercicios)?</p>
+       <div class="loadbaseacts">
+        <button type="button" data-loadmode="replace">Sustituir el día</button>
+        <p class="muted">Quita los ejercicios actuales y deja el título, el tipo y los ejercicios de la base.</p>
+        <button type="button" class="ghost" data-loadmode="append">Añadir debajo</button>
+        <p class="muted">Conserva el título y el tipo del día y añade los ejercicios de la base al final.</p>
+        <button type="button" class="ghost" data-loadcancel>Cancelar</button>
+       </div><p class="err" id="loadbasee" role="alert"></p>`);
+      cm.addEventListener('click',async ev=>{
+        if(ev.target.closest('[data-loadcancel]')){cm.remove();busy=false;pick.disabled=false;return;}
+        const mb=ev.target.closest('[data-loadmode]');if(!mb||mb.disabled)return;
+        cm.querySelectorAll('button').forEach(b=>b.disabled=true);
+        try{await finish(full,mb.dataset.loadmode,cm);}
+        catch(er){console.error(er);cm.querySelectorAll('button').forEach(b=>b.disabled=false);
+          cm.querySelector('#loadbasee').textContent='No se ha podido cargar la base. No se ha cambiado nada más; inténtalo de nuevo.';}
+      });
+    }catch(er){console.error(er);busy=false;pick.disabled=false;
+      err.textContent='No se ha podido cargar esa base. Inténtalo de nuevo.';}
+  });
+  return m;
+}
+async function loadBaseIntoWeekDay(state,t,d,full,mode,lib){
+  const cfg=baseCfgOf(full),exs=sortedTplEx(full);
+  if(mode==='replace'){
+    for(const x of [...d.exercises])await deleteWeekTemplateExercise(state,t,d,x);
+    await updateWeekTemplateDay(state,t,d,{title:tplTitle(full),
+      session_type:cfg?'circuit':'gym',circuit_kind:cfg?cfg.kind:null,
+      circuit_rounds:cfg?cfg.rounds:null,circuit_round_rest:cfg?cfg.roundRest:null});
+  }else if(!d.title){
+    await updateWeekTemplateDay(state,t,d,{title:tplTitle(full)});
+  }
+  for(const x of exs)await addWeekTemplateExercise(state,t,d,{...x},lib);
+}
+async function loadBaseIntoClientDay(d,full,mode){
+  const cfg=baseCfgOf(full),exs=sortedTplEx(full);
+  let offset=0;
+  if(mode==='replace'){
+    await ok(sb.from('workout_exercises').delete().eq('workout_day_id',d.id));
+    await ok(sb.from('workout_days').update({title:withCfg(tplTitle(full),cfg)}).eq('id',d.id));
+  }else{
+    offset=Math.max(0,...(d.workout_exercises||[]).map(y=>y.exercise_order||0));
+  }
+  const rows=exs.map((x,i)=>{const s=weekExSnapshot(x);
+    return {workout_day_id:d.id,exercise_id:s.exercise_id,exercise_order:offset+i+1,sets:s.sets,
+      reps_min:s.reps_min,reps_max:s.reps_max,rir_min:s.rir_min,rir_max:s.rir_max,
+      trainer_notes:s.trainer_notes,track_mode:s.track_mode,duration_target:s.duration_target,
+      variant:s.variant,target_weight:s.target_weight};});
+  if(rows.length)await ok(sb.from('workout_exercises').insert(rows));
+}
 async function useBaseModal(t){
   let cl=[];try{const [allClients,org]=await Promise.all([ok(sb.from('profiles').select('id,nombre,apellidos').eq('trainer_id',me.id).order('nombre')),loadClientOrg()]);cl=orgSortClients(orgActiveClients(allClients,org),org)}catch(e){console.error(e)}
   if(!cl.length){toast('Aún no tienes clientes activos para usar esta base.');return}
@@ -3030,7 +3143,8 @@ const T = {
      <div class="progact"><button data-a="lv">Programar L-V de golpe</button><details class="dmenu wmenu"><summary aria-label="Más acciones de la semana">⋯ Más</summary><div class="dmenu-list"><button type="button" class="dmenubtn" data-a="pdfshare">Compartir semana PDF</button><button type="button" class="dmenubtn" data-a="pdfdownload">Descargar semana PDF</button><button type="button" class="dmenubtn" data-a="saveweekbase">Guardar como base de semana</button><button type="button" class="dmenubtn" data-a="savepattern">Guardar como patrón del cliente</button>${patternW?'<button type="button" class="dmenubtn" data-a="applypattern">Aplicar patrón a esta semana</button>':''}</div></details></div>
      ${days.map((d, i) => { const dn = dnSet.has(d.id), dd = dayDate(d.day_name), open = d.id===openDayId; return `<div class="card dcard ${dn ? 'done' : 'pend'}" data-daycard="${d.id}"><div class="dhead"><button type="button" class="dtitle daytoggle" data-a="toggleday" data-d="${d.id}" aria-expanded="${open}"><span class="chev2">${open?'▾':'▸'}</span><span><b>${esc(d.day_name)}${dd ? ' · ' + shortD(dd) : ''}${dd===today()?' · Hoy':''}</b><span class="dsub">${esc(cleanTitle(d))}${effectiveCfg(d,d.workout_exercises) ? ` · ${effectiveCfg(d,d.workout_exercises).kind === 'movilidad' ? 'Movilidad' : 'HIIT'} · ${effectiveCfg(d,d.workout_exercises).rounds} rondas` : ''} · ${d.workout_exercises.length} ejercicios</span></span></button><span class="dst ${dn ? 'ok' : ''}">${dn ? '✓ Completada' : 'Pendiente'}</span><details class="dmenu"><summary aria-label="Más acciones del día">⋯</summary><div class="dmenu-list">${i > 0 && days[i - 1].day_name === d.day_name ? `<button type="button" class="dmenubtn" data-a="dayup" data-d="${d.id}">↑ Subir día</button>` : ''}${i < days.length - 1 && days[i + 1].day_name === d.day_name ? `<button type="button" class="dmenubtn" data-a="daydn" data-d="${d.id}">↓ Bajar día</button>` : ''}${dn ? '<button type="button" class="dmenubtn" disabled>⇄ Mover de día (ya completada)</button>' : `<button type="button" class="dmenubtn" data-a="moveday" data-d="${d.id}">⇄ Mover de día</button>`}<button type="button" class="dmenubtn" data-a="edday" data-d="${d.id}">Editar día</button><button type="button" class="dmenubtn" data-a="dup" data-d="${d.id}">Duplicar día</button><button type="button" class="dmenubtn" data-a="tpl" data-d="${d.id}">Guardar como sesión base</button><button type="button" class="danger dmenubtn" data-a="delday" data-id="${d.id}">Eliminar día</button></div></details></div>
       <div class="daybody" ${open?'':'hidden'}>${d.workout_exercises.map((x, i) => exRow(d,x,i)).join('') || '<p class="muted">Sin ejercicios todavía.</p>'}
-      <div class="progact"><button class="addex" data-a="addex" data-d="${d.id}">+ Ejercicio</button><button class="addex ghost" data-a="addexmany" data-d="${d.id}">+ Añadir varios</button></div></div></div>`; }).join('') || '<p class="muted">Añade los días de entrenamiento.</p>'}
+      <div class="progact"><button class="addex" data-a="addex" data-d="${d.id}">+ Ejercicio</button><button class="addex ghost" data-a="addexmany" data-d="${d.id}">+ Añadir varios</button></div>
+      ${dn ? '' : `<div class="progact"><button type="button" class="addex ghost loadbasebtn" data-a="loadbase" data-d="${d.id}">⬇ Cargar desde una base</button></div>`}</div></div>`; }).join('') || '<p class="muted">Añade los días de entrenamiento.</p>'}
      <div id="batchbar" class="batchbar" hidden><b id="batchn"></b><button type="button" data-batch="dose">Dosis</button><button type="button" data-batch="dup">Duplicar</button><button type="button" data-batch="move">Mover a…</button><button type="button" data-batch="del" class="danger">Borrar</button><button type="button" data-batch="clear" class="ghost" aria-label="Quitar selección">✕</button></div>`);
     const find = did => days.find(d => d.id === did);
     /* v102 editor: selección, dosis inline, reordenar y deshacer sin recargar */
@@ -3187,6 +3301,10 @@ const T = {
           m.querySelector('#lvf').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);let made=0;try{for(let i=0;i<5;i++){if(days.some(d=>d.day_name===names[i]))continue;const base=f.get('b'+i),title=String(f.get('t'+i)||'').trim();if(!base&&!title)continue;if(base)await ok(sb.rpc('add_day_from_template',{p_week:id,p_template:base,p_day_name:names[i]}));else await ok(sb.from('workout_days').insert({week_id:id,day_name:names[i],title,day_order:Math.max(0,...days.map(x=>x.day_order))+made+1}));made++}m.remove();toast(made?`Creados ${made} día(s)`:'No había días nuevos que crear');route()}catch(er){console.error(er);unlockForm(ev.target);toast(made?`Se crearon ${made} día(s) y luego hubo un error. Revisa la semana.`:'No se han podido crear los días.')}};
           return;
         }
+        if (a === 'loadbase') { const d0=find(did); if (!d0) return;
+          if (dnSet.has(d0.id)) { toast('Esa sesión ya está completada: su día queda como historial y no se cambia.'); return; }
+          return loadBaseIntoDayModal({ contextLabel: `${d0.day_name} · ${cleanTitle(d0)}`, currentCount: d0.workout_exercises.length,
+            onLoad: (full, mode) => loadBaseIntoClientDay(d0, full, mode) }); }
         if (a === 'addexmany') { const d0=find(did);
           manyModal(lib,d0.workout_exercises.map(x=>x.exercise_id),`${d0.day_name} · ${cleanTitle(d0)}`,async(ids,dose)=>{
             const start=Math.max(0,...d0.workout_exercises.map(y=>y.exercise_order));
@@ -3652,8 +3770,10 @@ const T = {
        ${training ? `<div class="weekexlist">${d.exercises.map((x, i) => `<div class="ex ${cc(x.exercises?.category)}">
          <div><b>${i + 1}. ${esc(x.exercises?.name || x._name || 'Ejercicio')}</b><br><small>${dose(x)}${x.variant && VARIANTS[x.variant] ? ' · ' + esc(VARIANTS[x.variant]) : ''}${cleanNote(x) ? ' · ' + esc(cleanNote(x)) : ''}</small></div>
          <div class="acts"><button class="sm ghost" data-weekup="${esc(d.day_name)}" data-id="${x.id}" aria-label="Subir ${esc(x.exercises?.name || x._name || 'ejercicio')}">↑</button><button class="sm ghost" data-weekdn="${esc(d.day_name)}" data-id="${x.id}" aria-label="Bajar ${esc(x.exercises?.name || x._name || 'ejercicio')}">↓</button><button class="sm ghost" data-weeked="${esc(d.day_name)}" data-id="${x.id}">Editar</button><button class="sm ghost" data-weekdel="${esc(d.day_name)}" data-id="${x.id}" aria-label="Quitar ${esc(x.exercises?.name || x._name || 'ejercicio')}">✕</button></div></div>`).join('') || '<p class="muted">Sin ejercicios todavía.</p>'}</div>
-       <div class="progact"><button data-weekadd="${esc(d.day_name)}">+ Ejercicio</button><button type="button" class="ghost" data-weekaddmany="${esc(d.day_name)}">+ Añadir varios</button></div>`
-       : '<p class="muted">Sin entreno. Edita el día si quieres convertirlo en sesión.</p>'}
+       <div class="progact"><button data-weekadd="${esc(d.day_name)}">+ Ejercicio</button><button type="button" class="ghost" data-weekaddmany="${esc(d.day_name)}">+ Añadir varios</button></div>
+       <div class="progact"><button type="button" class="ghost loadbasebtn" data-weekloadbase="${esc(d.day_name)}">⬇ Cargar desde una base</button></div>`
+       : `<p class="muted">Sin entreno. Edita el día o carga una base de sesión para convertirlo en sesión.</p>
+       <div class="progact"><button type="button" class="ghost loadbasebtn" data-weekloadbase="${esc(d.day_name)}">⬇ Cargar desde una base</button></div>`}
       </section>`;
     };
     html(`<a class="backlink" href="#/bases">← Bases</a>
@@ -3721,6 +3841,10 @@ const T = {
           };
           return;
         }
+        const loadBase = e.target.closest('[data-weekloadbase]');
+        if (loadBase) { const d = dayOf(loadBase.dataset.weekloadbase);
+          return loadBaseIntoDayModal({ contextLabel: `${d.day_name} · ${t.name}`, currentCount: d.exercises.length,
+            onLoad: (full, mode) => loadBaseIntoWeekDay(state, t, d, full, mode, lib) }); }
         const add = e.target.closest('[data-weekadd]');
         if (add) { const d = dayOf(add.dataset.weekadd);
           return exModal(lib, null, r => addWeekTemplateExercise(state, t, d, r, lib)); }

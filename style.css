@@ -2868,3 +2868,14 @@ button:active,.btn:active{transform:scale(.97)}
   .weekbaseday .ex{flex-direction:column}
   .weekbaseday .acts{margin-left:auto}
 }
+
+/* v118 · cargar una base de sesión en un día */
+.basepickrow{padding:4px 6px 4px 14px}
+.basepick{flex:1;min-width:0;min-height:52px;margin:0;padding:6px 0;background:transparent!important;border:0;box-shadow:none;color:var(--oncard,var(--d))!important;text-align:left}
+.basepick span{display:flex;flex-direction:column;min-width:0}
+.basepick b{overflow-wrap:anywhere}
+.basepick small{color:var(--mutedcard,var(--m));margin-top:2px}
+.loadbaseacts{display:grid;gap:6px;margin:12px 0}
+.loadbaseacts button{min-height:52px;margin:0}
+.loadbaseacts p{margin:0 2px 8px}
+.progact .loadbasebtn{min-height:48px}
