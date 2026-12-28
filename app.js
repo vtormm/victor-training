@@ -1,4 +1,4 @@
-const APP_VERSION = 115, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 116, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -119,6 +119,711 @@ const mergeClientFile=(p,manual={},derived={})=>({
  place:p?.training_place||manual.training_place||'', equipment:p?.equipment||manual.equipment||'',
  limitations:p?.limitations||manual.limitations||derived.limitations||'',
  start:manual.start_date||derived.start||'', privateNotes:manual.private_notes||''});
+
+/* ---------- v116 · Organización de clientes ----------
+   Carpetas creadas por el entrenador, prioridad Alta/Normal/Baja y
+   archivados. Con la migración v116 vive en Supabase; sin ella funciona
+   en este móvil (pendingSync) y se sube sola cuando el servidor exista.
+   El borrado total nunca se finge en local: exige la RPC del servidor. */
+const ORG_PRIORITY = {
+  alta: { label: 'Alta', rank: 0, icon: '★' },
+  normal: { label: 'Normal', rank: 1, icon: '●' },
+  baja: { label: 'Baja', rank: 2, icon: '○' }
+};
+const orgPriority = v => ORG_PRIORITY[v] ? v : 'normal';
+const orgLocalKey = () => 'vm_client_org_' + (me?.id || 'anon');
+const readOrgLocal = () => {
+  try {
+    const s = JSON.parse(localStorage.getItem(orgLocalKey()) || '{}');
+    return { folders: Array.isArray(s.folders) ? s.folders : [], clients: s.clients && typeof s.clients === 'object' ? s.clients : {}, pendingSync: !!s.pendingSync };
+  } catch (e) { return { folders: [], clients: {}, pendingSync: false }; }
+};
+const writeOrgLocal = s => { try { localStorage.setItem(orgLocalKey(), JSON.stringify(s)); } catch (e) { console.error(e); } };
+const orgOf = (org, cid) => {
+  const r = (org?.clients || {})[cid] || {};
+  return { folder_id: r.folder_id || null, priority: orgPriority(r.priority), archived_at: r.archived_at || null };
+};
+const orgFolder = (org, cid) => (org?.folders || []).find(f => f.id === orgOf(org, cid).folder_id) || null;
+const orgIsArchived = (org, cid) => !!orgOf(org, cid).archived_at;
+const orgSortClients = (clients, org) => [...clients].sort((a, b) =>
+  ORG_PRIORITY[orgOf(org, a.id).priority].rank - ORG_PRIORITY[orgOf(org, b.id).priority].rank ||
+  displayName(a).localeCompare(displayName(b), 'es'));
+const orgActiveClients = (clients, org, keepId = null) => clients.filter(c => !orgIsArchived(org, c.id) || c.id === keepId);
+const orgFolderSort = folders => [...folders].sort((a, b) => (+a.sort_order || 0) - (+b.sort_order || 0) || String(a.name).localeCompare(String(b.name), 'es'));
+async function loadClientOrg() {
+  const local = readOrgLocal();
+  let folders, rows;
+  try {
+    folders = await ok(sb.from('trainer_client_folders').select('id,name,sort_order').eq('trainer_id', me.id).order('sort_order', { ascending: true }).order('name', { ascending: true }));
+    rows = await ok(sb.from('trainer_client_profiles').select('client_id,folder_id,priority,archived_at').eq('trainer_id', me.id));
+  } catch (e) {
+    return { server: false, folders: orgFolderSort(local.folders), clients: local.clients, pendingSync: local.pendingSync };
+  }
+  let migrated = false;
+  if (local.pendingSync && (local.folders.length || Object.keys(local.clients).length)) {
+    try {
+      const map = {};
+      for (const f of local.folders) {
+        const found = folders.find(x => normTxt(x.name) === normTxt(f.name));
+        if (found) map[f.id] = found.id;
+        else {
+          const made = await ok(sb.from('trainer_client_folders').insert({ trainer_id: me.id, name: String(f.name).trim().slice(0, 40), sort_order: Math.max(0, ...folders.map(x => +x.sort_order || 0)) + 1 }).select().single());
+          folders.push(made); map[f.id] = made.id;
+        }
+      }
+      for (const [cid, r] of Object.entries(local.clients)) {
+        await ok(sb.from('trainer_client_profiles').upsert({
+          trainer_id: me.id, client_id: cid,
+          folder_id: r.folder_id ? (map[r.folder_id] || null) : null,
+          priority: orgPriority(r.priority), archived_at: r.archived_at || null,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'trainer_id,client_id' }));
+      }
+      try { localStorage.removeItem(orgLocalKey()); } catch (e) {}
+      migrated = true;
+      folders = await ok(sb.from('trainer_client_folders').select('id,name,sort_order').eq('trainer_id', me.id).order('sort_order', { ascending: true }).order('name', { ascending: true }));
+      rows = await ok(sb.from('trainer_client_profiles').select('client_id,folder_id,priority,archived_at').eq('trainer_id', me.id));
+    } catch (e) {
+      console.error(e);
+      return { server: false, folders: orgFolderSort(local.folders), clients: local.clients, pendingSync: true, migrationError: true };
+    }
+  }
+  return {
+    server: true, migrated, folders: orgFolderSort(folders || []),
+    clients: Object.fromEntries((rows || []).map(r => [r.client_id, { folder_id: r.folder_id || null, priority: orgPriority(r.priority), archived_at: r.archived_at || null }]))
+  };
+}
+async function saveClientOrg(org, cid, patch) {
+  const next = { ...orgOf(org, cid), ...patch };
+  next.priority = orgPriority(next.priority);
+  next.folder_id = next.folder_id || null;
+  next.archived_at = next.archived_at || null;
+  if (org.server) {
+    await ok(sb.from('trainer_client_profiles').upsert({
+      trainer_id: me.id, client_id: cid, folder_id: next.folder_id,
+      priority: next.priority, archived_at: next.archived_at, updated_at: new Date().toISOString()
+    }, { onConflict: 'trainer_id,client_id' }));
+  } else {
+    const local = readOrgLocal();
+    local.clients[cid] = next; local.pendingSync = true; writeOrgLocal(local);
+  }
+  org.clients[cid] = next;
+  return next;
+}
+const orgCleanFolderName = (org, raw, exceptId = null) => {
+  const name = String(raw || '').trim().replace(/\s+/g, ' ');
+  if (!name) throw new Error('Escribe un nombre para la carpeta.');
+  if (name.length > 40) throw new Error('El nombre es demasiado largo (máximo 40).');
+  if (org.folders.some(f => f.id !== exceptId && normTxt(f.name) === normTxt(name))) throw new Error('Ya tienes una carpeta con ese nombre.');
+  return name;
+};
+async function createClientFolder(org, raw) {
+  const name = orgCleanFolderName(org, raw);
+  let folder;
+  if (org.server) {
+    folder = await ok(sb.from('trainer_client_folders').insert({
+      trainer_id: me.id, name, sort_order: Math.max(0, ...org.folders.map(f => +f.sort_order || 0)) + 1
+    }).select().single());
+  } else {
+    const local = readOrgLocal();
+    folder = { id: 'local-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, sort_order: Math.max(0, ...local.folders.map(f => +f.sort_order || 0)) + 1 };
+    local.folders.push(folder); local.pendingSync = true; writeOrgLocal(local);
+  }
+  org.folders = orgFolderSort([...org.folders, folder]);
+  return folder;
+}
+async function renameClientFolder(org, folder, raw) {
+  const name = orgCleanFolderName(org, raw, folder.id);
+  if (org.server) await ok(sb.from('trainer_client_folders').update({ name, updated_at: new Date().toISOString() }).eq('id', folder.id).eq('trainer_id', me.id));
+  else {
+    const local = readOrgLocal();
+    const f = local.folders.find(x => x.id === folder.id); if (f) f.name = name;
+    local.pendingSync = true; writeOrgLocal(local);
+  }
+  folder.name = name; org.folders = orgFolderSort(org.folders);
+  return folder;
+}
+async function deleteClientFolder(org, folder) {
+  if (org.server) await ok(sb.from('trainer_client_folders').delete().eq('id', folder.id).eq('trainer_id', me.id));
+  else {
+    const local = readOrgLocal();
+    local.folders = local.folders.filter(f => f.id !== folder.id);
+    Object.values(local.clients).forEach(r => { if (r.folder_id === folder.id) r.folder_id = null; });
+    local.pendingSync = true; writeOrgLocal(local);
+  }
+  org.folders = org.folders.filter(f => f.id !== folder.id);
+  Object.values(org.clients).forEach(r => { if (r.folder_id === folder.id) r.folder_id = null; });
+}
+function clearClientLocalData(cid) {
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k) keys.push(k); }
+    keys.filter(k => k === 'vm_alias_' + me.id + '_' + cid || k === 'vm_pattern_' + me.id + '_' + cid ||
+      k === 'vm_clientfile_' + me.id + '_' + cid || k.endsWith('_' + cid) || k.includes('_' + cid + '_'))
+      .forEach(k => localStorage.removeItem(k));
+    try {
+      const pays = JSON.parse(localStorage.getItem('vm_payments_' + me.id) || '[]').filter(r => r.client_id !== cid);
+      pays.length ? localStorage.setItem('vm_payments_' + me.id, JSON.stringify(pays)) : localStorage.removeItem('vm_payments_' + me.id);
+    } catch (e) {}
+    try {
+      const q = readQueue().filter(p => p.client_id !== cid); writeQueue(q);
+    } catch (e) {}
+    const local = readOrgLocal();
+    if (local.clients[cid]) { delete local.clients[cid]; writeOrgLocal(local); }
+    try {
+      const feeLocal = readFeeLocal();
+      if (feeLocal.configs[cid]) { delete feeLocal.configs[cid]; writeFeeLocal(feeLocal); }
+    } catch (e) {}
+  } catch (e) { console.error(e); }
+}
+const closeAllModals = () => document.querySelectorAll('.ov').forEach(x => x.remove());
+async function setClientArchived(org, client, archived, onDone) {
+  await saveClientOrg(org, client.id, { archived_at: archived ? new Date().toISOString() : null });
+  try {
+    const feeLocal = readFeeLocal(), cfg = feeLocal.configs[client.id];
+    if (cfg) {
+      if (archived && cfg.active) { cfg.active = false; cfg.archived_pause = true; }
+      else if (!archived && cfg.archived_pause) {
+        cfg.active = true; cfg.archived_pause = false;
+        const cur = feeMonthFirst(today());
+        if (cfg.next_month < cur) cfg.next_month = cur;
+      }
+      feeLocal.pendingSync = true; writeFeeLocal(feeLocal);
+    }
+  } catch (e) { console.error(e); }
+  if (archived) {
+    toast(displayName(client) + ' está en Archivados', 'Deshacer', async () => {
+      try { await saveClientOrg(org, client.id, { archived_at: null }); toast('Cliente restaurado'); onDone ? onDone() : route(); }
+      catch (e) { console.error(e); toast('No se ha podido restaurar.'); }
+    });
+  } else toast(displayName(client) + ' vuelve a tu lista');
+  if (onDone) onDone(); else route();
+}
+function deleteClientModal(org, client, onDone) {
+  const archived = orgIsArchived(org, client.id);
+  const m = modal(`<h3>Quitar o eliminar a ${esc(displayName(client))}</h3>
+   <p class="muted">Elige qué quieres hacer. No es lo mismo quitarlo de tu lista que borrar todos sus datos.</p>
+   <section class="orgchoice">
+     <h4>Quitar de mi lista</h4>
+     <p>Conserva su cuenta, programación e historial. Desaparece de Clientes, Hoy y Pagos, queda en <b>Archivados</b> y puedes restaurarlo cuando quieras.</p>
+     ${archived
+       ? '<p class="orgstate">✓ Ya está fuera de tu lista, en Archivados.</p><button type="button" class="ghost" data-org-restore>Restaurar en mi lista</button>'
+       : '<button type="button" data-org-archive>Quitar de mi lista</button>'}
+   </section>
+   <section class="orgchoice dangerzone">
+     <h4>Eliminar todos sus datos</h4>
+     <p><b>Esto no tiene vuelta atrás.</b> Se borran para siempre su cuenta, programación, sesiones, registros, comentarios, ficha, notas y pagos guardados en la app.</p>
+     ${org.server
+       ? `<label class="flab">Escribe ELIMINAR para confirmar<input data-org-confirm autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ELIMINAR"></label>
+          <button type="button" class="danger" data-org-delete disabled>Eliminar todos sus datos</button>`
+       : '<p class="orgstate warn">El borrado total necesita activar primero la actualización del servidor. Todavía no se ha borrado nada.</p><button type="button" class="danger" data-org-delete disabled>Eliminar todos sus datos</button>'}
+     <p class="err" data-org-error></p>
+   </section>`);
+  const err = m.querySelector('[data-org-error]');
+  const archiveBtn = m.querySelector('[data-org-archive]');
+  if (archiveBtn) archiveBtn.onclick = async () => {
+    archiveBtn.disabled = true;
+    try { closeAllModals(); await setClientArchived(org, client, true, onDone); }
+    catch (e) { console.error(e); archiveBtn.disabled = false; err.textContent = 'No se ha podido quitar de tu lista. Inténtalo de nuevo.'; }
+  };
+  const restoreBtn = m.querySelector('[data-org-restore]');
+  if (restoreBtn) restoreBtn.onclick = async () => {
+    restoreBtn.disabled = true;
+    try { closeAllModals(); await setClientArchived(org, client, false, onDone); }
+    catch (e) { console.error(e); restoreBtn.disabled = false; err.textContent = 'No se ha podido restaurar. Inténtalo de nuevo.'; }
+  };
+  const input = m.querySelector('[data-org-confirm]'), delBtn = m.querySelector('[data-org-delete]');
+  if (input && delBtn) {
+    input.oninput = () => { delBtn.disabled = input.value !== 'ELIMINAR'; };
+    delBtn.onclick = async () => {
+      if (input.value !== 'ELIMINAR' || delBtn.disabled) return;
+      delBtn.disabled = true; delBtn.textContent = 'Eliminando…'; err.textContent = '';
+      try {
+        const r = await sb.rpc('delete_client_account', { p_client: client.id, p_confirmation: input.value });
+        if (r.error) throw r.error;
+        clearClientLocalData(client.id);
+        delete org.clients[client.id];
+        closeAllModals();
+        toast('Cliente y todos sus datos eliminados');
+        if (onDone) onDone(); else if (location.hash.startsWith('#/c/')) location.hash = '#/'; else route();
+      } catch (e) {
+        console.error(e);
+        delBtn.disabled = false; delBtn.textContent = 'Eliminar todos sus datos';
+        err.textContent = (e?.code === 'PGRST202' || /delete_client_account|schema cache|could not find/i.test(e?.message || ''))
+          ? 'El borrado total necesita activar primero la actualización del servidor. No se ha borrado nada.'
+          : 'No se ha podido eliminar. No se ha borrado nada; inténtalo de nuevo.';
+      }
+    };
+  }
+  return m;
+}
+function organizeClientModal(org, client, onDone) {
+  const cur = orgOf(org, client.id), archived = !!cur.archived_at;
+  let priority = cur.priority;
+  const m = modal(`<h3>Organizar a ${esc(displayName(client))}</h3>
+   <p class="muted">Solo lo ves tú. La prioridad ordena tu lista: primero Alta, después Normal y al final Baja.</p>
+   ${archived ? '<p class="orgstate">Este cliente está en Archivados. Puedes cambiar su carpeta o prioridad, restaurarlo o eliminarlo definitivamente.</p>' : ''}
+   <label class="flab">Carpeta<select data-org-folder>
+     <option value="">Sin carpeta</option>
+     ${org.folders.map(f => `<option value="${esc(f.id)}" ${cur.folder_id === f.id ? 'selected' : ''}>📁 ${esc(f.name)}</option>`).join('')}
+     <option value="__new">+ Nueva carpeta…</option>
+   </select></label>
+   <label class="flab" data-org-new-wrap hidden>Nombre de la nueva carpeta<input data-org-new maxlength="40" placeholder="Ej. Online, Presencial, Verano"></label>
+   <span class="flab">Prioridad</span>
+   <div class="orgpri" role="group" aria-label="Prioridad del cliente">
+     ${Object.entries(ORG_PRIORITY).map(([k, v]) => `<button type="button" data-org-priority="${k}" aria-pressed="${priority === k}" class="${priority === k ? 'on' : ''}">${v.icon} ${v.label}</button>`).join('')}
+   </div>
+   <button type="button" data-org-save>Guardar organización</button>
+   <p class="err" data-org-error></p>
+   <div class="orgdanger">
+     ${archived ? '<button type="button" data-org-restore>Restaurar en mi lista</button>' : ''}
+     <button type="button" class="ghost dangerbtn" data-org-remove>${archived ? 'Eliminar definitivamente…' : 'Quitar o eliminar…'}</button>
+   </div>`);
+  const folderSel = m.querySelector('[data-org-folder]'), newWrap = m.querySelector('[data-org-new-wrap]'), err = m.querySelector('[data-org-error]');
+  folderSel.onchange = () => { newWrap.hidden = folderSel.value !== '__new'; if (!newWrap.hidden) m.querySelector('[data-org-new]').focus(); };
+  m.querySelectorAll('[data-org-priority]').forEach(b => b.onclick = () => {
+    priority = b.dataset.orgPriority;
+    m.querySelectorAll('[data-org-priority]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+  });
+  m.querySelector('[data-org-save]').onclick = async ev => {
+    const btn = ev.currentTarget; btn.disabled = true; err.textContent = '';
+    try {
+      let folderId = folderSel.value || null;
+      if (folderId === '__new') folderId = (await createClientFolder(org, m.querySelector('[data-org-new]').value)).id;
+      await saveClientOrg(org, client.id, { folder_id: folderId, priority });
+      closeAllModals(); toast('Organización guardada' + (org.server ? '' : ' en este móvil'));
+      if (onDone) onDone(); else route();
+    } catch (e) { console.error(e); btn.disabled = false; err.textContent = e?.message || 'No se ha podido guardar.'; }
+  };
+  const restoreBtn = m.querySelector('[data-org-restore]');
+  if (restoreBtn) restoreBtn.onclick = async () => {
+    restoreBtn.disabled = true;
+    try { closeAllModals(); await setClientArchived(org, client, false, onDone); }
+    catch (e) { console.error(e); restoreBtn.disabled = false; err.textContent = 'No se ha podido restaurar.'; }
+  };
+  m.querySelector('[data-org-remove]').onclick = () => deleteClientModal(org, client, onDone);
+  return m;
+}
+function folderCreateModal(org, onDone) {
+  const m = modal(`<form id="foldernewf"><h3>Nueva carpeta</h3>
+   <p class="muted">Créala con el nombre que quieras. Después asigna clientes desde «Organizar» en cada tarjeta.</p>
+   <label class="flab">Nombre<input name="name" maxlength="40" required placeholder="Ej. Online, Presencial, Verano"></label>
+   <p class="err" data-folder-error></p><button>Crear carpeta</button></form>`);
+  m.querySelector('#foldernewf').onsubmit = async ev => {
+    ev.preventDefault(); const err = m.querySelector('[data-folder-error]');
+    try {
+      const f = await createClientFolder(org, new FormData(ev.target).get('name'));
+      m.remove(); toast('Carpeta «' + f.name + '» creada' + (org.server ? '' : ' en este móvil'));
+      if (onDone) onDone(f); else route();
+    } catch (e) { console.error(e); unlockForm(ev.target); err.textContent = e?.message || 'No se ha podido crear la carpeta.'; }
+  };
+  return m;
+}
+function folderManageModal(org, clients, onDone) {
+  const count = fid => clients.filter(c => !orgIsArchived(org, c.id) && orgOf(org, c.id).folder_id === fid).length;
+  const m = modal(`<h3>Tus carpetas</h3>
+   <p class="muted">Renombra o elimina carpetas. Al eliminar una carpeta, sus clientes pasan a «Sin carpeta»: no se borra ningún cliente.</p>
+   ${org.folders.length ? `<div class="folderlist">${org.folders.map(f => `<div class="folderrow" data-folder-row="${esc(f.id)}">
+      <label class="flab">📁 Carpeta · ${count(f.id)} cliente${count(f.id) === 1 ? '' : 's'}<input data-folder-name maxlength="40" value="${esc(f.name)}"></label>
+      <div class="folderacts"><button type="button" data-folder-rename="${esc(f.id)}">Renombrar</button><button type="button" class="ghost dangerbtn" data-folder-delete="${esc(f.id)}">Eliminar carpeta</button></div>
+    </div>`).join('')}</div>` : '<p class="muted">Aún no tienes carpetas.</p>'}
+   <button type="button" class="ghost" data-folder-create>+ Nueva carpeta</button>
+   <p class="err" data-folder-error></p>`);
+  const err = m.querySelector('[data-folder-error]');
+  m.querySelector('[data-folder-create]').onclick = () => folderCreateModal(org, onDone);
+  m.addEventListener('click', async e => {
+    const ren = e.target.closest('[data-folder-rename]'), del = e.target.closest('[data-folder-delete]');
+    if (!ren && !del) return;
+    const id = (ren || del).dataset.folderRename || (ren || del).dataset.folderDelete;
+    const folder = org.folders.find(f => f.id === id); if (!folder) return;
+    const btn = ren || del; btn.disabled = true; err.textContent = '';
+    try {
+      if (ren) {
+        const input = m.querySelector(`[data-folder-row="${CSS.escape(id)}"] [data-folder-name]`);
+        await renameClientFolder(org, folder, input.value);
+        closeAllModals(); toast('Carpeta renombrada a «' + folder.name + '»');
+      } else {
+        if (!confirm(`¿Eliminar la carpeta «${folder.name}»? Sus clientes pasarán a «Sin carpeta». No se borra ningún cliente.`)) { btn.disabled = false; return; }
+        await deleteClientFolder(org, folder);
+        closeAllModals(); toast('Carpeta eliminada; clientes en «Sin carpeta»');
+      }
+      if (onDone) onDone(); else route();
+    } catch (er) { console.error(er); btn.disabled = false; err.textContent = er?.message || 'No se ha podido completar la acción.'; }
+  });
+  return m;
+}
+
+/* ---------- v116 · Cuota mensual y aviso al cliente ----------
+   Configuración solo del entrenador. Con la migración v116, el servidor
+   genera el pago de cada mes y el cliente solo recibe su aviso mínimo por
+   RPC; sin ella, la cuota puede guardarse en este móvil, pero no se finge
+   que el aviso llegue al cliente. Sin push: aviso dentro de Inicio. */
+/* v116-cuota-helpers-start */
+const feeMonthFirst = v => /^\d{4}-(0[1-9]|1[0-2])/.test(String(v || '')) ? String(v).slice(0, 7) + '-01' : '';
+const feeAddMonths = (month, n) => {
+  const first = feeMonthFirst(month); if (!first) return '';
+  const d = new Date(first + 'T12:00:00'); d.setMonth(d.getMonth() + n);
+  return d.toLocaleDateString('sv-SE').slice(0, 7) + '-01';
+};
+const feeDueDate = (month, dueDay) => {
+  const first = feeMonthFirst(month); if (!first) return '';
+  const d = new Date(first + 'T12:00:00');
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  const day = Math.min(last, Math.max(1, Math.round(+dueDay || 1)));
+  return first.slice(0, 8) + String(day).padStart(2, '0');
+};
+const feeMonthName = month => {
+  const first = feeMonthFirst(month); if (!first) return '';
+  const s = new Date(first + 'T12:00:00').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+const feeMonthShort = month => {
+  const first = feeMonthFirst(month); if (!first) return '';
+  return new Date(first + 'T12:00:00').toLocaleDateString('es-ES', { month: 'long' });
+};
+const feeNormalizeConfig = (raw, cid) => raw ? {
+  id: raw.id || null,
+  trainer_id: raw.trainer_id || me?.id || null,
+  client_id: raw.client_id || cid,
+  amount_cents: Math.max(0, Math.round(+raw.amount_cents || 0)),
+  due_day: Math.min(31, Math.max(1, Math.round(+raw.due_day || 1))),
+  start_month: feeMonthFirst(raw.start_month) || feeMonthFirst(today()),
+  next_month: feeMonthFirst(raw.next_month) || feeMonthFirst(raw.start_month) || feeMonthFirst(today()),
+  active: raw.active !== false,
+  notify_client: raw.notify_client !== false,
+  archived_pause: !!raw.archived_pause,
+  updated_at: raw.updated_at || null
+} : null;
+const feeConfigOf = (fee, cid) => fee?.configs?.[cid] || null;
+const feeNextDue = (cfg, todayStr = today(), rows = []) => {
+  if (!cfg || !cfg.active) return null;
+  const cur = feeMonthFirst(todayStr);
+  let month = cfg.start_month > cur ? cfg.start_month : cur;
+  let due = feeDueDate(month, cfg.due_day);
+  const row = (rows || []).find(r => feeMonthFirst(r.month) === month);
+  const paidFull = row && (+row.expected_cents || 0) > 0 && (+row.paid_cents || 0) >= (+row.expected_cents || 0);
+  if (due < todayStr || (due === todayStr && paidFull)) { month = feeAddMonths(month, 1); due = feeDueDate(month, cfg.due_day); }
+  return due;
+};
+const feeDerivedRow = (cfg, month) => cfg && cfg.active && feeMonthFirst(month) >= cfg.start_month ? {
+  id: null, trainer_id: cfg.trainer_id, client_id: cfg.client_id, month: feeMonthFirst(month),
+  expected_cents: cfg.amount_cents, paid_cents: 0, due_date: feeDueDate(month, cfg.due_day),
+  paid_at: null, method: null, note: null, client_reported_at: null,
+  fee_config_id: cfg.id || null, derived: true
+} : null;
+const feeEffectiveRow = (cfg, row, month) => row || feeDerivedRow(cfg, month);
+const feePendingCents = row => Math.max(0, (+row?.expected_cents || 0) - (+row?.paid_cents || 0));
+const feePendingSummary = (cfg, rows, todayStr = today(), archived = false) => {
+  if (archived) return null;
+  const byMonth = new Map();
+  (rows || []).forEach(r => { if (r?.month) byMonth.set(feeMonthFirst(r.month), r); });
+  if (cfg?.active) {
+    let month = cfg.start_month;
+    const cur = feeMonthFirst(todayStr);
+    while (month && month <= cur) {
+      if (!byMonth.has(month)) byMonth.set(month, feeDerivedRow(cfg, month));
+      month = feeAddMonths(month, 1);
+    }
+  }
+  const pending = [...byMonth.values()]
+    .filter(r => r && feePendingCents(r) > 0 && r.due_date && r.due_date <= todayStr)
+    .sort((a, b) => String(a.month).localeCompare(String(b.month)));
+  if (!pending.length) return null;
+  return {
+    oldest: pending[0], count: pending.length,
+    total_cents: pending.reduce((sum, r) => sum + feePendingCents(r), 0),
+    reported: !!pending[0].client_reported_at
+  };
+};
+const feeConfigSummary = (cfg, todayStr = today(), archived = false, rows = []) => {
+  if (!cfg) return 'Sin cuota mensual configurada';
+  const next = feeNextDue(cfg, todayStr, rows);
+  const pending = cfg.active && !archived ? feePendingSummary(cfg, rows, todayStr, archived) : null;
+  const bits = [`Cuota ${eurFmt(cfg.amount_cents / 100)}/mes`, `día ${cfg.due_day}`];
+  if (!cfg.active) bits.push(archived && cfg.archived_pause ? 'pausada al archivar' : 'pausada');
+  else if (cfg.start_month > feeMonthFirst(todayStr)) bits.push('empieza en ' + feeMonthName(cfg.start_month).toLowerCase());
+  else if (pending && pending.oldest.due_date < todayStr) bits.push('vencía ' + fd(pending.oldest.due_date + 'T12:00:00'));
+  else if (next) bits.push('próximo vencimiento ' + fd(next + 'T12:00:00'));
+  bits.push(cfg.notify_client ? 'aviso al cliente sí' : 'sin aviso al cliente');
+  if (archived) bits.push('sin aviso mientras esté archivado');
+  return bits.join(' · ');
+};
+const feeNoticeCopy = (n, todayStr = today()) => {
+  const pending = (+n.pending_cents || 0) / 100, total = (+n.expected_cents || 0) / 100;
+  const paid = (+n.paid_cents || 0) / 100, month = feeMonthShort(n.month);
+  if (n.client_reported_at) return {
+    title: '✓ Aviso enviado',
+    body: `Víctor lo confirmará cuando reciba ${paid > 0 ? 'los ' + eurFmt(pending) + ' que quedan' : 'tu cuota de ' + eurFmt(pending)}. Tú a entrenar, sin preocuparte.`
+  };
+  let body;
+  if (paid > 0) body = `Te quedan ${eurFmt(pending)} de tu cuota de ${month}. Cuando puedas, déjala al día y a seguir entrenando.`;
+  else if (n.due_date < todayStr) body = `Recordatorio amable: tu cuota de ${eurFmt(pending)} de ${month} venció el ${fd(n.due_date + 'T12:00:00')}. Cuando puedas, déjala al día y a seguir entrenando.`;
+  else if (feeMonthFirst(n.month) < feeMonthFirst(todayStr)) body = `Tienes pendiente la cuota de ${month}: ${eurFmt(pending)}. Cuando puedas, déjala al día y a seguir entrenando.`;
+  else body = `Nuevo mes, nueva etapa. Toca renovar tu cuota de ${eurFmt(pending)}.`;
+  if ((+n.pending_months || 1) > 1) body += ` Son ${n.pending_months} cuotas pendientes (${eurFmt((+n.total_pending_cents || 0) / 100)} en total); empezamos por la más antigua.`;
+  return { title: 'Tu cuota mensual', body };
+};
+/* v116-cuota-helpers-end */
+const feeLocalKey = () => 'vm_fee_configs_' + (me?.id || 'anon');
+const readFeeLocal = () => {
+  try {
+    const s = JSON.parse(localStorage.getItem(feeLocalKey()) || '{}');
+    return { configs: s.configs && typeof s.configs === 'object' ? s.configs : {}, pendingSync: !!s.pendingSync };
+  } catch (e) { return { configs: {}, pendingSync: false }; }
+};
+const writeFeeLocal = s => { try { localStorage.setItem(feeLocalKey(), JSON.stringify(s)); } catch (e) { console.error(e); } };
+const feeLocalPayments = () => { try { return JSON.parse(localStorage.getItem('vm_payments_' + me.id) || '[]'); } catch (e) { return []; } };
+const writeFeeLocalPayments = rows => {
+  try { rows.length ? localStorage.setItem('vm_payments_' + me.id, JSON.stringify(rows)) : localStorage.removeItem('vm_payments_' + me.id); }
+  catch (e) { console.error(e); }
+};
+async function loadFeeConfigs(clientIds = null) {
+  const local = readFeeLocal();
+  let rows;
+  try {
+    rows = await ok(sb.from('trainer_client_fee_configs').select('*').eq('trainer_id', me.id));
+  } catch (e) {
+    return {
+      server: false, pendingSync: local.pendingSync,
+      configs: Object.fromEntries(Object.entries(local.configs).map(([cid, cfg]) => [cid, feeNormalizeConfig(cfg, cid)]))
+    };
+  }
+  let migrated = false;
+  if (local.pendingSync && Object.keys(local.configs).length) {
+    try {
+      const known = clientIds ? new Set(clientIds) : null;
+      for (const [cid, raw] of Object.entries(local.configs)) {
+        if (known && !known.has(cid)) continue;
+        const cfg = feeNormalizeConfig(raw, cid);
+        await ok(sb.from('trainer_client_fee_configs').upsert({
+          trainer_id: me.id, client_id: cid, amount_cents: cfg.amount_cents, due_day: cfg.due_day,
+          start_month: cfg.start_month, next_month: cfg.next_month, active: cfg.active,
+          notify_client: cfg.notify_client, archived_pause: cfg.archived_pause, updated_at: new Date().toISOString()
+        }, { onConflict: 'trainer_id,client_id' }));
+      }
+      const localPays = feeLocalPayments().filter(r => !known || known.has(r.client_id));
+      if (localPays.length) {
+        await ok(sb.from('trainer_payments').upsert(localPays.map(r => ({
+          trainer_id: me.id, client_id: r.client_id, month: feeMonthFirst(r.month),
+          expected_cents: Math.max(0, Math.round(+r.expected_cents || 0)),
+          paid_cents: Math.max(0, Math.round(+r.paid_cents || 0)),
+          due_date: r.due_date || null, paid_at: r.paid_at || null,
+          method: r.method || null, note: r.note || null,
+          client_reported_at: r.client_reported_at || null, updated_at: new Date().toISOString()
+        })), { onConflict: 'trainer_id,client_id,month', ignoreDuplicates: true }));
+        try {
+          localStorage.setItem('vm_payments_migrated_' + me.id, JSON.stringify(localPays));
+          localStorage.removeItem('vm_payments_' + me.id);
+        } catch (e) {}
+      }
+      try { localStorage.removeItem(feeLocalKey()); } catch (e) {}
+      migrated = true;
+      rows = await ok(sb.from('trainer_client_fee_configs').select('*').eq('trainer_id', me.id));
+    } catch (e) {
+      console.error(e);
+      return {
+        server: false, pendingSync: true, migrationError: true,
+        configs: Object.fromEntries(Object.entries(local.configs).map(([cid, cfg]) => [cid, feeNormalizeConfig(cfg, cid)]))
+      };
+    }
+  }
+  return {
+    server: true, migrated,
+    configs: Object.fromEntries((rows || []).map(r => [r.client_id, feeNormalizeConfig(r, r.client_id)]))
+  };
+}
+async function saveFeeConfig(fee, client, values) {
+  const old = feeConfigOf(fee, client.id);
+  const amount = Math.round((+String(values.amount).replace(',', '.') || 0) * 100);
+  const dueDay = Math.round(+values.due_day || 0);
+  const startMonth = feeMonthFirst(values.start_month);
+  if (!(amount > 0 && amount <= 10000000)) throw new Error('Escribe un importe de cuota válido.');
+  if (!(dueDay >= 1 && dueDay <= 31)) throw new Error('El día de vencimiento debe estar entre 1 y 31.');
+  if (!startMonth) throw new Error('Elige el mes de inicio.');
+  const curMonth = feeMonthFirst(today());
+  let nextMonth = old?.next_month || startMonth;
+  if (!old) nextMonth = startMonth;
+  else if (startMonth < old.start_month) nextMonth = startMonth < nextMonth ? startMonth : nextMonth;
+  else if (startMonth > nextMonth) nextMonth = startMonth;
+  if (old && !old.active && values.active && nextMonth < curMonth) nextMonth = curMonth;
+  if (nextMonth < startMonth) nextMonth = startMonth;
+  const cfg = feeNormalizeConfig({
+    id: old?.id || null, trainer_id: me.id, client_id: client.id, amount_cents: amount,
+    due_day: dueDay, start_month: startMonth, next_month: nextMonth,
+    active: !!values.active, notify_client: !!values.notify_client,
+    archived_pause: values.active ? false : !!old?.archived_pause
+  }, client.id);
+  if (fee.server) {
+    const saved = await ok(sb.from('trainer_client_fee_configs').upsert({
+      trainer_id: me.id, client_id: client.id, amount_cents: cfg.amount_cents, due_day: cfg.due_day,
+      start_month: cfg.start_month, next_month: cfg.next_month, active: cfg.active,
+      notify_client: cfg.notify_client, archived_pause: cfg.archived_pause, updated_at: new Date().toISOString()
+    }, { onConflict: 'trainer_id,client_id' }).select().single());
+    fee.configs[client.id] = feeNormalizeConfig(saved, client.id);
+  } else {
+    const local = readFeeLocal();
+    local.configs[client.id] = cfg; local.pendingSync = true; writeFeeLocal(local);
+    fee.configs[client.id] = cfg; fee.pendingSync = true;
+  }
+  return fee.configs[client.id];
+}
+async function deleteFeeConfig(fee, client) {
+  if (fee.server) await ok(sb.from('trainer_client_fee_configs').delete().eq('trainer_id', me.id).eq('client_id', client.id));
+  else {
+    const local = readFeeLocal();
+    delete local.configs[client.id]; local.pendingSync = true; writeFeeLocal(local);
+    fee.pendingSync = true;
+  }
+  delete fee.configs[client.id];
+}
+async function loadTrainerPayments() {
+  try {
+    return { server: true, rows: await allRows(() => sb.from('trainer_payments').select('*').eq('trainer_id', me.id)) };
+  } catch (e) {
+    return { server: false, rows: feeLocalPayments() };
+  }
+}
+async function materializeLocalFees(fee, org, clients, pay) {
+  const curMonth = feeMonthFirst(today());
+  const existing = new Set(pay.rows.map(r => r.client_id + '|' + feeMonthFirst(r.month)));
+  const missing = [];
+  clients.forEach(c => {
+    const cfg = feeConfigOf(fee, c.id);
+    if (!cfg?.active || orgIsArchived(org, c.id)) return;
+    let month = cfg.start_month;
+    while (month && month <= curMonth) {
+      if (!existing.has(c.id + '|' + month)) missing.push(feeDerivedRow(cfg, month));
+      month = feeAddMonths(month, 1);
+    }
+  });
+  if (!missing.length) return pay;
+  if (pay.server) {
+    for (const r of missing) {
+      const row = {
+        trainer_id: me.id, client_id: r.client_id, month: r.month,
+        expected_cents: r.expected_cents, paid_cents: 0, due_date: r.due_date
+      };
+      if (fee.server && r.fee_config_id) row.fee_config_id = r.fee_config_id;
+      try { pay.rows.push(await ok(sb.from('trainer_payments').insert(row).select().single())); }
+      catch (e) { console.error(e); }
+    }
+  } else {
+    const rows = feeLocalPayments();
+    missing.forEach(r => rows.push({ ...r, derived: false }));
+    writeFeeLocalPayments(rows);
+    pay.rows = rows;
+  }
+  return pay;
+}
+async function loadFeeState(clients, org) {
+  const fee = await loadFeeConfigs(clients.map(c => c.id));
+  let pay = await loadTrainerPayments();
+  if (fee.server) {
+    try {
+      const r = await sb.rpc('ensure_recurring_fee_payments');
+      if (r.error) throw r.error;
+      pay = await loadTrainerPayments();
+    } catch (e) {
+      console.error(e); fee.rpcError = true;
+      pay = await materializeLocalFees(fee, org, clients, pay);
+    }
+  } else {
+    pay = await materializeLocalFees(fee, org, clients, pay);
+  }
+  return { fee, payRows: pay.rows, payServer: pay.server };
+}
+function feeConfigModal(fee, client, org, onDone) {
+  const cfg = feeConfigOf(fee, client.id), archived = orgIsArchived(org, client.id);
+  const m = modal(`<form id="feeconfigf"><h3>Cuota mensual de ${esc(displayName(client))}</h3>
+   <p class="muted">Se genera sola cada mes y no pisa un pago que ya hayas apuntado a mano. El aviso sale dentro de su Inicio desde el vencimiento; no es una notificación push.</p>
+   ${fee.server ? '' : '<p class="orgstate warn">Por ahora se guarda solo en este móvil. El aviso todavía no llega al cliente hasta activar la actualización del servidor.</p>'}
+   ${archived ? '<p class="orgstate">Está archivado: no recibirá aviso ni se generarán cuotas nuevas hasta que lo restaures.</p>' : ''}
+   <label class="flab">Importe mensual (€)<input name="amount" type="number" step="0.01" min="0.01" required value="${cfg ? cfg.amount_cents / 100 : ''}" placeholder="Ej. 80"></label>
+   <div class="feegrid">
+     <label class="flab">Día de vencimiento<input name="due_day" type="number" min="1" max="31" required value="${cfg?.due_day || 1}"></label>
+     <label class="flab">Mes de inicio<input name="start_month" type="month" required value="${(cfg?.start_month || feeMonthFirst(today())).slice(0, 7)}"></label>
+   </div>
+   <p class="muted">Si eliges el día 31, en febrero vencerá el último día del mes.</p>
+   <label class="feecheck"><input type="checkbox" name="active" ${!cfg || cfg.active ? 'checked' : ''}><span><b>Cuota activa</b><small>Desmárcala para pausarla sin borrar su historial.</small></span></label>
+   <label class="feecheck"><input type="checkbox" name="notify_client" ${!cfg || cfg.notify_client ? 'checked' : ''}><span><b>Avisar al cliente</b><small>Verá el importe pendiente en Inicio y podrá tocar «Ya he pagado».</small></span></label>
+   <p class="err" data-fee-error></p>
+   <button>Guardar cuota</button>
+   ${cfg ? '<button type="button" class="ghost dangerbtn" data-fee-delete>Eliminar configuración</button>' : ''}
+  </form>`);
+  const err = m.querySelector('[data-fee-error]');
+  m.querySelector('#feeconfigf').onsubmit = async ev => {
+    ev.preventDefault();
+    const f = new FormData(ev.target);
+    try {
+      await saveFeeConfig(fee, client, {
+        amount: f.get('amount'), due_day: f.get('due_day'), start_month: f.get('start_month'),
+        active: !!f.get('active'), notify_client: !!f.get('notify_client')
+      });
+      m.remove();
+      toast(fee.server ? 'Cuota mensual guardada' : 'Cuota guardada solo en este móvil; el aviso aún no llega al cliente');
+      if (onDone) onDone(); else route();
+    } catch (e) { console.error(e); unlockForm(ev.target); err.textContent = e?.message || 'No se ha podido guardar la cuota.'; }
+  };
+  const del = m.querySelector('[data-fee-delete]');
+  if (del) del.onclick = async () => {
+    if (!confirm('¿Eliminar la configuración de cuota? Los pagos ya generados y el historial se conservan.')) return;
+    del.disabled = true;
+    try {
+      await deleteFeeConfig(fee, client);
+      m.remove(); toast('Configuración de cuota eliminada');
+      if (onDone) onDone(); else route();
+    } catch (e) { console.error(e); del.disabled = false; err.textContent = 'No se ha podido eliminar la configuración.'; }
+  };
+  return m;
+}
+async function loadMyFeeNotice() {
+  try {
+    const r = await sb.rpc('get_my_fee_notice');
+    if (r.error) throw r.error;
+    return Array.isArray(r.data) ? (r.data[0] || null) : (r.data || null);
+  } catch (e) { return null; }
+}
+function feeNoticeHtml(n) {
+  if (!n) return '';
+  const copy = feeNoticeCopy(n), reported = !!n.client_reported_at;
+  return `<section class="card feenotice ${reported ? 'reported' : ''}" aria-label="Aviso de cuota mensual">
+   <div class="feenotice-head"><span class="feenotice-ic" aria-hidden="true">€</span><div><h3>${esc(copy.title)}</h3><p>${esc(copy.body)}</p></div></div>
+   <div class="feenotice-acts">
+     <button type="button" data-fee-report ${reported ? 'disabled' : ''}>${reported ? '✓ Aviso enviado' : 'Ya he pagado'}</button>
+     <a class="btn wabtn feewa" data-fee-wa target="_blank" rel="noopener" hidden>${WA_IC}WhatsApp</a>
+   </div>
+  </section>`;
+}
+function bindFeeNotice(n) {
+  if (!n) return;
+  const wa = document.querySelector('[data-fee-wa]');
+  if (wa) (async () => {
+    let phone = CONTACT_PHONE;
+    try {
+      const r = await sb.rpc('get_trainer_contact');
+      if (!r.error && r.data?.phone) phone = String(r.data.phone).replace(/\D/g, '');
+    } catch (e) {}
+    if (!phone || !document.body.contains(wa)) return;
+    const txt = encodeURIComponent(`Hola Víctor, te escribo por la cuota de ${feeMonthShort(n.month)} (${eurFmt((+n.pending_cents || 0) / 100)}).`);
+    wa.href = `https://wa.me/${phone.length === 9 ? '34' + phone : phone}?text=${txt}`;
+    wa.hidden = false;
+  })();
+  const btn = document.querySelector('[data-fee-report]');
+  if (btn && !btn.disabled) btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = 'Enviando aviso…';
+    try {
+      const r = await sb.rpc('report_my_fee_payment', { p_month: feeMonthFirst(n.month) });
+      if (r.error) throw r.error;
+      toast('Aviso enviado. Víctor lo confirmará cuando reciba el pago.');
+      route();
+    } catch (e) {
+      console.error(e);
+      btn.disabled = false; btn.textContent = 'Ya he pagado';
+      toast('No se ha podido registrar el aviso. Escríbele por WhatsApp.');
+    }
+  };
+}
+
 const POSE_MAP=[
  [/apertura tor[aá]cica|rotaci[oó]n tor[aá]cica|tor[aá]cica/i,['movilidad-rotacion-toracica-inicio','movilidad-rotacion-toracica-final']],
  [/gato[-\s]?(camello|vaca)/i,['movilidad-gato-vaca-inicio','movilidad-gato-vaca-final']],
@@ -1066,7 +1771,10 @@ async function exportWeekPdf({client,weekId,goal='',mode='download'}){
 /* Copiar semana a otro cliente y mesociclo con progresión, con revisión.
    No pisa una semana existente en la fecha destino sin confirmación expresa. */
 async function copyWeeksModal(srcClientId, srcWeeks) {
-  const clients = await ok(sb.from('profiles').select('id,nombre,apellidos').eq('trainer_id', me.id).order('nombre'));
+  const [allClients, org] = await Promise.all([
+    ok(sb.from('profiles').select('id,nombre,apellidos').eq('trainer_id', me.id).order('nombre')),
+    loadClientOrg()]);
+  const clients = orgSortClients(orgActiveClients(allClients, org, srcClientId), org);
   const sorted = [...srcWeeks].sort((a, b) => a.week_number - b.week_number);
   const m = modal(`<form id="cpf"><h3>Copiar semana / mesociclo</h3>
    <label class="flab">Semana de origen<select name="src">${sorted.map(w => `<option value="${w.id}">Semana ${w.week_number} · ${fdMes(w.week_start)}</option>`).join('')}</select></label>
@@ -1567,8 +2275,8 @@ const pushBaseRecent=id=>v102LsSet('vm_base_recent',[...new Set([id,...baseRecen
 const toggleBaseFav=id=>{const f=baseFavIds(),i=f.indexOf(id);i<0?f.push(id):f.splice(i,1);v102LsSet('vm_base_fav',f);return i<0};
 const DAY_NAMES=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
 async function useBaseModal(t){
-  let cl=[];try{cl=await ok(sb.from('profiles').select('id,nombre,apellidos').eq('trainer_id',me.id).order('nombre'))}catch(e){console.error(e)}
-  if(!cl.length){toast('Aún no tienes clientes para usar esta base.');return}
+  let cl=[];try{const [allClients,org]=await Promise.all([ok(sb.from('profiles').select('id,nombre,apellidos').eq('trainer_id',me.id).order('nombre')),loadClientOrg()]);cl=orgSortClients(orgActiveClients(allClients,org),org)}catch(e){console.error(e)}
+  if(!cl.length){toast('Aún no tienes clientes activos para usar esta base.');return}
   const todayName=DAY_NAMES[(new Date(today()+'T12:00:00').getDay()+6)%7];
   const m=modal(`<form id="usebasef"><h3>Usar en un cliente</h3><p class="muted">«${esc(tplTitle(t))}» se copiará como día en la semana que elijas. La base no se toca.</p>
    <label class="flab">Cliente<select name="cid" required>${cl.map(c=>`<option value="${c.id}">${esc(displayName(c))}</option>`).join('')}</select></label>
@@ -1618,6 +2326,334 @@ async function applyPatternToWeek(weekId,existingDays,pattern){
   }
   return {madeDays,madeEx};
 }
+/* ---------- v116 · BASES DE SEMANA ----------
+   Semana completa reutilizable (lunes-domingo) con snapshot de días y
+   ejercicios. Con la migración v116 vive en Supabase (week_templates,
+   week_template_days, week_template_exercises + RPC atómica). Sin SQL
+   funciona solo en este móvil con aviso y se sube sola al activar el
+   servidor; aplicar a un cliente nunca pisa una semana con días. */
+/* v116-weekbase-helpers-start */
+const weekTplCleanName=(raw,templates=[],exceptId=null)=>{
+  const name=String(raw||'').trim().replace(/\s+/g,' ');
+  if(!name)throw new Error('Escribe un nombre para la base de semana.');
+  if(name.length>80)throw new Error('El nombre es demasiado largo (máximo 80).');
+  if((templates||[]).some(t=>String(t.id)!==String(exceptId)&&normTxt(t.name)===normTxt(name)))
+    throw new Error('Ya tienes una base de semana con ese nombre.');
+  return name;
+};
+const weekExSnapshot=x=>{
+  let notes=String(x?.trainer_notes||'').replace(/\s*\[\[VM-REPLY\|.*$/,'').trim();
+  const load=x?.target_weight??null, rest=x?.rest_seconds??null;
+  if(load!=null&&+load>0&&!/\[\[VM-LOAD:/.test(notes))notes=(notes+` [[VM-LOAD:${+load}]]`).trim();
+  if(rest!=null&&!/\[\[VM-REST:/.test(notes))notes=(notes+` [[VM-REST:${Math.min(600,Math.max(0,+rest||0))}]]`).trim();
+  return {exercise_id:x.exercise_id,exercise_order:x.exercise_order||1,sets:x.sets||3,
+    reps_min:x.reps_min??1,reps_max:x.reps_max??1,rir_min:x.rir_min??0,rir_max:x.rir_max??0,
+    trainer_notes:notes||null,track_mode:x.track_mode||'reps',duration_target:x.duration_target??null,
+    variant:x.variant??null,target_weight:load,rest_seconds:rest,_name:x.exercises?.name||x._name||''};
+};
+const weekTplNormalizeDays=days=>DAY_NAMES.map((dayName,i)=>{
+  const src=(days||[]).filter(d=>d.day_name===dayName)
+    .sort((a,b)=>(a.day_order||0)-(b.day_order||0));
+  const first=src[0]||{};
+  const cfg=first.session_type==='circuit'
+    ?{type:'circuit',kind:first.circuit_kind==='movilidad'?'movilidad':'hiit',
+      rounds:Math.min(12,Math.max(1,+first.circuit_rounds||1)),
+      roundRest:Math.min(600,Math.max(0,+first.circuit_round_rest||0))}
+    :dayCfg(first);
+  const exercises=src.flatMap(d=>[...(d.week_template_exercises||d.workout_exercises||d.exercises||[])]
+    .sort((a,b)=>(a.exercise_order||0)-(b.exercise_order||0)))
+    .map((x,j)=>({...weekExSnapshot(x),id:x.id||null,exercise_order:j+1,
+      exercises:x.exercises||(x._name?{name:x._name,category:x._category||''}:undefined)}));
+  return {id:first.id||null,day_name:dayName,day_order:i+1,
+    title:cleanTitle(first)||'',session_type:cfg?'circuit':'gym',
+    circuit_kind:cfg?cfg.kind:null,circuit_rounds:cfg?cfg.rounds:null,
+    circuit_round_rest:cfg?cfg.roundRest:null,exercises};
+});
+const weekTplNormalize=t=>({id:t.id,name:cleanTitle(t)||t.name||'Base de semana',
+  trainer_id:t.trainer_id||null,days:weekTplNormalizeDays(t.week_template_days||t.days||[])});
+const weekTplStats=t=>{
+  const days=weekTplNormalizeDays(t?.days||t?.week_template_days||[]);
+  const training=days.filter(d=>d.title||d.exercises.length);
+  return {training:training.length,rest:7-training.length,
+    exercises:days.reduce((n,d)=>n+d.exercises.length,0)};
+};
+const weekTplSnapshotFromDays=days=>weekTplNormalizeDays(days);
+const weekTplApplyPlan=(weeks,start)=>{
+  const wk=(weeks||[]).find(w=>String(w.week_start||'').slice(0,10)===start);
+  if(!wk)return {kind:'create',week:null};
+  const days=wk.workout_days||[];
+  return days.length?{kind:'clash',week:wk,days}:{kind:'reuse-empty',week:wk,days};
+};
+/* v116-weekbase-helpers-end */
+const weekTplLocalKey=()=>'vm_week_templates_'+(me?.id||'anon');
+const readWeekTplLocal=()=>{
+  try{const s=JSON.parse(localStorage.getItem(weekTplLocalKey())||'{}');
+    return {templates:Array.isArray(s.templates)?s.templates.map(weekTplNormalize):[],pendingSync:!!s.pendingSync};}
+  catch(e){return {templates:[],pendingSync:false}};
+};
+const writeWeekTplLocal=(templates,pendingSync=true)=>{
+  try{localStorage.setItem(weekTplLocalKey(),JSON.stringify({templates:templates.map(weekTplNormalize),pendingSync}));}
+  catch(e){console.error(e);toast('No se ha podido guardar la base de semana en este móvil.');}
+};
+const weekTplLocalId=()=>'local-week-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const weekTplDayRow=(templateId,d)=>({week_template_id:templateId,day_name:d.day_name,day_order:d.day_order,
+  title:d.title||'',session_type:d.session_type||'gym',circuit_kind:d.circuit_kind||null,
+  circuit_rounds:d.circuit_rounds||null,circuit_round_rest:d.circuit_round_rest??null});
+const weekTplExRow=(dayId,x,i)=>{const s=weekExSnapshot(x);
+  return {week_template_day_id:dayId,exercise_id:s.exercise_id,exercise_order:i+1,sets:s.sets,
+    reps_min:s.reps_min,reps_max:s.reps_max,rir_min:s.rir_min,rir_max:s.rir_max,
+    trainer_notes:s.trainer_notes,track_mode:s.track_mode,duration_target:s.duration_target,
+    variant:s.variant,target_weight:s.target_weight,rest_seconds:s.rest_seconds};};
+async function insertWeekTemplateServer(name,days){
+  const t=await ok(sb.from('week_templates').insert({trainer_id:me.id,name}).select().single());
+  try{
+    const madeDays=await ok(sb.from('week_template_days')
+      .insert(weekTplNormalizeDays(days).map(d=>weekTplDayRow(t.id,d))).select());
+    const byName=Object.fromEntries((madeDays||[]).map(d=>[d.day_name,d]));
+    const rows=[];
+    weekTplNormalizeDays(days).forEach(d=>{
+      const made=byName[d.day_name];if(!made)return;
+      d.exercises.forEach((x,i)=>rows.push(weekTplExRow(made.id,x,i)));
+    });
+    if(rows.length)await ok(sb.from('week_template_exercises').insert(rows));
+    return t;
+  }catch(e){
+    try{await ok(sb.from('week_templates').delete().eq('id',t.id));}catch(er){}
+    throw e;
+  }
+}
+async function loadWeekTemplates(){
+  const local=readWeekTplLocal();
+  let rows;
+  try{
+    rows=await ok(sb.from('week_templates')
+      .select('*,week_template_days(*,week_template_exercises(*,exercises(name,category)))')
+      .eq('trainer_id',me.id).order('name'));
+  }catch(e){
+    return {server:false,templates:local.templates,pendingSync:local.pendingSync};
+  }
+  let templates=(rows||[]).map(weekTplNormalize);
+  if(local.pendingSync&&local.templates.length){
+    try{
+      for(const lt of local.templates){
+        let name=lt.name;
+        if(templates.some(t=>normTxt(t.name)===normTxt(name)))name=(name+' · este móvil').slice(0,80);
+        if(templates.some(t=>normTxt(t.name)===normTxt(name)))continue;
+        await insertWeekTemplateServer(name,lt.days);
+      }
+      try{localStorage.removeItem(weekTplLocalKey());}catch(e){}
+      rows=await ok(sb.from('week_templates')
+        .select('*,week_template_days(*,week_template_exercises(*,exercises(name,category)))')
+        .eq('trainer_id',me.id).order('name'));
+      templates=(rows||[]).map(weekTplNormalize);
+      return {server:true,templates,migrated:true};
+    }catch(e){
+      console.error(e);
+      return {server:false,templates:local.templates,pendingSync:true,migrationError:true};
+    }
+  }
+  return {server:true,templates};
+}
+async function createWeekTemplate(state,rawName,days){
+  const name=weekTplCleanName(rawName,state.templates);
+  const normDays=weekTplNormalizeDays(days||[]);
+  if(state.server){
+    const t=await insertWeekTemplateServer(name,normDays);
+    const fresh=await loadWeekTemplates();
+    return fresh.templates.find(x=>String(x.id)===String(t.id))||weekTplNormalize({id:t.id,name,days:normDays});
+  }
+  const t=weekTplNormalize({id:weekTplLocalId(),name,days:normDays});
+  state.templates=[...state.templates,t].sort((a,b)=>a.name.localeCompare(b.name,'es'));
+  writeWeekTplLocal(state.templates,true);
+  return t;
+}
+async function duplicateWeekTemplate(state,t){
+  let lastErr=null;
+  for(const suffix of [' copia',' copia 2',' copia 3',' copia 4',' copia 5']){
+    try{return await createWeekTemplate(state,(t.name+suffix).slice(0,80),t.days);}
+    catch(e){lastErr=e;if(!/Ya tienes una base de semana/.test(e.message||''))throw e;}
+  }
+  throw lastErr||new Error('No se ha podido duplicar la base de semana.');
+}
+async function renameWeekTemplate(state,t,rawName){
+  const name=weekTplCleanName(rawName,state.templates,t.id);
+  if(state.server)await ok(sb.from('week_templates').update({name,updated_at:new Date().toISOString()})
+    .eq('id',t.id).eq('trainer_id',me.id));
+  else{const local=readWeekTplLocal();const f=local.templates.find(x=>String(x.id)===String(t.id));
+    if(f)f.name=name;writeWeekTplLocal(local.templates,true);}
+  t.name=name;state.templates.sort((a,b)=>a.name.localeCompare(b.name,'es'));
+  return t;
+}
+async function deleteWeekTemplate(state,t){
+  if(state.server)await ok(sb.from('week_templates').delete().eq('id',t.id).eq('trainer_id',me.id));
+  else writeWeekTplLocal(readWeekTplLocal().templates.filter(x=>String(x.id)!==String(t.id)),true);
+  state.templates=state.templates.filter(x=>String(x.id)!==String(t.id));
+}
+const persistWeekTplLocalFromState=state=>{if(!state.server)writeWeekTplLocal(state.templates,true);};
+async function updateWeekTemplateDay(state,t,day,patch){
+  Object.assign(day,patch);
+  if(state.server){
+    await ok(sb.from('week_template_days').update({
+      title:day.title||'',session_type:day.session_type||'gym',
+      circuit_kind:day.circuit_kind||null,circuit_rounds:day.circuit_rounds||null,
+      circuit_round_rest:day.circuit_round_rest??null})
+      .eq('id',day.id));
+    await ok(sb.from('week_templates').update({updated_at:new Date().toISOString()}).eq('id',t.id));
+  }else persistWeekTplLocalFromState(state);
+}
+async function addWeekTemplateExercise(state,t,day,row,lib){
+  const ex=(lib||[]).find(e=>String(e.id)===String(row.exercise_id));
+  const snap={...weekExSnapshot({...row,_name:ex?.name||''}),
+    exercises:ex?{name:ex.name,category:ex.category||''}:undefined,
+    exercise_order:day.exercises.length+1};
+  if(state.server){
+    const made=await ok(sb.from('week_template_exercises')
+      .insert(weekTplExRow(day.id,snap,day.exercises.length)).select().single());
+    snap.id=made.id;
+  }else snap.id=weekTplLocalId();
+  day.exercises.push(snap);
+  if(!day.title)day.title='Entreno';
+  persistWeekTplLocalFromState(state);
+  return snap;
+}
+async function updateWeekTemplateExercise(state,t,day,x,row,lib){
+  const ex=(lib||[]).find(e=>String(e.id)===String(row.exercise_id));
+  const snap={...weekExSnapshot({...row,_name:ex?.name||x.exercises?.name||x._name||''}),
+    id:x.id,exercise_order:x.exercise_order,
+    exercises:ex?{name:ex.name,category:ex.category||''}:x.exercises};
+  if(state.server){
+    const r=weekTplExRow(day.id,snap,(x.exercise_order||1)-1);delete r.week_template_day_id;
+    await ok(sb.from('week_template_exercises').update(r).eq('id',x.id));
+  }
+  Object.assign(x,snap);persistWeekTplLocalFromState(state);
+  return x;
+}
+async function deleteWeekTemplateExercise(state,t,day,x){
+  if(state.server)await ok(sb.from('week_template_exercises').delete().eq('id',x.id));
+  day.exercises=day.exercises.filter(y=>String(y.id)!==String(x.id));
+  day.exercises.forEach((y,i)=>y.exercise_order=i+1);
+  if(state.server)await Promise.all(day.exercises.map((y,i)=>
+    ok(sb.from('week_template_exercises').update({exercise_order:i+1}).eq('id',y.id))));
+  persistWeekTplLocalFromState(state);
+}
+async function moveWeekTemplateExercise(state,t,day,x,delta){
+  const list=day.exercises.slice(),i=list.findIndex(y=>String(y.id)===String(x.id)),j=i+delta;
+  if(i<0||j<0||j>=list.length)return false;
+  [list[i],list[j]]=[list[j],list[i]];
+  list.forEach((y,k)=>y.exercise_order=k+1);day.exercises=list;
+  if(state.server)await Promise.all(list.map((y,k)=>
+    ok(sb.from('week_template_exercises').update({exercise_order:k+1}).eq('id',y.id))));
+  persistWeekTplLocalFromState(state);
+  return true;
+}
+async function applyWeekTemplateDirect(state,t,cid,start){
+  const weeks=await ok(sb.from('workout_weeks')
+    .select('id,week_number,week_start,workout_days(id,day_name,title,day_order)')
+    .eq('client_id',cid));
+  const plan=weekTplApplyPlan(weeks,start);
+  if(plan.kind==='clash')throw new Error('Esa semana ya tiene días programados. Elige otro lunes para no pisarla.');
+  let wk=plan.week,createdWeek=false;const madeDayIds=[];
+  try{
+    if(!wk){
+      wk=await ok(sb.from('workout_weeks').insert({
+        client_id:cid,week_number:Math.max(0,...weeks.map(w=>w.week_number||0))+1,week_start:start})
+        .select().single());
+      createdWeek=true;
+    }
+    for(const d of weekTplNormalizeDays(t.days)){
+      if(!d.title&&!d.exercises.length)continue;
+      const cfg=d.session_type==='circuit'
+        ?{type:'circuit',kind:d.circuit_kind||'hiit',rounds:d.circuit_rounds||1,roundRest:d.circuit_round_rest??60}:null;
+      const nd=await ok(sb.from('workout_days').insert({
+        week_id:wk.id,day_name:d.day_name,title:withCfg(d.title||'Entreno',cfg),day_order:d.day_order})
+        .select().single());
+      madeDayIds.push(nd.id);
+      if(d.exercises.length){
+        const rows=d.exercises.map((x,i)=>{const s=weekExSnapshot(x);
+          return {workout_day_id:nd.id,exercise_id:s.exercise_id,exercise_order:i+1,sets:s.sets,
+            reps_min:s.reps_min,reps_max:s.reps_max,rir_min:s.rir_min,rir_max:s.rir_max,
+            trainer_notes:s.trainer_notes,track_mode:s.track_mode,duration_target:s.duration_target,
+            variant:s.variant};});
+        await ok(sb.from('workout_exercises').insert(rows));
+      }
+    }
+    return wk.id;
+  }catch(e){
+    try{
+      if(createdWeek&&wk?.id)await ok(sb.from('workout_weeks').delete().eq('id',wk.id));
+      else for(const did of madeDayIds)await ok(sb.from('workout_days').delete().eq('id',did));
+    }catch(er){}
+    throw e;
+  }
+}
+async function applyWeekTemplate(state,t,cid,start){
+  if(state.server){
+    const r=await sb.rpc('apply_week_template',{p_template:t.id,p_client:cid,p_week_start:start});
+    if(r.error)throw r.error;
+    return r.data;
+  }
+  return applyWeekTemplateDirect(state,t,cid,start);
+}
+function weekTemplateNameModal({title,initial='',submit='Guardar',onSave}){
+  const m=modal(`<form id="weekbasef"><h3>${esc(title)}</h3>
+   <label class="flab">Nombre<input name="name" required maxlength="80" value="${esc(initial)}" placeholder="Ej. Rocío · Semana 1"></label>
+   <p class="muted">La base guarda una copia: cambiarla después no toca semanas ya asignadas, y cambiar una semana de un cliente no cambia la base.</p>
+   <button>${esc(submit)}</button><p class="err" id="weekbasee" role="alert"></p></form>`);
+  m.querySelector('#weekbasef').onsubmit=async ev=>{
+    ev.preventDefault();
+    try{await onSave(new FormData(ev.target).get('name'));m.remove();}
+    catch(e){console.error(e);unlockForm(ev.target);
+      m.querySelector('#weekbasee').textContent=e.message||'No se ha podido guardar la base de semana.';}
+  };
+  return m;
+}
+async function useWeekTemplateModal(state,t){
+  let cl=[];
+  try{
+    const [allClients,org]=await Promise.all([
+      ok(sb.from('profiles').select('id,nombre,apellidos').eq('trainer_id',me.id).order('nombre')),
+      loadClientOrg()]);
+    cl=orgSortClients(orgActiveClients(allClients,org),org);
+  }catch(e){console.error(e);}
+  if(!cl.length){toast('Aún no tienes clientes activos para usar esta base de semana.');return;}
+  const stats=weekTplStats(t);
+  const m=modal(`<form id="useweekf"><h3>Usar semana en un cliente</h3>
+   <p class="muted">«${esc(t.name)}» creará la semana completa (${stats.training} entrenos y ${stats.rest} descansos). La base no se toca y no se pisa una semana que ya tenga días.</p>
+   ${state.server?'':'<p class="orgnote">Esta base está guardada solo en este móvil hasta activar la actualización del servidor. La semana que crees para el cliente sí quedará programada.</p>'}
+   <label class="flab">Cliente<select name="cid" required>${cl.map(c=>`<option value="${c.id}">${esc(displayName(c))}</option>`).join('')}</select></label>
+   <label class="flab">Semana (lunes)<input name="start" type="date" required value="${monday(today())}"></label>
+   <button>Crear semana completa</button><p class="err" id="useweeke" role="alert"></p></form>`);
+  m.querySelector('#useweekf').onsubmit=async ev=>{
+    ev.preventDefault();const f=new FormData(ev.target),cid=f.get('cid'),start=monday(f.get('start'));
+    try{
+      const weeks=await ok(sb.from('workout_weeks')
+        .select('id,week_number,week_start,workout_days(id,day_name,title,day_order)')
+        .eq('client_id',cid));
+      const plan=weekTplApplyPlan(weeks,start);
+      if(plan.kind==='clash'){
+        unlockForm(ev.target);
+        m.querySelector('#useweeke').textContent='Esa semana ya tiene días programados. Elige otro lunes para no pisarla.';
+        return;
+      }
+      const weekId=await applyWeekTemplate(state,t,cid,start);
+      m.remove();toast('Semana completa creada');location.hash='#/w/'+weekId;
+    }catch(e){
+      console.error(e);unlockForm(ev.target);
+      m.querySelector('#useweeke').textContent=/ya tiene|ya existe|ocupad/i.test(e.message||'')
+        ?'Esa semana ya tiene días programados. Elige otro lunes para no pisarla.'
+        :'No se ha podido crear la semana. Revisa el cliente y la fecha.';
+    }
+  };
+}
+async function saveClientWeekAsTemplate(days,defaultName){
+  const state=await loadWeekTemplates();
+  weekTemplateNameModal({title:'Guardar como base de semana',initial:defaultName,submit:'Guardar base de semana',
+    onSave:async raw=>{
+      const t=await createWeekTemplate(state,raw,weekTplSnapshotFromDays(days));
+      toast('Base de semana guardada');location.hash='#/weekbase/'+t.id;
+    }});
+}
+
 /* Añadir varios compartido (semana y base): recientes/favoritos + filtro
    músculo/material. onInsert(ids,dose) hace el insert de cada contexto. */
 function manyModal(lib,existingIds,contextLabel,onInsert){
@@ -1661,42 +2697,111 @@ function manyModal(lib,existingIds,contextLabel,onInsert){
 // ---------- ENTRENADOR ----------
 const T = {
   async home() {
-    const [cl, ws, ses] = await Promise.all([
+    const [cl, ws, ses, org] = await Promise.all([
       ok(sb.from('profiles').select('id,nombre,apellidos,email,client_color,client_emoji').eq('trainer_id', me.id).order('nombre')),
       ok(sb.from('workout_weeks').select('id,client_id,week_number,week_start,workout_days(id,day_name,title,day_order)')),
-      allRows(() => sb.from('workout_sessions').select('client_id,workout_day_id,completed_at,rpe,workout_days(day_name,title)').eq('completed', true).order('completed_at', { ascending: false }))]);
-    let payRows=[]; try { payRows = await allRows(() => sb.from('trainer_payments').select('*').eq('trainer_id', me.id).eq('month', today().slice(0,7)+'-01')); }
-    catch(e) { try { payRows = JSON.parse(localStorage.getItem('vm_payments_'+me.id)||'[]').filter(r=>r.month===today().slice(0,7)+'-01'); } catch(er) {} }
+      allRows(() => sb.from('workout_sessions').select('client_id,workout_day_id,completed_at,rpe,workout_days(day_name,title)').eq('completed', true).order('completed_at', { ascending: false })),
+      loadClientOrg()]);
     const nextMon = dAdd(monday(today()), 7);
-    /* v102: Pendiente hoy agrupado por cliente, cada aviso con acción directa */
-    const alertGroups = cl.map(c => { const cws = ws.filter(w => w.client_id === c.id), my = ses.filter(x => x.client_id === c.id), out=[];
+    const active = orgActiveClients(cl, org), archived = cl.filter(c => orgIsArchived(org, c.id));
+    const { fee, payRows } = await loadFeeState(cl, org);
+    /* v102: Pendiente hoy agrupado por cliente; v116: archivados fuera */
+    const alertGroups = active.map(c => { const cws = ws.filter(w => w.client_id === c.id), my = ses.filter(x => x.client_id === c.id), out=[];
       const wk = cws.find(w => String(w.week_start).slice(0, 10) <= today() && today() <= dAdd(String(w.week_start).slice(0, 10), 6));
       const cp = v74Compliance(wk, my, today());
       if (!wk) out.push({t:'Sin semana programada',act:'Programar',href:'#/c/'+c.id+'/prog'});
       else if (cp.missed) out.push({t:`${cp.missed} sesión(es) perdida(s) esta semana`,act:'Ver semana',href:'#/w/'+wk.id});
       if (wk && !cws.some(w=>String(w.week_start).slice(0,10)===nextMon)) out.push({t:'Sin semana para el lunes que viene',act:'Copiar al lunes',copy:wk.id});
-      const pr = payRows.find(r=>r.client_id===c.id);
-      if (pr && payStatus((+pr.expected_cents||0)/100,(+pr.paid_cents||0)/100,pr.due_date,today())==='Vencido') out.push({t:'Pago vencido',act:'Ver pago',href:'#/pagos'});
+      const feeSum = feePendingSummary(feeConfigOf(fee, c.id), payRows.filter(r=>r.client_id===c.id), today(), false);
+      if (feeSum?.reported) out.push({t:'Dice que ha pagado · pendiente de confirmar',act:'Confirmar',href:'#/pagos/'+feeMonthFirst(feeSum.oldest.month).slice(0,7)});
+      else if (feeSum && feeSum.oldest.due_date < today()) out.push({t:'Pago vencido'+(feeSum.count>1?` (${feeSum.count} cuotas)`:'') ,act:'Ver pago',href:'#/pagos/'+feeMonthFirst(feeSum.oldest.month).slice(0,7)});
+      else if (feeSum) out.push({t:'Cuota vence hoy',act:'Ver pago',href:'#/pagos/'+feeMonthFirst(feeSum.oldest.month).slice(0,7)});
       return {c,out}; }).filter(g=>g.out.length);
     const alertsTotal = alertGroups.reduce((n,g)=>n+g.out.length,0);
+    const filterKey = 'vm_client_filter_' + me.id;
+    let filter = 'all';
+    try { filter = localStorage.getItem(filterKey) || 'all'; } catch (e) {}
+    const validFilters = new Set(['all','priority','none','archived',...org.folders.map(f=>'folder:'+f.id)]);
+    if (!validFilters.has(filter)) filter = 'all';
+    const inFilter = c => {
+      const o = orgOf(org, c.id);
+      if (filter === 'archived') return !!o.archived_at;
+      if (o.archived_at) return false;
+      if (filter === 'priority') return o.priority === 'alta';
+      if (filter === 'none') return !o.folder_id;
+      if (filter.startsWith('folder:')) return o.folder_id === filter.slice(7);
+      return true;
+    };
+    const visible = orgSortClients(cl.filter(inFilter), org);
+    const countFor = f => cl.filter(c => {
+      const o = orgOf(org, c.id);
+      if (f === 'archived') return !!o.archived_at;
+      if (o.archived_at) return false;
+      if (f === 'priority') return o.priority === 'alta';
+      if (f === 'none') return !o.folder_id;
+      if (f.startsWith('folder:')) return o.folder_id === f.slice(7);
+      return true;
+    }).length;
+    const chip = (value, label) => `<button type="button" class="orgchip ${filter===value?'on':''}" data-client-filter="${esc(value)}" aria-pressed="${filter===value}">${esc(label)} <span>${countFor(value)}</span></button>`;
+    const emptyText = filter === 'archived'
+      ? '<b>Sin clientes archivados</b>Cuando quites a alguien de tu lista, aparecerá aquí y podrás restaurarlo.'
+      : filter === 'priority'
+        ? '<b>Sin clientes prioritarios</b>Marca prioridad Alta desde «Organizar» y aparecerán aquí arriba.'
+        : filter === 'none'
+          ? '<b>Todos tienen carpeta</b>No queda ningún cliente activo sin carpeta.'
+          : filter.startsWith('folder:')
+            ? '<b>Carpeta vacía</b>Asigna clientes desde «Organizar» en cada tarjeta.'
+            : '<b>Aún no tienes clientes</b>Pulsa “+ Invitar cliente” y envía el enlace.';
+    const cardHtml = c => {
+      const cws = ws.filter(w => w.client_id === c.id), my = ses.filter(s => s.client_id === c.id), st = stat(cws, my), ad = adherence(cws, my);
+      const o = orgOf(org, c.id), folder = orgFolder(org, c.id), pri = ORG_PRIORITY[o.priority];
+      const curWk = cws.find(w => String(w.week_start).slice(0,10) <= today() && today() <= dAdd(String(w.week_start).slice(0,10),6));
+      const nextWk = cws.find(w => String(w.week_start).slice(0,10) === nextMon);
+      const mainBtn = !curWk ? `<a class="btn clientprog" href="#/c/${c.id}/prog">Programar semana</a>`
+        : !nextWk ? `<a class="btn clientprog" href="#/c/${c.id}/prog">Programar semana que viene</a>`
+        : `<a class="btn clientprog" href="#/w/${curWk.id}">Editar semana actual</a>`;
+      const actions = o.archived_at
+        ? `<a class="btn ghost clientprofile" href="#/c/${c.id}/perfil">Ver perfil</a><button type="button" class="btn clientrestore" data-client-restore="${c.id}">Restaurar</button>`
+        : `${mainBtn}<a class="btn ghost clientprofile" href="#/c/${c.id}/perfil">Ver perfil</a>`;
+      return `<article class="card clientcard ${o.archived_at?'archived':''}"><div class="clientcard-head"><span class="clientcard-name">${tagBadge(c)}<b>${esc(displayName(c))}</b></span>${ad.pct !== null ? `<span class="tag clientcard-pct ${ad.pct < 70 ? 'neg' : ''}">${ad.pct}%${ad.streak >= 2 ? ' · 🔥' + ad.streak : ''}</span>` : ''}</div>
+       <div class="orgmeta"><span class="orgtag pri-${o.priority}">${pri.icon} Prioridad ${pri.label.toLowerCase()}</span><span class="orgtag">${folder ? '📁 ' + esc(folder.name) : 'Sin carpeta'}</span>${o.archived_at ? '<span class="orgtag archivedtag">Archivado</span>' : ''}</div>
+       <p class="clientcard-status">${st.w ? `Semana ${st.w.week_number} · ${st.done}/${st.days.length} sesiones hechas` : 'Sin programación todavía'}</p>
+       <p class="clientcard-next">${st.next ? `Próxima: ${esc(st.next.day_name + ' · ' + cleanTitle(st.next))}` : my[0] ? `Última: ${esc(dn(my[0].completed_at) + ' · ' + cleanTitle(my[0].workout_days))}` : 'Sin sesiones todavía'}</p>
+       <div class="clientactions">${actions}<button type="button" class="ghost clientorganize" data-client-organize="${c.id}">Organizar</button></div></article>`;
+    };
     html(`<h2>Hola, ${esc(me.nombre)}</h2>
-     ${secHead('Clientes','Programar para crear su semana. Ver perfil para contacto, pago y datos.')}
+     ${secHead('Clientes','Ordenados por prioridad. Carpetas y archivados solo los ves tú.')}
      <div class="clienttools"><button id="inv">+ Invitar cliente</button><a class="btn ghost" href="#/seg">Hoy</a></div>
-     ${alertsTotal ? `<details class="card clientalerts" ${alertsTotal<=3?'open':''}><summary>⚠ Pendiente hoy (${alertsTotal})</summary>${alertGroups.map(g=>`<div class="alertgroup"><b>${esc(displayName(g.c))}</b>${g.out.map(a=>`<div class="alertrow"><span>${esc(a.t)}</span>${a.copy?`<button type="button" class="sm" data-copyweek="${a.copy}">${esc(a.act)}</button>`:`<a class="btn sm" href="${a.href}">${esc(a.act)}</a>`}</div>`).join('')}</div>`).join('')}</details>` : ''}
+     <div class="orgtools"><button type="button" class="ghost" id="foldernew">+ Nueva carpeta</button><button type="button" class="ghost" id="foldermanage">Gestionar carpetas</button></div>
+     ${org.server ? (org.migrated ? '<p class="orgnote">✓ Tu organización guardada en este móvil ya está en el servidor.</p>' : '') : '<p class="orgnote">Carpetas, prioridad y archivados se guardan por ahora solo en este móvil. Al activar la actualización del servidor se subirán solos.</p>'}
+     <div class="orgfilters" role="group" aria-label="Filtrar clientes">
+       ${chip('all','Todos')}${chip('priority','★ Prioritarios')}${chip('none','Sin carpeta')}
+       ${org.folders.map(f=>chip('folder:'+f.id,'📁 '+f.name)).join('')}
+       ${chip('archived','Archivados')}
+     </div>
+     ${alertsTotal && filter !== 'archived' ? `<details class="card clientalerts" ${alertsTotal<=3?'open':''}><summary>⚠ Pendiente hoy (${alertsTotal})</summary>${alertGroups.map(g=>`<div class="alertgroup"><b>${esc(displayName(g.c))}</b>${g.out.map(a=>`<div class="alertrow"><span>${esc(a.t)}</span>${a.copy?`<button type="button" class="sm" data-copyweek="${a.copy}">${esc(a.act)}</button>`:`<a class="btn sm" href="${a.href}">${esc(a.act)}</a>`}</div>`).join('')}</div>`).join('')}</details>` : ''}
      <div class="clientlist">
-     ${cl.map(c => {
-       const cws = ws.filter(w => w.client_id === c.id), my = ses.filter(s => s.client_id === c.id), st = stat(cws, my), ad = adherence(cws, my);
-       const curWk = cws.find(w => String(w.week_start).slice(0,10) <= today() && today() <= dAdd(String(w.week_start).slice(0,10),6));
-       const nextWk = cws.find(w => String(w.week_start).slice(0,10) === nextMon);
-       const mainBtn = !curWk ? `<a class="btn clientprog" href="#/c/${c.id}/prog">Programar semana</a>`
-         : !nextWk ? `<a class="btn clientprog" href="#/c/${c.id}/prog">Programar semana que viene</a>`
-         : `<a class="btn clientprog" href="#/w/${curWk.id}">Editar semana actual</a>`;
-       return `<article class="card clientcard"><div class="clientcard-head"><span class="clientcard-name">${tagBadge(c)}<b>${esc(displayName(c))}</b></span>${ad.pct !== null ? `<span class="tag clientcard-pct ${ad.pct < 70 ? 'neg' : ''}">${ad.pct}%${ad.streak >= 2 ? ' · 🔥' + ad.streak : ''}</span>` : ''}</div>
-        <p class="clientcard-status">${st.w ? `Semana ${st.w.week_number} · ${st.done}/${st.days.length} sesiones hechas` : 'Sin programación todavía'}</p>
-        <p class="clientcard-next">${st.next ? `Próxima: ${esc(st.next.day_name + ' · ' + cleanTitle(st.next))}` : my[0] ? `Última: ${esc(dn(my[0].completed_at) + ' · ' + cleanTitle(my[0].workout_days))}` : 'Sin sesiones todavía'}</p>
-        <div class="clientactions">${mainBtn}<a class="btn ghost clientprofile" href="#/c/${c.id}/perfil">Ver perfil</a></div></article>`;
-     }).join('') || '<div class="card empty"><b>Aún no tienes clientes</b>Pulsa “+ Invitar cliente” y envía el enlace.</div>'}
+     ${visible.map(cardHtml).join('') || `<div class="card empty">${emptyText}</div>`}
      </div>`);
+    $app.querySelectorAll('[data-client-filter]').forEach(b=>b.onclick=()=>{
+      try { localStorage.setItem(filterKey, b.dataset.clientFilter); } catch (e) {}
+      route();
+    });
+    document.getElementById('foldernew').onclick=()=>folderCreateModal(org, f=>{
+      try { localStorage.setItem(filterKey, 'folder:'+f.id); } catch (e) {}
+      route();
+    });
+    document.getElementById('foldermanage').onclick=()=>folderManageModal(org, cl, ()=>route());
+    $app.querySelectorAll('[data-client-organize]').forEach(b=>b.onclick=()=>{
+      const c = cl.find(x=>x.id===b.dataset.clientOrganize);
+      if (c) organizeClientModal(org, c, ()=>route());
+    });
+    $app.querySelectorAll('[data-client-restore]').forEach(b=>b.onclick=async()=>{
+      const c = cl.find(x=>x.id===b.dataset.clientRestore); if (!c || b.disabled) return;
+      b.disabled = true;
+      try { await setClientArchived(org, c, false, ()=>route()); }
+      catch (e) { console.error(e); b.disabled = false; toast('No se ha podido restaurar.'); }
+    });
     $app.querySelectorAll('[data-copyweek]').forEach(b=>b.onclick=async()=>{if(b.disabled)return;b.disabled=true;b.textContent='Copiando…';
       try{const nid=await ok(sb.rpc('copy_week',{p_week:b.dataset.copyweek}));toast('Semana copiada al lunes que viene');location.hash='#/w/'+nid;}
       catch(e){console.error(e);b.disabled=false;b.textContent='Copiar al lunes';toast('No se ha podido copiar la semana.');}});
@@ -1711,10 +2816,11 @@ const T = {
   },
   async c(h) {
     const id = h[1]; if (h[2] === 'ej') return exView(id, '#/c/' + id + '/perfil'); const cmode = h[2] === 'perfil' ? 'perfil' : 'prog';
-    const [p, ws, ses] = await Promise.all([
+    const [p, ws, ses, org] = await Promise.all([
       ok(sb.from('profiles').select('*').eq('id', id).single()),
       ok(sb.from('workout_weeks').select('*,workout_days(id,day_name,title,day_order)').eq('client_id', id).order('week_number', { ascending: false })),
-      allRows(() => sb.from('workout_sessions').select('id,workout_day_id,completed_at,rpe,observations,workout_days(day_name,title)').eq('client_id', id).eq('completed', true).order('completed_at', { ascending: false }))]);
+      allRows(() => sb.from('workout_sessions').select('id,workout_day_id,completed_at,rpe,observations,workout_days(day_name,title)').eq('client_id', id).eq('completed', true).order('completed_at', { ascending: false })),
+      loadClientOrg()]);
     const cks = await fetchCheckins(id);
     const vol = await allRows(() => sb.from('set_logs').select('weight,reps,duration_seconds,variant,workout_exercises(exercises(category,muscle_group)),workout_sessions!inner(client_id,completed,started_at,workout_day_id)').eq('workout_sessions.client_id', id).eq('workout_sessions.completed', true));
     const ad = adherence(ws, ses);
@@ -1723,9 +2829,11 @@ const T = {
     let manualFile = {}, fileServer = true;
     try { manualFile = (await ok(sb.from('trainer_client_profiles').select('*').eq('trainer_id', me.id).eq('client_id', id).maybeSingle())) || {}; }
     catch (e) { fileServer = false; manualFile = readClientFileLocal(id); }
-    const monthKey = today().slice(0, 7), monthFirst = monthKey + '-01'; let payRow = null, payServer = true;
-    try { payRow = await ok(sb.from('trainer_payments').select('*').eq('trainer_id', me.id).eq('client_id', id).eq('month', monthFirst).maybeSingle()); }
-    catch (e) { payServer = false; try { payRow = (JSON.parse(localStorage.getItem('vm_payments_' + me.id) || '[]').find(r => r.client_id === id && r.month === monthFirst)) || null; } catch (er) {} }
+    const monthKey = today().slice(0, 7), monthFirst = monthKey + '-01';
+    const { fee, payRows: feePayRows, payServer } = await loadFeeState([p], org);
+    const feeCfg = feeConfigOf(fee, id);
+    const payRow = feeEffectiveRow(feeCfg, feePayRows.find(r => r.client_id === id && feeMonthFirst(r.month) === monthFirst) || null, monthFirst);
+    const feeSum = feePendingSummary(feeCfg, feePayRows.filter(r => r.client_id === id), today(), orgIsArchived(org, id));
     const earliestWeek = ws.length ? String(ws[ws.length - 1].week_start).slice(0, 10) : '';
     const latestCk = cks[0] || null;
     const file = mergeClientFile(p, manualFile, { days: st.days?.length || null, start: earliestWeek,
@@ -1740,6 +2848,9 @@ const T = {
       ${fileServer ? '' : '<p class="muted">Por ahora, tus notas y datos manuales se guardan solo en este móvil.</p>'}
       ${fileRow('Nombre', esc((p.nombre + ' ' + p.apellidos).trim()))}
       ${fileRow('Alias en tus listas', esc(aliasOf(p) || 'Sin alias'))}
+      ${fileRow('Carpeta', esc(orgFolder(org, id)?.name || 'Sin carpeta'))}
+      ${fileRow('Prioridad', esc(ORG_PRIORITY[orgOf(org, id).priority].label))}
+      ${fileRow('Estado en tu lista', orgIsArchived(org, id) ? 'Archivado' : 'Activo')}
       ${fileRow('Correo', p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : '—')}
       ${fileRow('Teléfono', file.phone ? `${esc(file.phone)} <small class="muted">· ${esc(file.phoneSource)}</small>` : 'Sin teléfono todavía')}
       ${file.phone ? `<div class="progact cfactions"><a class="btn" href="tel:+${intl}">Llamar</a><a class="btn wabtn" target="_blank" rel="noopener" href="https://wa.me/${intl}">${WA_IC}WhatsApp</a></div>` : '<p class="muted">Puedes apuntarlo abajo o pedirle que lo rellene en su Perfil.</p>'}
@@ -1752,7 +2863,11 @@ const T = {
       ${fileRow('Lesiones / limitaciones compartidas', esc(file.limitations))}
       <div class="cfrow"><span>Pago · ${esc(monthName)}</span><b><span class="tag pay-${payState.toLowerCase()}">${payState}</span>${payExpected ? ` ${eurFmt(payPaid)} de ${eurFmt(payExpected)} · falta ${eurFmt(Math.max(0, payExpected - payPaid))}` : ''}</b></div>
       ${payRow?.due_date || payRow?.paid_at || payRow?.method ? `<p class="muted">${payRow.due_date ? 'Vence ' + fd(payRow.due_date + 'T12:00:00') : ''}${payRow.paid_at ? ' · Último pago ' + fd(payRow.paid_at + 'T12:00:00') : ''}${payRow.method ? ' · ' + esc(payRow.method) : ''}${payServer ? '' : ' · guardado en este móvil'}</p>` : ''}
-      <a class="btn ghost cfpaylink" href="#/pagos/${monthKey}">Abrir Pagos de este mes</a>
+      ${feeSum?.reported ? `<p class="feereported">✓ Dice que ha pagado · pendiente de confirmar (${eurFmt(feePendingCents(feeSum.oldest)/100)} de ${esc(feeMonthName(feeSum.oldest.month).toLowerCase())})</p>` : ''}
+      <div class="cfrow feecfrow"><span>Cuota mensual</span><b>${esc(feeConfigSummary(feeCfg, today(), orgIsArchived(org, id), fee.rows))}</b></div>
+      ${fee.server ? '' : '<p class="muted">La cuota se guarda solo en este móvil por ahora: el aviso todavía no llega al cliente.</p>'}
+      <div class="progact cfactions"><button type="button" class="ghost" data-fee-config-profile>${feeCfg ? 'Configurar cuota' : '+ Configurar cuota'}</button>${orgIsArchived(org, id) ? '' : `<a class="btn ghost cfpaylink" href="#/pagos/${feeSum ? feeMonthFirst(feeSum.oldest.month).slice(0,7) : monthKey}">${feeSum?.reported ? 'Confirmar pago' : 'Abrir Pagos'}</a>`}</div>
+      ${orgIsArchived(org, id) ? '<p class="muted">Archivado: no aparece en Pagos ni en Hoy hasta que lo restaures. Su historial de pago se conserva aquí.</p>' : ''}
       ${fileRow('Última sesión', ses[0] ? fd(ses[0].completed_at) + ' · ' + esc(cleanTitle(ses[0].workout_days)) : '—')}
       ${fileRow('Cumplimiento', ad.pct !== null ? ad.pct + '%' : '—')}
       ${file.privateNotes ? `<div class="cfnotes"><span>Notas privadas</span><p>${esc(file.privateNotes)}</p></div>` : ''}
@@ -1771,6 +2886,8 @@ const T = {
        </form>
       </details>
      </div>`;
+    const orgCur = orgOf(org, id), orgPri = ORG_PRIORITY[orgCur.priority];
+    const orgHtml = `<div class="card orgbanner ${orgCur.archived_at ? 'archived' : ''}"><div><b>${orgCur.archived_at ? 'Archivado' : 'En tu lista'}</b><small>${orgPri.icon} Prioridad ${orgPri.label.toLowerCase()} · ${orgFolder(org, id) ? '📁 ' + esc(orgFolder(org, id).name) : 'Sin carpeta'}${org.server ? '' : ' · guardado en este móvil'}</small></div><button type="button" class="ghost" data-client-organize-profile>Organizar</button></div>`;
     const nextMonC = dAdd(monday(today()),7), nextWkC = ws.find(x=>String(x.week_start).slice(0,10)===nextMonC);
     const latestWk = [...ws].sort((x,y)=>x.week_start<y.week_start?1:-1)[0]||null;
     const showCopy = latestWk && !nextWkC && String(latestWk.week_start).slice(0,10) < nextMonC;
@@ -1783,6 +2900,7 @@ const T = {
      </div>`;
     html(`<a class="backlink" href="#/">← Clientes</a><div class="hero pf"><div class="av" ${p.client_color ? `style="background:${CLIENT_TAGS[p.client_color]}"` : ''}>${p.client_emoji ? esc(p.client_emoji) : esc(ini)}<button class="avedit" data-a="tagedit" title="Identificar a este cliente">✏️</button></div><div><h2>${esc(p.nombre + ' ' + p.apellidos)}</h2><small>${esc(p.email)}</small></div></div>
      <div class="clienttabs" role="tablist" aria-label="Apartados del cliente"><a role="tab" aria-selected="${cmode === 'prog'}" class="${cmode === 'prog' ? 'on' : ''}" href="#/c/${id}/prog">Programar</a><a role="tab" aria-selected="${cmode === 'perfil'}" class="${cmode === 'perfil' ? 'on' : ''}" href="#/c/${id}/perfil">Ver perfil</a></div>
+     ${orgHtml}
      ${v102top}
      ${clientFileHtml}
      <div class="wsel">${ws.slice().reverse().map(w => `<a class="wp ${w.id === st.w?.id ? 'on' : ''}" href="#/c/${id}/s/${w.week_number}">S${w.week_number}${w.id === cw?.id ? '<i></i>' : ''}</a>`).join('')}</div>${ws.length ? '<small class="muted">● semana actual · toca una semana para verla arriba</small>' : ''}
@@ -1810,6 +2928,7 @@ const T = {
       let show = cmode === 'prog';
       [...$app.children].forEach(el => {
         if (el.classList.contains('sechead')) show = perfilSecs.includes(el.querySelector('h3')?.textContent) === (cmode === 'perfil');
+        else if (el.classList.contains('orgbanner')) show = true;
         else if (el.classList.contains('v102top') || el.classList.contains('v102stats') || el.classList.contains('v102more')) show = cmode === 'prog';
         else if (el.classList.contains('wsel') || el.classList.contains('tiles') || (el.tagName === 'SMALL' && el.textContent.includes('semana actual'))) show = cmode === 'prog';
         if (!el.classList.contains('backlink') && !el.classList.contains('hero') && !el.classList.contains('clienttabs')) el.style.display = show ? '' : 'none';
@@ -1829,6 +2948,14 @@ const T = {
       route();
     };
     $app.onclick = async e => {
+      if (e.target.closest('[data-fee-config-profile]')) { feeConfigModal(fee, p, org, () => route()); return; }
+      if (e.target.closest('[data-client-organize-profile]')) {
+        organizeClientModal(org, p, () => {
+          if (org.server && !org.clients[id]) location.hash = '#/';
+          else route();
+        });
+        return;
+      }
       if (e.target.closest('[data-a="tagedit"]')) {
         const m = modal(`<h3>Identificar a ${esc(p.nombre)}</h3><p class="muted">Solo lo ves tú, te ayuda a reconocerlo rápido en tus listas.</p>
          <div class="sw">${Object.entries(CLIENT_TAGS).map(([k, hex]) => `<button class="swb ${p.client_color === k ? 'on' : ''}" data-tag="client_color" data-v="${k}" style="background:${hex}"></button>`).join('')}</div>
@@ -1898,7 +3025,7 @@ const T = {
       ${cleanNote(x)?`<p class="exnote">${esc(cleanNote(x))}</p>`:''}</div>`;
     html(`<a class="backlink" href="#/c/${w.client_id}">← ${esc(w.profiles.nombre)}</a><div class="row"><span class="wk"><a class="${pv ? '' : 'off'}" href="#/w/${(pv || w).id}">‹</a><b>Semana ${w.week_number}</b><a class="${nx ? '' : 'off'}" href="#/w/${(nx || w).id}">›</a></span><span class="v102saved" id="v102saved" role="status"></span><button data-a="addday">+ Día</button></div>
      <p class="muted">${shortD(w.week_start)} – ${shortD(dAdd(w.week_start, 6))}</p>${wkStrip}${monFix}${secHead('Programar la semana','Toca − / + para ajustar la dosis sin abrir nada. Marca varios para cambiarlos en lote; arrastra ⠿ para reordenar.')}
-     <div class="progact"><button data-a="lv">Programar L-V de golpe</button><details class="dmenu wmenu"><summary aria-label="Más acciones de la semana">⋯ Más</summary><div class="dmenu-list"><button type="button" class="dmenubtn" data-a="pdfshare">Compartir semana PDF</button><button type="button" class="dmenubtn" data-a="pdfdownload">Descargar semana PDF</button><button type="button" class="dmenubtn" data-a="savepattern">Guardar como patrón del cliente</button>${patternW?'<button type="button" class="dmenubtn" data-a="applypattern">Aplicar patrón a esta semana</button>':''}</div></details></div>
+     <div class="progact"><button data-a="lv">Programar L-V de golpe</button><details class="dmenu wmenu"><summary aria-label="Más acciones de la semana">⋯ Más</summary><div class="dmenu-list"><button type="button" class="dmenubtn" data-a="pdfshare">Compartir semana PDF</button><button type="button" class="dmenubtn" data-a="pdfdownload">Descargar semana PDF</button><button type="button" class="dmenubtn" data-a="saveweekbase">Guardar como base de semana</button><button type="button" class="dmenubtn" data-a="savepattern">Guardar como patrón del cliente</button>${patternW?'<button type="button" class="dmenubtn" data-a="applypattern">Aplicar patrón a esta semana</button>':''}</div></details></div>
      ${days.map((d, i) => { const dn = dnSet.has(d.id), dd = dayDate(d.day_name), open = d.id===openDayId; return `<div class="card dcard ${dn ? 'done' : 'pend'}" data-daycard="${d.id}"><div class="dhead"><button type="button" class="dtitle daytoggle" data-a="toggleday" data-d="${d.id}" aria-expanded="${open}"><span class="chev2">${open?'▾':'▸'}</span><span><b>${esc(d.day_name)}${dd ? ' · ' + shortD(dd) : ''}${dd===today()?' · Hoy':''}</b><span class="dsub">${esc(cleanTitle(d))}${effectiveCfg(d,d.workout_exercises) ? ` · ${effectiveCfg(d,d.workout_exercises).kind === 'movilidad' ? 'Movilidad' : 'HIIT'} · ${effectiveCfg(d,d.workout_exercises).rounds} rondas` : ''} · ${d.workout_exercises.length} ejercicios</span></span></button><span class="dst ${dn ? 'ok' : ''}">${dn ? '✓ Completada' : 'Pendiente'}</span><details class="dmenu"><summary aria-label="Más acciones del día">⋯</summary><div class="dmenu-list">${i > 0 && days[i - 1].day_name === d.day_name ? `<button type="button" class="dmenubtn" data-a="dayup" data-d="${d.id}">↑ Subir día</button>` : ''}${i < days.length - 1 && days[i + 1].day_name === d.day_name ? `<button type="button" class="dmenubtn" data-a="daydn" data-d="${d.id}">↓ Bajar día</button>` : ''}${dn ? '<button type="button" class="dmenubtn" disabled>⇄ Mover de día (ya completada)</button>' : `<button type="button" class="dmenubtn" data-a="moveday" data-d="${d.id}">⇄ Mover de día</button>`}<button type="button" class="dmenubtn" data-a="edday" data-d="${d.id}">Editar día</button><button type="button" class="dmenubtn" data-a="dup" data-d="${d.id}">Duplicar día</button><button type="button" class="dmenubtn" data-a="tpl" data-d="${d.id}">Guardar como sesión base</button><button type="button" class="danger dmenubtn" data-a="delday" data-id="${d.id}">Eliminar día</button></div></details></div>
       <div class="daybody" ${open?'':'hidden'}>${d.workout_exercises.map((x, i) => exRow(d,x,i)).join('') || '<p class="muted">Sin ejercicios todavía.</p>'}
       <div class="progact"><button class="addex" data-a="addex" data-d="${d.id}">+ Ejercicio</button><button class="addex ghost" data-a="addexmany" data-d="${d.id}">+ Añadir varios</button></div></div></div>`; }).join('') || '<p class="muted">Añade los días de entrenamiento.</p>'}
@@ -2011,6 +3138,7 @@ const T = {
         if (a === 'fixmon') { await ok(sb.from('workout_weeks').update({ week_start: monday(w.week_start) }).eq('id', id)); toast('Semana movida al lunes.'); route(); return; }
         if (a === 'toggleday') { const card=b.closest('[data-daycard]'), body=card?.querySelector('.daybody'); if(body){ body.hidden=!body.hidden;
             b.setAttribute('aria-expanded',String(!body.hidden)); const ch=b.querySelector('.chev2'); if(ch)ch.textContent=body.hidden?'▸':'▾'; } return; }
+        if (a === 'saveweekbase') { await saveClientWeekAsTemplate(days, `Semana de ${w.profiles.nombre} · ${shortD(w.week_start)}`); return; }
         if (a === 'savepattern') { v102LsSet(patternKey(w.client_id),patternFromDays(days));
             toast(`Patrón guardado: ${days.length} día(s), solo en este móvil`); return; }
         if (a === 'applypattern') { const pat=readPattern(w.client_id); if(!pat)return toast('No hay patrón guardado.');
@@ -2024,7 +3152,10 @@ const T = {
         }
         if (a === 'dup') {
           const src = find(did);
-          const clients = await ok(sb.from('profiles').select('id,nombre,apellidos').eq('trainer_id', me.id).order('nombre'));
+          const [allClients, org] = await Promise.all([
+            ok(sb.from('profiles').select('id,nombre,apellidos').eq('trainer_id', me.id).order('nombre')),
+            loadClientOrg()]);
+          const clients = orgSortClients(orgActiveClients(allClients, org, w.client_id), org);
           const m2 = modal(`<h3>Duplicar "${esc(src.day_name)} — ${esc(cleanTitle(src))}"</h3><form id="dupf">
            <label class="flab">Cliente destino<select name="dst">${clients.map(c=>`<option value="${c.id}" ${c.id===w.client_id?'selected':''}>${esc(c.nombre+' '+c.apellidos)}${c.id===w.client_id?' (este cliente)':''}</option>`).join('')}</select></label>
            <label class="flab">Semana destino (lunes)<input name="start" type="date" required value="${String(w.week_start).slice(0,10)}"></label>
@@ -2091,31 +3222,77 @@ const T = {
   },
   async pagos(h) {
     const month=/^\d{4}-(0[1-9]|1[0-2])$/.test(h&&h[1]||'')?h[1]:today().slice(0,7), first=month+'-01';
-    const cl=await ok(sb.from('profiles').select('id,nombre,apellidos,client_color,client_emoji').eq('trainer_id',me.id).order('nombre'));
-    let rows=[],server=true;
-    let prevRows=[]; try{rows=await allRows(()=>sb.from('trainer_payments').select('*').eq('trainer_id',me.id).eq('month',first)); prevRows=await ok(sb.from('trainer_payments').select('client_id,expected_cents,month').eq('trainer_id',me.id).lt('month',first).order('month',{ascending:false}).limit(200));}
-    catch(e){server=false;try{rows=JSON.parse(localStorage.getItem('vm_payments_'+me.id)||'[]').filter(r=>r.month===first)}catch(er){rows=[]}}
+    const [clAll,org]=await Promise.all([ok(sb.from('profiles').select('id,nombre,apellidos,client_color,client_emoji').eq('trainer_id',me.id).order('nombre')),loadClientOrg()]);
+    const cl=orgSortClients(orgActiveClients(clAll,org),org), archivedCount=clAll.length-cl.length;
+    const {fee,payRows:allPayRows,payServer:server}=await loadFeeState(clAll,org);
+    const rows=allPayRows.filter(r=>feeMonthFirst(r.month)===first&&cl.some(c=>c.id===r.client_id));
     const byId=Object.fromEntries(rows.map(r=>[r.client_id,r])), eur=v=>(+v||0).toLocaleString('es-ES',{style:'currency',currency:'EUR'});
-    const exp=rows.reduce((a,r)=>a+(+r.expected_cents||0),0)/100, paid=rows.reduce((a,r)=>a+(+r.paid_cents||0),0)/100;
     const monthName=new Date(first+'T12:00:00').toLocaleDateString('es-ES',{month:'long',year:'numeric'});
-    const payRows=cl.map(c=>{const r=byId[c.id]||{},e=(+r.expected_cents||0)/100,pd=(+r.paid_cents||0)/100,st=e?payStatus(e,pd,r.due_date,today()):'Sin importe';return{c,r,e,pd,st}}).sort((a,b)=>({'Vencido':0,'Parcial':1,'Pendiente':2,'Sin importe':3,'Pagado':4}[a.st]-{'Vencido':0,'Parcial':1,'Pendiente':2,'Sin importe':3,'Pagado':4}[b.st]));
-    const nPaid=payRows.filter(x=>x.st==='Pagado').length,nPart=payRows.filter(x=>x.pd>0&&x.pd<x.e).length,nDue=payRows.filter(x=>x.pd===0&&['Vencido','Pendiente'].includes(x.st)).length,pctPaid=exp?Math.min(100,Math.round(paid/exp*100)):0;
-    html(`<h2>Pagos</h2><p class="muted">Solo lo ves tú. Apunta a mano quién ha pagado este mes; tus clientes no ven este apartado.</p>
+    const payRows=cl.map(c=>{
+      const cfg=feeConfigOf(fee,c.id), r=feeEffectiveRow(cfg,byId[c.id]||null,first)||{};
+      const e=(+r.expected_cents||0)/100,pd=(+r.paid_cents||0)/100;
+      const st=e?payStatus(e,pd,r.due_date,today()):'Sin importe';
+      const sum=feePendingSummary(cfg,allPayRows.filter(x=>x.client_id===c.id),today(),false);
+      const reported=!!(r.client_reported_at&&feePendingCents(r)>0);
+      return{c,cfg,r,e,pd,st,sum,reported};
+    }).sort((a,b)=>(b.reported-a.reported)||({'Vencido':0,'Parcial':1,'Pendiente':2,'Sin importe':3,'Pagado':4}[a.st]-{'Vencido':0,'Parcial':1,'Pendiente':2,'Sin importe':3,'Pagado':4}[b.st]));
+    const exp=payRows.reduce((a,x)=>a+x.e,0), paid=payRows.reduce((a,x)=>a+x.pd,0);
+    const nPaid=payRows.filter(x=>x.st==='Pagado').length,nPart=payRows.filter(x=>x.pd>0&&x.pd<x.e).length,nDue=payRows.filter(x=>x.pd===0&&['Vencido','Pendiente'].includes(x.st)).length,nReported=payRows.filter(x=>x.reported).length,pctPaid=exp?Math.min(100,Math.round(paid/exp*100)):0;
+    const feeLine=x=>`<div class="payfee"><span>${esc(feeConfigSummary(x.cfg,today(),false,allPayRows.filter(r=>r.client_id===x.c.id)))}</span><button type="button" class="ghost sm" data-feeconfig="${x.c.id}">${x.cfg?'Configurar cuota':'+ Cuota mensual'}</button></div>`;
+    html(`<h2>Pagos</h2><p class="muted">Solo lo ves tú. La cuota mensual se genera sola; cada cliente solo ve su aviso si lo activas.${archivedCount?` ${archivedCount} archivado${archivedCount===1?'':'s'} fuera de esta lista.`:''}</p>
+     ${fee.server?'':'<div class="card queuewarn">La cuota se guarda solo en este móvil por ahora. El aviso todavía no llega al cliente hasta activar la actualización del servidor.</div>'}
      ${server?'':'<div class="card queuewarn">Por ahora, Pagos se guarda solo en este móvil.</div>'}
      <div class="paymonth"><button class="ghost" id="pmprev">‹ Anterior</button><b>${esc(monthName)}</b><button class="ghost" id="pmnext">Siguiente ›</button></div>
      ${secHead('Resumen del mes','Esperado, pagado y lo que falta.')}
-     <div class="card paysummary"><div class="paytiles"><div><small>Esperado</small><b>${eur(exp)}</b></div><div><small>Pagado</small><b>${eur(paid)}</b></div><div><small>Falta</small><b>${eur(Math.max(0,exp-paid))}</b></div></div><div class="paybar" role="progressbar" aria-valuenow="${pctPaid}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pctPaid}%"></i></div><p class="muted">${pctPaid}% cobrado · ${nPaid} pagado${nPaid===1?'':'s'} · ${nPart} parcial${nPart===1?'':'es'} · ${nDue} por pagar</p></div>
-     ${secHead('Por cliente','Primero quien falta por pagar. Toca Registrar pago aunque sea parcial.')}
-     <div class="paylist">${payRows.map(({c,r,e,pd,st})=>`<div class="card paycard"><div class="payhead"><b>${esc(displayName(c))}</b><span class="tag pay-${st.toLowerCase().replace(' ','-')}">${st}</span></div>${e?`<div class="payamounts"><span><small>Esperado</small><b>${eur(e)}</b></span><span><small>Pagado</small><b>${eur(pd)}</b></span><span><small>Falta</small><b>${eur(Math.max(0,e-pd))}</b></span></div><p class="muted paymeta">${r.due_date?'Vence '+fd(r.due_date+'T12:00:00'):''}${r.paid_at?' · Último pago '+fd(r.paid_at+'T12:00:00'):''}${r.method?' · '+esc(r.method):''}${r.note?'<br>'+esc(r.note):''}</p>`:'<p class="muted">Aún sin importe para este mes.</p>'}<div class="progact"><button data-pay="${c.id}">Registrar pago</button><button class="ghost" data-payedit="${c.id}">Importe / vencimiento</button></div></div>`).join('')||'<div class="card empty"><b>Aún no tienes clientes</b>Cuando tengas clientes aparecerán aquí.</div>'}</div>`);
+     <div class="card paysummary"><div class="paytiles"><div><small>Esperado</small><b>${eur(exp)}</b></div><div><small>Pagado</small><b>${eur(paid)}</b></div><div><small>Falta</small><b>${eur(Math.max(0,exp-paid))}</b></div></div><div class="paybar" role="progressbar" aria-valuenow="${pctPaid}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pctPaid}%"></i></div><p class="muted">${pctPaid}% cobrado · ${nPaid} pagado${nPaid===1?'':'s'} · ${nPart} parcial${nPart===1?'':'es'} · ${nDue} por pagar${nReported?` · ${nReported} por confirmar`:''}</p></div>
+     ${secHead('Por cliente','Primero quien dice que ha pagado o falta por pagar.')}
+     <div class="paylist">${payRows.map(x=>{const{c,r,e,pd,st}=x;return `<div class="card paycard"><div class="payhead"><b>${esc(displayName(c))}</b><span class="tag ${x.reported?'pay-por-confirmar':'pay-'+st.toLowerCase().replace(' ','-')}">${x.reported?'Por confirmar':st}</span></div>${x.reported?`<p class="feereported">✓ Dice que ha pagado · pendiente de confirmar${r.client_reported_at?' · '+fd(r.client_reported_at):''}</p>`:''}${e?`<div class="payamounts"><span><small>Esperado</small><b>${eur(e)}</b></span><span><small>Pagado</small><b>${eur(pd)}</b></span><span><small>Falta</small><b>${eur(Math.max(0,e-pd))}</b></span></div><p class="muted paymeta">${r.due_date?'Vence '+fd(r.due_date+'T12:00:00'):''}${r.paid_at?' · Último pago '+fd(r.paid_at+'T12:00:00'):''}${r.method?' · '+esc(r.method):''}${r.note?'<br>'+esc(r.note):''}</p>`:'<p class="muted">Aún sin importe para este mes.</p>'}${x.sum&&feeMonthFirst(x.sum.oldest.month)!==first?`<p class="muted paymeta">Cuota más antigua pendiente: ${esc(feeMonthName(x.sum.oldest.month).toLowerCase())} · ${eur(feePendingCents(x.sum.oldest)/100)}${x.sum.count>1?` · ${x.sum.count} cuotas en total`:''}</p>`:''}${feeLine(x)}<div class="progact"><button data-pay="${c.id}">${x.reported?'Confirmar pago':'Registrar pago'}</button><button class="ghost" data-payedit="${c.id}">Importe / vencimiento</button></div></div>`}).join('')||'<div class="card empty"><b>Aún no tienes clientes</b>Cuando tengas clientes aparecerán aquí.</div>'}</div>`);
     const shift=n=>{const d=new Date(first+'T12:00:00');d.setMonth(d.getMonth()+n);location.hash='#/pagos/'+d.toLocaleDateString('sv-SE').slice(0,7)};
     document.getElementById('pmprev').onclick=()=>shift(-1);document.getElementById('pmnext').onclick=()=>shift(1);
-    const saveRow=async row=>{if(server){const ex=byId[row.client_id];if(ex?.id)await ok(sb.from('trainer_payments').update(row).eq('id',ex.id));else await ok(sb.from('trainer_payments').insert({trainer_id:me.id,month:first,...row}))}else{let all=[];try{all=JSON.parse(localStorage.getItem('vm_payments_'+me.id)||'[]')}catch(e){}all=all.filter(r=>!(r.client_id===row.client_id&&r.month===first));all.push({month:first,...row});localStorage.setItem('vm_payments_'+me.id,JSON.stringify(all))}};
+    const saveRow=async row=>{
+      const clean={...row};
+      if(!fee.server){delete clean.fee_config_id;delete clean.client_reported_at;}
+      if(server){
+        const ex=byId[row.client_id];
+        if(ex?.id)await ok(sb.from('trainer_payments').update(clean).eq('id',ex.id));
+        else await ok(sb.from('trainer_payments').insert({trainer_id:me.id,month:first,...clean}));
+      }else{
+        let all=feeLocalPayments();
+        const ex=all.find(r=>r.client_id===row.client_id&&feeMonthFirst(r.month)===first);
+        all=all.filter(r=>!(r.client_id===row.client_id&&feeMonthFirst(r.month)===first));
+        all.push({...(ex||{}),month:first,...row});
+        writeFeeLocalPayments(all);
+      }
+    };
     $app.onclick=e=>{
-      const b=e.target.closest('[data-pay],[data-payedit]');if(!b)return;const cid=b.dataset.pay||b.dataset.payedit,c=cl.find(x=>x.id===cid),r=byId[cid]||{};
-      if(b.dataset.pay){const m=modal(`<form id="payf"><h3>Registrar pago</h3><p class="muted">${esc(displayName(c))} · ${esc(monthName)}</p><label class="flab">Importe pagado (€)<input name="amt" type="number" step="0.01" min="0.01" required value="${r.expected_cents&&r.expected_cents>(r.paid_cents||0)?(r.expected_cents-(r.paid_cents||0))/100:''}" placeholder="${r.expected_cents&&r.expected_cents<=(r.paid_cents||0)?'Ya está pagado; escribe solo si es un extra':'Importe'}"></label><label class="flab">Fecha<input name="date" type="date" required value="${today()}"></label><label class="flab">Método<select name="method">${['Bizum','Transferencia','Efectivo','Tarjeta','Otro'].map(x=>`<option ${r.method===x?'selected':''}>${x}</option>`).join('')}</select></label><label class="flab">Nota (opcional)<input name="note" maxlength="120" value="${esc(r.note||'')}"></label><button>Guardar pago</button></form>`);
-        m.querySelector('#payf').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await saveRow({client_id:cid,expected_cents:r.expected_cents||Math.round(+f.get('amt')*100),paid_cents:(r.paid_cents||0)+Math.round(+f.get('amt')*100),due_date:r.due_date||null,paid_at:f.get('date'),method:f.get('method'),note:f.get('note').trim()||null});m.remove();toast('Pago registrado');route()}catch(er){console.error(er);unlockForm(ev.target);toast('No se ha podido guardar el pago.')}};return}
-      const m=modal(`<form id="payf"><h3>Importe del mes</h3><p class="muted">${esc(displayName(c))} · ${esc(monthName)}</p><label class="flab">Importe esperado (€)<input name="exp" type="number" step="0.01" min="0" required value="${r.expected_cents?r.expected_cents/100:(()=>{try{const srv=prevRows.find(x=>x.client_id===cid&&x.expected_cents);if(srv)return srv.expected_cents/100;const all=JSON.parse(localStorage.getItem('vm_payments_'+me.id)||'[]').filter(x=>x.client_id===cid&&x.expected_cents).sort((a,b)=>a.month<b.month?1:-1);return all[0]?all[0].expected_cents/100:''}catch(e){return ''}})()}"></label><label class="flab">Fecha límite<input name="due" type="date" value="${r.due_date||first}"></label><label class="flab">Ya pagado (€)<input name="paid" type="number" step="0.01" min="0" value="${(r.paid_cents||0)/100}"></label><label class="flab">Nota (opcional)<input name="note" maxlength="120" value="${esc(r.note||'')}"></label><button>Guardar</button></form>`);
-      m.querySelector('#payf').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await saveRow({client_id:cid,expected_cents:Math.round(+f.get('exp')*100),paid_cents:Math.round((+f.get('paid')||0)*100),due_date:f.get('due')||null,paid_at:r.paid_at||null,method:r.method||null,note:f.get('note').trim()||null});m.remove();toast('Guardado');route()}catch(er){console.error(er);unlockForm(ev.target);toast('No se ha podido guardar.')}};
+      const feeBtn=e.target.closest('[data-feeconfig]');
+      if(feeBtn){const c=cl.find(x=>x.id===feeBtn.dataset.feeconfig);if(c)feeConfigModal(fee,c,org,()=>route());return;}
+      const b=e.target.closest('[data-pay],[data-payedit]');if(!b)return;
+      const cid=b.dataset.pay||b.dataset.payedit,c=cl.find(x=>x.id===cid),x=payRows.find(v=>v.c.id===cid),r=x?.r||{},cfg=x?.cfg||null;
+      if(b.dataset.pay){
+        const rest=r.expected_cents&&r.expected_cents>(r.paid_cents||0)?(r.expected_cents-(r.paid_cents||0))/100:'';
+        const m=modal(`<form id="payf"><h3>${r.client_reported_at?'Confirmar pago':'Registrar pago'}</h3><p class="muted">${esc(displayName(c))} · ${esc(monthName)}${r.client_reported_at?' · Dice que ha pagado, pendiente de tu confirmación.':''}</p><label class="flab">Importe pagado (€)<input name="amt" type="number" step="0.01" min="0.01" required value="${rest}" placeholder="${r.expected_cents&&r.expected_cents<=(r.paid_cents||0)?'Ya está pagado; escribe solo si es un extra':'Importe'}"></label><label class="flab">Fecha<input name="date" type="date" required value="${today()}"></label><label class="flab">Método<select name="method">${['Bizum','Transferencia','Efectivo','Tarjeta','Otro'].map(v=>`<option ${r.method===v?'selected':''}>${v}</option>`).join('')}</select></label><label class="flab">Nota privada (opcional)<input name="note" maxlength="120" value="${esc(r.note||'')}"></label><button>Guardar pago</button></form>`);
+        m.querySelector('#payf').onsubmit=async ev=>{
+          ev.preventDefault();const f=new FormData(ev.target),amt=Math.round(+f.get('amt')*100);
+          try{
+            await saveRow({client_id:cid,expected_cents:r.expected_cents||amt,paid_cents:(r.paid_cents||0)+amt,due_date:r.due_date||null,paid_at:f.get('date'),method:f.get('method'),note:f.get('note').trim()||null,fee_config_id:r.fee_config_id||null,client_reported_at:null});
+            m.remove();
+            const left=Math.max(0,(r.expected_cents||amt)-((r.paid_cents||0)+amt));
+            toast(left?`Pago parcial registrado; quedan ${eur(left)}`:'Pago confirmado');
+            route();
+          }catch(er){console.error(er);unlockForm(ev.target);toast('No se ha podido guardar el pago.')}
+        };
+        return;
+      }
+      const m=modal(`<form id="payf"><h3>Importe del mes</h3><p class="muted">${esc(displayName(c))} · ${esc(monthName)}. Si lo cambias a mano, este mes ya no lo pisa la cuota mensual.</p><label class="flab">Importe esperado (€)<input name="exp" type="number" step="0.01" min="0" required value="${r.expected_cents?r.expected_cents/100:(cfg?cfg.amount_cents/100:'')}"></label><label class="flab">Fecha límite<input name="due" type="date" value="${r.due_date||first}"></label><label class="flab">Ya pagado (€)<input name="paid" type="number" step="0.01" min="0" value="${(r.paid_cents||0)/100}"></label><label class="flab">Nota privada (opcional)<input name="note" maxlength="120" value="${esc(r.note||'')}"></label><button>Guardar</button></form>`);
+      m.querySelector('#payf').onsubmit=async ev=>{
+        ev.preventDefault();const f=new FormData(ev.target);
+        const expected=Math.round(+f.get('exp')*100),paidCents=Math.round((+f.get('paid')||0)*100);
+        try{
+          await saveRow({client_id:cid,expected_cents:expected,paid_cents:paidCents,due_date:f.get('due')||null,paid_at:r.paid_at||null,method:r.method||null,note:f.get('note').trim()||null,fee_config_id:null,client_reported_at:(paidCents!==(r.paid_cents||0)||paidCents>=expected)?null:(r.client_reported_at||null)});
+          m.remove();toast('Guardado');route();
+        }catch(er){console.error(er);unlockForm(ev.target);toast('No se ha podido guardar.')}
+      };
     };
   },
   async seg(h) {
@@ -2126,20 +3303,20 @@ const T = {
          una pantalla accionable; el detalle por cliente sigue en #/seg/<id>. */
       const wkMon = monday(today()), wkEnd = dAdd(wkMon, 6), prevMon = dAdd(wkMon, -7), prevEnd = dAdd(wkMon, -1), nextMon = dAdd(wkMon, 7);
       const safe = async (p, d) => { try { return await p; } catch (e) { console.error(e); return d; } };
-      const [cl, ses, wsAll, logs, cks] = await Promise.all([
+      const [clAll, ses, wsAll, logs, cks, org] = await Promise.all([
         ok(sb.from('profiles').select('id,nombre,apellidos,client_color,client_emoji,contact_phone').eq('trainer_id', me.id).order('nombre')),
         allRows(() => sb.from('workout_sessions').select('id,client_id,workout_day_id,completed_at,rpe,observations,workout_days(day_name,title)').eq('completed', true).order('completed_at', { ascending: false })),
         ok(sb.from('workout_weeks').select('id,client_id,week_number,week_start,workout_days(id,day_name,title,day_order)')),
         allRows(() => sb.from('set_logs').select('weight,reps,variant,workout_exercises(exercise_id,exercises(name)),workout_sessions!inner(client_id,completed,started_at)').eq('workout_sessions.completed', true)),
-        fetchAllCheckins()]);
+        fetchAllCheckins(), loadClientOrg()]);
+      const cl = orgActiveClients(clAll, org);
       const manualPhones = {};
       const tcp = await safe(ok(sb.from('trainer_client_profiles').select('client_id,phone_manual').eq('trainer_id', me.id)), null);
       if (tcp) tcp.forEach(r => { if (r.phone_manual) manualPhones[r.client_id] = r.phone_manual; });
       else cl.forEach(c => { const f = readClientFileLocal(c.id); if (f.phone_manual) manualPhones[c.id] = f.phone_manual; });
       const phoneOf = c => phoneIntl(c.contact_phone || manualPhones[c.id] || '');
       const waBtn = c => phoneOf(c) ? `<a class="btn sm hoywa" target="_blank" rel="noopener" href="https://wa.me/${phoneOf(c)}" aria-label="WhatsApp a ${esc(displayName(c))}">${WA_IC}WhatsApp</a>` : '';
-      let payRows = await safe(allRows(() => sb.from('trainer_payments').select('*').eq('trainer_id', me.id).eq('month', today().slice(0, 7) + '-01')), null);
-      if (!payRows) { try { payRows = JSON.parse(localStorage.getItem('vm_payments_' + me.id) || '[]').filter(r => r.month === today().slice(0, 7) + '-01'); } catch (e) { payRows = []; } }
+      const { fee, payRows } = await loadFeeState(clAll, org);
       /* Comentarios sin responder: session_comments si existe; si no (o además,
          para comentarios antiguos), marcadores VM-CMT frente a VM-REPLY. */
       const sesById = Object.fromEntries(ses.map(x => [x.id, x]));
@@ -2198,9 +3375,11 @@ const T = {
         if (ck && ck.discomfort && ck.discomfort !== 'Sin molestias') molestiaRows.push({ c, txt: ck.discomfort + (ck.note ? ' · ' + ck.note : ''), sub: 'Check-in de esta semana', href: '#/seg/' + c.id, act: 'Ver cliente' });
         my.filter(x => dOf(x.completed_at) >= wkMon && MOLESTIA_RE.test(v74StripComments(x.observations)))
           .forEach(x => molestiaRows.push({ c, txt: v74StripComments(x.observations), sub: 'Sesión del ' + fd(x.completed_at), href: '#/ver/' + x.id, act: 'Ver sesión' }));
-        const pr = payRows.find(r => r.client_id === c.id);
-        if (pr && payStatus((+pr.expected_cents || 0) / 100, (+pr.paid_cents || 0) / 100, pr.due_date, today()) === 'Vencido')
-          pagoRows.push({ c, falta: Math.max(0, ((+pr.expected_cents || 0) - (+pr.paid_cents || 0)) / 100), due: pr.due_date });
+        const feeSum = feePendingSummary(feeConfigOf(fee, c.id), payRows.filter(r => r.client_id === c.id), today(), false);
+        if (feeSum) pagoRows.push({
+          c, falta: feePendingCents(feeSum.oldest) / 100, due: feeSum.oldest.due_date,
+          month: feeMonthFirst(feeSum.oldest.month), reported: feeSum.reported, count: feeSum.count
+        });
         if (!wk) semanaRows.push({ c, kind: 'actual' });
         else if (!cws.some(w => String(w.week_start).slice(0, 10) === nextMon)) semanaRows.push({ c, kind: 'siguiente', wk });
         return { c, wk, cp, vol, prs, ck, molestias };
@@ -2221,7 +3400,7 @@ const T = {
       const attn = r => (r.molestias.length ? 0 : r.cp.missed ? 1 : !r.wk ? 2 : !r.ck ? 3 : 4);
       rows.sort((a, b) => attn(a) - attn(b));
       html(`<h2>Hoy</h2><p class="muted hoydate">${esc(dn(today()).replace(/^./, ch => ch.toUpperCase()))} ${fd(today() + 'T12:00:00')} · Lo que necesita tu toque, en un vistazo.</p>
-       ${pendingTotal === 0 ? `<div class="card hoyempty"><b>✅ Todo hecho por hoy</b><p class="muted">Sin sesiones pendientes, comentarios, molestias, pagos vencidos ni semanas por programar. Buen trabajo.</p></div>` : ''}
+       ${pendingTotal === 0 ? `<div class="card hoyempty"><b>✅ Todo hecho por hoy</b><p class="muted">Sin sesiones pendientes, comentarios, molestias, pagos por confirmar o vencidos ni semanas por programar. Buen trabajo.</p></div>` : ''}
        ${secHead('Entrena hoy', hoyRows.length ? `${hoyRows.length - hoyPend} hecha${hoyRows.length - hoyPend === 1 ? '' : 's'} · ${hoyPend} pendiente${hoyPend === 1 ? '' : 's'}` : 'Nadie tiene sesión programada para hoy.')}
        ${hoyRows.length ? `<div class="hoylist">${hoyRows.map(r => hoyRow(r.c,
           r.doneSes ? { t: '✓ Hecha', cls: 'ok' } : { t: 'Pendiente', cls: 'pend' },
@@ -2236,9 +3415,11 @@ const T = {
        ${section('Sesiones perdidas', 'Programadas esta semana y no hechas.', perdidaRows.map(r => hoyRow(r.c, { t: r.days.length + (r.days.length === 1 ? ' perdida' : ' perdidas'), cls: 'bad' },
           r.days.map(d => `${d.day_name} · ${cleanTitle(d)}`).join('  ·  '), '',
           `<a class="btn sm ghost" href="#/w/${r.wk.id}">Ver semana</a>${waBtn(r.c)}`)))}
-       ${section('Pagos vencidos', 'Mes actual, según tu apartado Pagos.', pagoRows.map(r => hoyRow(r.c, { t: 'Vencido', cls: 'bad' },
-          `Faltan ${eurFmt(r.falta)}${r.due ? ' · vencía el ' + fd(r.due + 'T12:00:00') : ''}`, '',
-          `<a class="btn sm" href="#/pagos">Ver pago</a>${waBtn(r.c)}`)))}
+       ${section('Pagos', 'Cuotas vencidas, que vencen hoy o pendientes de confirmar.', pagoRows.map(r => hoyRow(r.c,
+          r.reported ? { t: 'Por confirmar', cls: 'pend' } : r.due < today() ? { t: 'Vencido', cls: 'bad' } : { t: 'Vence hoy', cls: 'pend' },
+          r.reported ? `Dice que ha pagado · pendiente de confirmar (${eurFmt(r.falta)})`
+            : `Faltan ${eurFmt(r.falta)}${r.count > 1 ? ` · ${r.count} cuotas` : ''}${r.due ? (r.due < today() ? ' · vencía el ' : ' · vence el ') + fd(r.due + 'T12:00:00') : ''}`, '',
+          `<a class="btn sm" href="#/pagos/${r.month.slice(0,7)}">${r.reported ? 'Confirmar' : 'Ver pago'}</a>${waBtn(r.c)}`)))}
        ${section('Semanas que faltan', 'Para que nadie se quede sin entreno.', semanaRows.map(r => hoyRow(r.c,
           r.kind === 'actual' ? { t: 'Sin semana actual', cls: 'bad' } : { t: 'Sin semana que viene', cls: 'pend' },
           r.kind === 'actual' ? 'No tiene semana programada esta semana.' : 'La semana actual está; falta la del lunes que viene.', '',
@@ -2346,8 +3527,11 @@ const T = {
     bindActs();
   },
   async bases() {
-    const L = await ok(sb.from('session_templates').select('id,name,template_exercises(id)').order('name'));
+    const [L, weekState] = await Promise.all([
+      ok(sb.from('session_templates').select('id,name,template_exercises(id)').order('name')),
+      loadWeekTemplates()]);
     const byId = Object.fromEntries(L.map(t => [t.id, t]));
+    const weekById = Object.fromEntries(weekState.templates.map(t => [String(t.id), t]));
     const favs = baseFavIds().map(id => byId[id]).filter(Boolean);
     const recents = baseRecentIds().map(id => byId[id]).filter(Boolean).slice(0, 5);
     const baseSub = t => `${tplCfg(t) ? `Circuito ${tplCfg(t).kind === 'movilidad' ? 'movilidad' : 'HIIT'} · ${tplCfg(t).rounds} rondas · ` : isHiitTitle(t.name) ? 'Circuito HIIT · ' : ''}${t.template_exercises.length} ejercicio${t.template_exercises.length === 1 ? '' : 's'}`;
@@ -2355,16 +3539,54 @@ const T = {
     const card = t => `<div class="card basecard2"><div class="basecard2-head"><a class="basecard2-link" href="#/base/${t.id}"><b>${esc(tplTitle(t))}</b><small>${esc(baseSub(t))}</small></a>${favStar(t)}</div>
      <div class="baseacts"><button type="button" class="sm" data-usebase="${t.id}">Usar en un cliente</button><button type="button" class="sm ghost" data-dupbase="${t.id}">Duplicar</button><a class="btn sm ghost" href="#/base/${t.id}">Ver</a></div></div>`;
     const mini = t => `<div class="card minirow"><a class="minirow-txt basemini" href="#/base/${t.id}"><b>${esc(tplTitle(t))}</b><small>${esc(baseSub(t))}</small></a>${favStar(t)}<button type="button" class="sm" data-usebase="${t.id}">Usar</button></div>`;
-    html(`<div class="row"><h2>Sesiones base</h2><button id="nb">+ Nueva</button></div><p class="muted">Plantillas para crear días rápido. «Usar en un cliente» la copia en su semana sin tocar la base.</p>
-     <div class="libsearch"><input id="baseq" type="search" placeholder="🔎 Buscar sesión base" aria-label="Buscar sesión base"></div>
-     <div id="baseresults" hidden></div>
-     <div id="basehome">
-     ${favs.length ? `${secHead('★ Favoritas', 'Tus bases marcadas con estrella.')}<div class="minilist">${favs.map(mini).join('')}</div>` : ''}
-     ${recents.length ? `${secHead('Recientes', 'Las últimas que has abierto o usado.')}<div class="minilist">${recents.map(mini).join('')}</div>` : ''}
-     ${secHead('Tus sesiones base', 'Toca una para ver o cambiar sus ejercicios.')}
-     ${L.length ? `<div class="baselist">${L.map(card).join('')}</div>` : '<p class="muted">Aún no tienes sesiones base. Crea una con “+ Nueva” o desde un día con “Guardar como sesión base”.</p>'}
-     </div>`);
+    const weekCard = t => { const st = weekTplStats(t);
+      return `<div class="card basecard2 weekbasecard"><div class="basecard2-head"><a class="basecard2-link" href="#/weekbase/${t.id}"><b>${esc(t.name)}</b><small>${st.training} entrenos · ${st.rest} descansos · ${st.exercises} ejercicios</small></a></div>
+      <div class="weekdays" aria-label="Resumen de la semana">${t.days.map(d => `<span class="${d.title || d.exercises.length ? 'on' : ''}" title="${esc(d.day_name)}: ${esc(d.title || 'Descanso')}"><b>${esc(d.day_name.slice(0, 1))}</b><small>${esc(d.title || 'Descanso')}</small></span>`).join('')}</div>
+      <div class="baseacts"><button type="button" class="sm" data-useweekbase="${t.id}">Usar en un cliente</button><button type="button" class="sm ghost" data-dupweekbase="${t.id}">Duplicar</button><a class="btn sm ghost" href="#/weekbase/${t.id}">Ver semana</a></div></div>`; };
+    let tab = 'sesiones';
+    try { tab = localStorage.getItem('vm_bases_tab_' + me.id) === 'semanas' ? 'semanas' : 'sesiones'; } catch (e) {}
+    html(`<div class="row"><h2>Bases</h2><button id="nb">${tab === 'semanas' ? '+ Nueva semana' : '+ Nueva'}</button></div>
+     <div class="segtab basestabs" role="group" aria-label="Tipo de base">
+      <button type="button" class="segtabbtn ${tab === 'sesiones' ? 'on' : ''}" data-basetab="sesiones" aria-pressed="${tab === 'sesiones'}">Sesiones</button>
+      <button type="button" class="segtabbtn ${tab === 'semanas' ? 'on' : ''}" data-basetab="semanas" aria-pressed="${tab === 'semanas'}">Semanas</button>
+     </div>
+     <section id="basessesiones" ${tab === 'semanas' ? 'hidden' : ''}>
+      <p class="muted basesintro">Plantillas de un día para crear sesiones rápido. «Usar en un cliente» la copia en su semana sin tocar la base.</p>
+      <div class="libsearch"><input id="baseq" type="search" placeholder="🔎 Buscar sesión base" aria-label="Buscar sesión base"></div>
+      <div id="baseresults" hidden></div>
+      <div id="basehome">
+       ${favs.length ? `${secHead('★ Favoritas', 'Tus bases marcadas con estrella.')}<div class="minilist">${favs.map(mini).join('')}</div>` : ''}
+       ${recents.length ? `${secHead('Recientes', 'Las últimas que has abierto o usado.')}<div class="minilist">${recents.map(mini).join('')}</div>` : ''}
+       ${secHead('Tus sesiones base', 'Toca una para ver o cambiar sus ejercicios.')}
+       ${L.length ? `<div class="baselist">${L.map(card).join('')}</div>` : '<p class="muted">Aún no tienes sesiones base. Crea una con “+ Nueva” o desde un día con “Guardar como sesión base”.</p>'}
+      </div>
+     </section>
+     <section id="basessemanas" ${tab === 'sesiones' ? 'hidden' : ''}>
+      <p class="muted basesintro">Semanas completas de lunes a domingo. Al usar una en un cliente se crea su semana de golpe, sin pisar una que ya tenga días.</p>
+      ${weekState.server ? '' : '<p class="orgnote">Bases de semana guardadas solo en este móvil hasta activar la actualización del servidor. Se subirán solas cuando esté activa; no se finge sincronización.</p>'}
+      <div class="libsearch"><input id="weekbaseq" type="search" placeholder="🔎 Buscar base de semana" aria-label="Buscar base de semana"></div>
+      <div id="weekbaselist" class="baselist">${weekState.templates.length ? weekState.templates.map(weekCard).join('') : '<div class="card empty"><b>Sin bases de semana todavía</b>Crea la primera con «+ Nueva semana» o guarda una semana ya programada de un cliente.</div>'}</div>
+     </section>`);
+    const paintTab = next => {
+      tab = next;
+      try { localStorage.setItem('vm_bases_tab_' + me.id, tab); } catch (e) {}
+      document.getElementById('basessesiones').hidden = tab !== 'sesiones';
+      document.getElementById('basessemanas').hidden = tab !== 'semanas';
+      document.getElementById('nb').textContent = tab === 'semanas' ? '+ Nueva semana' : '+ Nueva';
+      $app.querySelectorAll('[data-basetab]').forEach(b => {
+        const on = b.dataset.basetab === tab;
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+      });
+    };
     document.getElementById('nb').onclick = async () => {
+      if (tab === 'semanas') {
+        weekTemplateNameModal({ title: 'Nueva base de semana', submit: 'Crear semana base',
+          onSave: async raw => {
+            const t = await createWeekTemplate(weekState, raw, []);
+            toast('Base de semana creada'); location.hash = '#/weekbase/' + t.id;
+          }});
+        return;
+      }
       const nm = prompt('Nombre de la sesión base (ej. Pierna A)'); if (!nm || !nm.trim()) return;
       try { const t = await ok(sb.from('session_templates').insert({ trainer_id: me.id, name: nm.trim() }).select().single()); location.hash = '#/base/' + t.id; } catch (e) { console.error(e); toast('No se ha podido crear (¿nombre repetido?).'); }
     };
@@ -2376,7 +3598,16 @@ const T = {
       home.hidden = true; res.hidden = false;
       res.innerHTML = `${secHead('Resultados', found.length ? `${found.length} base${found.length===1?'':'s'} para «${esc(q.value.trim())}»` : '')}${found.length ? `<div class="baselist">${found.map(card).join('')}</div>` : '<div class="card empty"><b>Sin resultados</b>Prueba con otro nombre, sin acentos también vale.</div>'}`;
     };
+    const wq = document.getElementById('weekbaseq'), wlist = document.getElementById('weekbaselist');
+    wq.oninput = () => {
+      const needle = normTxt(wq.value.trim());
+      const found = weekState.templates.filter(t => !needle || normTxt(t.name).includes(needle));
+      wlist.innerHTML = found.length ? found.map(weekCard).join('')
+        : '<div class="card empty"><b>Sin resultados</b>Prueba con otro nombre, sin acentos también vale.</div>';
+    };
     $app.onclick = async e => {
+      const tabBtn = e.target.closest('[data-basetab]');
+      if (tabBtn) { paintTab(tabBtn.dataset.basetab); return; }
       const fav = e.target.closest('[data-basefav]');
       if (fav) { const on = toggleBaseFav(fav.dataset.basefav);
         if (document.getElementById('baseq')?.value.trim()) { fav.classList.toggle('on', on); fav.textContent = on ? '★' : '☆'; fav.setAttribute('aria-pressed', on); }
@@ -2387,7 +3618,132 @@ const T = {
       const dup = e.target.closest('[data-dupbase]');
       if (dup) { const t = byId[dup.dataset.dupbase]; if (!t || dup.disabled) return; dup.disabled = true; dup.textContent = 'Duplicando…';
         try { const nt = await duplicateBase(t); toast('Base duplicada: ' + tplTitle(nt)); route(); }
-        catch (er) { console.error(er); dup.disabled = false; dup.textContent = 'Duplicar'; toast('No se ha podido duplicar la base.'); } }
+        catch (er) { console.error(er); dup.disabled = false; dup.textContent = 'Duplicar'; toast('No se ha podido duplicar la base.'); }
+        return; }
+      const useWeek = e.target.closest('[data-useweekbase]');
+      if (useWeek) { const t = weekById[String(useWeek.dataset.useweekbase)]; if (t) useWeekTemplateModal(weekState, t); return; }
+      const dupWeek = e.target.closest('[data-dupweekbase]');
+      if (dupWeek) { const t = weekById[String(dupWeek.dataset.dupweekbase)]; if (!t || dupWeek.disabled) return;
+        dupWeek.disabled = true; dupWeek.textContent = 'Duplicando…';
+        try { const nt = await duplicateWeekTemplate(weekState, t); toast('Base de semana duplicada: ' + nt.name); route(); }
+        catch (er) { console.error(er); dupWeek.disabled = false; dupWeek.textContent = 'Duplicar'; toast(er.message || 'No se ha podido duplicar la base de semana.'); } }
+    };
+  },
+  async weekbase(h) {
+    const id = h[1];
+    const [state, lib] = await Promise.all([
+      loadWeekTemplates(),
+      ok(sb.from('exercises').select('id,name,category,muscle_group').order('muscle_group').order('name'))]);
+    const t = state.templates.find(x => String(x.id) === String(id));
+    if (!t) { html('<a class="backlink" href="#/bases">← Bases</a><div class="card empty"><b>Base de semana no encontrada</b>Puede que esté guardada en otro móvil hasta activar la actualización del servidor.</div>'); return; }
+    const stats = weekTplStats(t);
+    const dose = x => x.track_mode === 'time'
+      ? `${x.sets} series × ${fmtTime(x.duration_target)}`
+      : `${x.sets} × ${x.reps_min}–${x.reps_max} · RIR ${x.rir_min}–${x.rir_max}`;
+    const dayCard = d => {
+      const training = !!(d.title || d.exercises.length);
+      const cfg = d.session_type === 'circuit'
+        ? ` · Circuito ${d.circuit_kind === 'movilidad' ? 'movilidad' : 'HIIT'} · ${d.circuit_rounds} rondas` : '';
+      return `<section class="card weekbaseday ${training ? '' : 'rest'}" data-weekday="${esc(d.day_name)}">
+       <div class="weekdayhead"><div><h3>${esc(d.day_name)}</h3><p>${training ? esc(d.title || 'Entreno') + cfg : 'Descanso'}</p></div>
+       <button type="button" class="sm ghost" data-weekedit="${esc(d.day_name)}">Editar día</button></div>
+       ${training ? `<div class="weekexlist">${d.exercises.map((x, i) => `<div class="ex ${cc(x.exercises?.category)}">
+         <div><b>${i + 1}. ${esc(x.exercises?.name || x._name || 'Ejercicio')}</b><br><small>${dose(x)}${x.variant && VARIANTS[x.variant] ? ' · ' + esc(VARIANTS[x.variant]) : ''}${cleanNote(x) ? ' · ' + esc(cleanNote(x)) : ''}</small></div>
+         <div class="acts"><button class="sm ghost" data-weekup="${esc(d.day_name)}" data-id="${x.id}" aria-label="Subir ${esc(x.exercises?.name || x._name || 'ejercicio')}">↑</button><button class="sm ghost" data-weekdn="${esc(d.day_name)}" data-id="${x.id}" aria-label="Bajar ${esc(x.exercises?.name || x._name || 'ejercicio')}">↓</button><button class="sm ghost" data-weeked="${esc(d.day_name)}" data-id="${x.id}">Editar</button><button class="sm ghost" data-weekdel="${esc(d.day_name)}" data-id="${x.id}" aria-label="Quitar ${esc(x.exercises?.name || x._name || 'ejercicio')}">✕</button></div></div>`).join('') || '<p class="muted">Sin ejercicios todavía.</p>'}</div>
+       <div class="progact"><button data-weekadd="${esc(d.day_name)}">+ Ejercicio</button><button type="button" class="ghost" data-weekaddmany="${esc(d.day_name)}">+ Añadir varios</button></div>`
+       : '<p class="muted">Sin entreno. Edita el día si quieres convertirlo en sesión.</p>'}
+      </section>`;
+    };
+    html(`<a class="backlink" href="#/bases">← Bases</a>
+     <div class="row basehead"><h2>${esc(t.name)}</h2></div>
+     <p class="muted">${stats.training} entrenos · ${stats.rest} descansos · ${stats.exercises} ejercicios. Cambiar esta base no toca semanas ya asignadas.</p>
+     ${state.server ? '' : '<p class="orgnote">Guardada solo en este móvil hasta activar la actualización del servidor. Se subirá sola cuando esté activa.</p>'}
+     <div class="baseacts baseacts-top"><button type="button" data-weekuse>Usar en un cliente</button><button type="button" class="ghost" data-weekdup>Duplicar</button></div>
+     <div class="baseacts"><button type="button" class="sm ghost" data-weekren>Renombrar</button><button type="button" class="sm ghost" data-weekdelbase>Eliminar</button></div>
+     <div class="weekbasedays">${t.days.map(dayCard).join('')}</div>`);
+    const dayOf = name => t.days.find(d => d.day_name === name);
+    const exOf = (day, xid) => day.exercises.find(x => String(x.id) === String(xid));
+    $app.onclick = async e => {
+      try {
+        if (e.target.closest('[data-weekuse]')) return useWeekTemplateModal(state, t);
+        if (e.target.closest('[data-weekdup]')) {
+          const nt = await duplicateWeekTemplate(state, t);
+          toast('Base de semana duplicada: ' + nt.name); location.hash = '#/weekbase/' + nt.id; return;
+        }
+        if (e.target.closest('[data-weekren]')) {
+          weekTemplateNameModal({ title: 'Renombrar base de semana', initial: t.name, submit: 'Guardar nombre',
+            onSave: async raw => { await renameWeekTemplate(state, t, raw); toast('Nombre guardado'); route(); }});
+          return;
+        }
+        if (e.target.closest('[data-weekdelbase]')) {
+          if (confirm('¿Eliminar esta base de semana? Las semanas ya asignadas a clientes no se borran.')) {
+            await deleteWeekTemplate(state, t); toast('Base de semana eliminada'); location.hash = '#/bases';
+          }
+          return;
+        }
+        const editDay = e.target.closest('[data-weekedit]');
+        if (editDay) {
+          const d = dayOf(editDay.dataset.weekedit), training = !!(d.title || d.exercises.length);
+          const m = modal(`<form id="weekdayf"><h3>${esc(d.day_name)}</h3>
+           <label class="flab">Día<select name="kind"><option value="rest" ${training ? '' : 'selected'}>Descanso</option><option value="training" ${training ? 'selected' : ''}>Entreno</option></select></label>
+           <label class="flab">Título del entreno<input name="title" maxlength="80" value="${esc(d.title || '')}" placeholder="Ej. Tren superior A"></label>
+           <label class="flab">Tipo de sesión<select name="stype"><option value="gym">Gimnasio (series, peso y reps)</option><option value="circuit" ${d.session_type === 'circuit' ? 'selected' : ''}>Circuito guiado HIIT / movilidad</option></select></label>
+           <div class="g" id="weekcircuitfields"><label class="flab">Si es circuito: HIIT o movilidad<select name="ckind"><option value="hiit" ${d.circuit_kind !== 'movilidad' ? 'selected' : ''}>HIIT</option><option value="movilidad" ${d.circuit_kind === 'movilidad' ? 'selected' : ''}>Movilidad / estiramientos</option></select></label>
+           <label class="flab">Rondas<input name="rounds" type="number" inputmode="numeric" min="1" max="12" value="${d.circuit_rounds || 3}"></label>
+           <label class="flab">Descanso entre rondas (s)<input name="roundRest" type="number" inputmode="numeric" min="0" max="600" value="${d.circuit_round_rest ?? 60}"></label></div>
+           <p class="muted">Si lo dejas en descanso, se quitarán también sus ejercicios de esta base.</p>
+           <button>Guardar día</button><p class="err" id="weekdaye" role="alert"></p></form>`);
+          const wf = m.querySelector('#weekdayf'), syncWeekDayFields = () => {
+            const show = wf.kind.value === 'training' && wf.stype.value === 'circuit';
+            wf.querySelector('#weekcircuitfields').hidden = !show;
+          };
+          wf.kind.onchange = syncWeekDayFields; wf.stype.onchange = syncWeekDayFields; syncWeekDayFields();
+          wf.onsubmit = async ev => {
+            ev.preventDefault(); const f = new FormData(ev.target);
+            try {
+              if (f.get('kind') === 'rest') {
+                for (const x of [...d.exercises]) await deleteWeekTemplateExercise(state, t, d, x);
+                await updateWeekTemplateDay(state, t, d, { title: '', session_type: 'gym', circuit_kind: null, circuit_rounds: null, circuit_round_rest: null });
+              } else {
+                const title = String(f.get('title') || '').trim();
+                if (!title) { unlockForm(ev.target); m.querySelector('#weekdaye').textContent = 'Escribe un título para el entreno.'; return; }
+                const circuit = f.get('stype') === 'circuit';
+                await updateWeekTemplateDay(state, t, d, { title,
+                  session_type: circuit ? 'circuit' : 'gym',
+                  circuit_kind: circuit ? f.get('ckind') : null,
+                  circuit_rounds: circuit ? Math.min(12, Math.max(1, +f.get('rounds') || 1)) : null,
+                  circuit_round_rest: circuit ? Math.min(600, Math.max(0, +f.get('roundRest') || 0)) : null });
+              }
+              m.remove(); toast('Día guardado'); route();
+            } catch (er) { console.error(er); unlockForm(ev.target); m.querySelector('#weekdaye').textContent = 'No se ha podido guardar el día.'; }
+          };
+          return;
+        }
+        const add = e.target.closest('[data-weekadd]');
+        if (add) { const d = dayOf(add.dataset.weekadd);
+          return exModal(lib, null, r => addWeekTemplateExercise(state, t, d, r, lib)); }
+        const addMany = e.target.closest('[data-weekaddmany]');
+        if (addMany) { const d = dayOf(addMany.dataset.weekaddmany);
+          manyModal(lib, d.exercises.map(x => x.exercise_id), `${d.day_name} · ${d.title || t.name}`, async (ids, dose) => {
+            for (const eid of ids) await addWeekTemplateExercise(state, t, d, {
+              exercise_id: eid, sets: dose.sets, track_mode: 'reps', reps_min: dose.r1, reps_max: dose.r2,
+              rir_min: dose.i1, rir_max: dose.i2, trainer_notes: ' [[VM-REST:90]]', variant: null }, lib);
+          });
+          return; }
+        const ed = e.target.closest('[data-weeked]');
+        if (ed) { const d = dayOf(ed.dataset.weeked), x = exOf(d, ed.dataset.id);
+          return exModal(lib, x, r => updateWeekTemplateExercise(state, t, d, x, r, lib)); }
+        const del = e.target.closest('[data-weekdel]');
+        if (del) { const d = dayOf(del.dataset.weekdel), x = exOf(d, del.dataset.id);
+          if (x && confirm('¿Quitar este ejercicio de la base de semana?')) {
+            await deleteWeekTemplateExercise(state, t, d, x); toast('Ejercicio quitado'); route();
+          }
+          return; }
+        const up = e.target.closest('[data-weekup]'), dn = e.target.closest('[data-weekdn]');
+        if (up || dn) { const btn = up || dn, d = dayOf(btn.dataset.weekup || btn.dataset.weekdn), x = exOf(d, btn.dataset.id);
+          if (x && await moveWeekTemplateExercise(state, t, d, x, up ? -1 : 1)) route();
+          return; }
+      } catch (er) { console.error(er); toast(er.message || 'No se ha podido completar la acción.'); }
     };
   },
   async base(h) {
@@ -2701,6 +4057,7 @@ const C = {
     const hr = +new Date().toLocaleString('es-ES', { timeZone: tz, hour: 'numeric', hour12: false }), sal = hr < 13 ? 'Buenos días' : hr < 21 ? 'Buenas tardes' : 'Buenas noches';
     if (!me.trainer_id) { html(`<div class="hero"><small>${sal}</small><h2>${esc(me.nombre)}</h2><p>Aún no tienes entrenador asignado. Abre el enlace de invitación que te ha enviado Víctor o pégalo aquí.</p><form id="invf"><label class="flab">Enlace o código de invitación<input name="code" required placeholder="Pega aquí tu enlace"></label><button>Vincular mi cuenta</button><p class="err" id="inve"></p></form></div>`);
       document.getElementById('invf').onsubmit=async ev=>{ev.preventDefault();const code=inviteCode(new FormData(ev.target).get('code'));const r=await sb.rpc('accept_invitation',{p_code:code});if(r.error){document.getElementById('inve').textContent='Esa invitación no es válida o ha caducado. Pide un enlace nuevo a Víctor.';return}me=null;boot()}; return; }
+    const feeNoticePromise = loadMyFeeNotice();
     let ws,ses,vol,rc,cks,offline=false; try{ [ws, ses, vol, rc, cks] = await Promise.all([
       ok(sb.from('workout_weeks').select('*,workout_days(id,day_name,title,day_order,workout_exercises(exercise_order,sets,reps_min,reps_max,track_mode,duration_target,variant,trainer_notes,exercises(name)))').eq('client_id', me.id)),
       allRows(() => sb.from('workout_sessions').select('id,workout_day_id,completed_at,rpe').eq('client_id', me.id).eq('completed', true).order('completed_at', { ascending: false })),
@@ -2730,11 +4087,12 @@ const C = {
     const pend = (st.days || []).filter(d => !st.doneSet.has(d.id)).sort((x, y) => { const p = wdIdx(x.day_name), q = wdIdx(y.day_name); return (p < 0 ? 9 : p) - (q < 0 ? 9 : q); });
     const rng = arr => arr.length ? (Math.min(...arr) === Math.max(...arr) ? `${Math.min(...arr)}` : `${Math.min(...arr)}–${Math.max(...arr)}`) : '';
     const ps = pend.map(d => `<div class="psrow"><a class="ps" href="#/sesion/${d.id}"><span class="pd">${esc((d.day_name || '').slice(0, 3))}</span><div><b>${esc(cleanTitle(d))}</b><small>${esc(sessionMeta(d).txt)}</small></div></a><button type="button" class="psmv" data-moveday="${d.id}" aria-label="Mover «${esc(cleanTitle(d))}» a otro día">⇄<small>Mover</small></button></div>`).join('');
-    const qn = readQueue().length;
+    const qn = readQueue().length, feeNotice = offline ? null : await feeNoticePromise;
     html(`${offline?'<div class="card queuewarn">Sin conexión: estás viendo tu última semana guardada en el móvil.</div>':''}${qn ? `<div class="card queuewarn">Tienes ${qn} sesión${qn === 1 ? '' : 'es'} guardada${qn === 1 ? '' : 's'} en el móvil pendiente${qn === 1 ? '' : 'es'} de enviar. Se sincronizará sola al recuperar conexión.</div>` : ''}<div class="homefacil"><div class="greet"><div><p class="gsal">${sal},</p><h2>${esc(first)}</h2></div>${st.w ? `<span class="gwk">Semana ${st.w.week_number}</span>` : ''}</div>${secHead('Tu semana','Toca un día para ver su sesión o su descanso.')}
      ${st.w ? `${bar}<div class="car" id="car">${items.map(x => x.html).join('')}</div><div class="dots" id="dots">${items.map((_, k) => `<i class="${k === 0 ? 'on' : ''}"></i>`).join('')}</div>${wk3}` : '<div class="card">Tu entrenador aún no ha programado tu semana.</div>'}</div>
+     ${feeNoticeHtml(feeNotice)}
      ${reminderCardHtml(ses[0]?.completed_at)}
-     ${st.w ? `${secHead('Tus próximas sesiones','Lo que te queda por hacer esta semana.')}<div class="row"><h3>Sesiones pendientes</h3><a href="#/hist">Ver historial ›</a></div>${ps || '<p class="muted">No tienes sesiones pendientes esta semana. ¡Buen trabajo!</p>'}` : ''}
+     ${st.w ? `${secHead('Tus próximas sesiones','Lo que te queda por hacer esta semana.')}<div class="row pendhead"><h3>Sesiones pendientes</h3><a href="#/hist">Ver historial ›</a></div>${ps || '<p class="muted">No tienes sesiones pendientes esta semana. ¡Buen trabajo!</p>'}` : ''}
      ${secHead('Tu volumen','El trabajo total de la semana, de un vistazo.')}${volumeCard(vol, st.w, ws)}`);
     const car = document.getElementById('car'), dots = document.getElementById('dots');
     if (car) {
@@ -2748,7 +4106,7 @@ const C = {
       const mark = () => { let b = 0, bd = 1e9; const mid = carMid(); cs.forEach((c, k) => { const r = c.getBoundingClientRect(), dd = Math.abs(r.left + r.width / 2 - mid); if (dd < bd) { bd = dd; b = k; } }); [...dots.children].forEach((o, k) => o.classList.toggle('on', k === b)); bt.forEach(x => x.classList.toggle('sel', items[b] && +x.dataset.wd === items[b].wd)); };
       car.addEventListener('scroll', mark, { passive: true }); mark();
     }
-    bindReminder(); onboardingIfNew(ses.length);
+    bindFeeNotice(feeNotice); bindReminder(); onboardingIfNew(ses.length);
     $app.onclick = async e => {
       const mv = e.target.closest('[data-moveday]');
       if (mv) { const d0 = (st.days || []).find(x => x.id === mv.dataset.moveday); if (d0) moveDayModal({ day: d0, days: st.days, doneSet: st.doneSet, weekStart: st.w?.week_start, onDone: () => route() }); return; }

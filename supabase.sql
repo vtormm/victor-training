@@ -795,3 +795,706 @@ begin
       and (x->>'set_number')::int=l.set_number);
   return sid;
 end $$;
+
+-- ============ v116 · CARPETAS, PRIORIDAD, ARCHIVADOS Y BORRADO DE CLIENTE (PENDIENTE) ============
+-- Mismo bloque que ~/workspace/apps-victor/migracion-v116-clientes.sql.
+-- Sin ejecutar, la app guarda organización en el móvil y el borrado total avisa de que falta activar el servidor.
+create extension if not exists pgcrypto;
+
+-- Carpetas creadas por cada entrenador.
+create table if not exists public.trainer_client_folders(
+  id uuid primary key default gen_random_uuid(),
+  trainer_id uuid not null references public.profiles(id) on delete cascade,
+  name text not null check (length(trim(name)) between 1 and 40),
+  sort_order int not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists trainer_client_folders_trainer_name_idx
+  on public.trainer_client_folders(trainer_id, lower(trim(name)));
+create index if not exists trainer_client_folders_trainer_order_idx
+  on public.trainer_client_folders(trainer_id, sort_order, name);
+alter table public.trainer_client_folders enable row level security;
+drop policy if exists tcf_tr on public.trainer_client_folders;
+create policy tcf_tr on public.trainer_client_folders for all to authenticated
+  using (trainer_id = auth.uid() and public.is_trainer())
+  with check (trainer_id = auth.uid() and public.is_trainer());
+revoke all on public.trainer_client_folders from anon;
+grant select, insert, update, delete on public.trainer_client_folders to authenticated;
+
+-- Ficha privada del entrenador: se crea si faltara y se le añade organización.
+create table if not exists public.trainer_client_profiles(
+  id uuid primary key default gen_random_uuid(),
+  trainer_id uuid not null references public.profiles(id) on delete cascade,
+  client_id uuid not null references public.profiles(id) on delete cascade,
+  phone_manual text check (phone_manual is null or phone_manual ~ '^[0-9+ ]{9,20}$'),
+  goal text check (goal is null or length(goal) <= 160),
+  start_date date,
+  days_per_week int check (days_per_week is null or days_per_week between 1 and 7),
+  training_place text check (training_place is null or length(training_place) <= 120),
+  equipment text check (equipment is null or length(equipment) <= 240),
+  limitations text check (limitations is null or length(limitations) <= 500),
+  private_notes text check (private_notes is null or length(private_notes) <= 2000),
+  folder_id uuid references public.trainer_client_folders(id) on delete set null,
+  priority text not null default 'normal' check (priority in ('alta','normal','baja')),
+  archived_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(trainer_id, client_id)
+);
+alter table public.trainer_client_profiles
+  add column if not exists folder_id uuid references public.trainer_client_folders(id) on delete set null;
+alter table public.trainer_client_profiles
+  add column if not exists priority text not null default 'normal';
+alter table public.trainer_client_profiles
+  add column if not exists archived_at timestamptz;
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.trainer_client_profiles'::regclass
+      and conname = 'trainer_client_profiles_priority_check'
+  ) then
+    alter table public.trainer_client_profiles
+      add constraint trainer_client_profiles_priority_check
+      check (priority in ('alta','normal','baja'));
+  end if;
+end $$;
+create index if not exists trainer_client_profiles_trainer_idx
+  on public.trainer_client_profiles(trainer_id);
+create index if not exists trainer_client_profiles_folder_idx
+  on public.trainer_client_profiles(trainer_id, folder_id);
+create index if not exists trainer_client_profiles_archived_idx
+  on public.trainer_client_profiles(trainer_id, archived_at);
+
+-- Solo el entrenador dueño ve/edita la ficha; la carpeta asignada también
+-- tiene que ser suya. Ningún cliente puede leer esta tabla.
+alter table public.trainer_client_profiles enable row level security;
+drop policy if exists tcp_tr on public.trainer_client_profiles;
+create policy tcp_tr on public.trainer_client_profiles for all to authenticated
+  using (trainer_id = auth.uid() and public.is_trainer() and public.is_trainer_of(client_id))
+  with check (
+    trainer_id = auth.uid()
+    and public.is_trainer()
+    and public.is_trainer_of(client_id)
+    and (
+      folder_id is null
+      or exists (
+        select 1 from public.trainer_client_folders f
+        where f.id = folder_id and f.trainer_id = auth.uid()
+      )
+    )
+  );
+revoke all on public.trainer_client_profiles from anon;
+grant select, insert, update, delete on public.trainer_client_profiles to authenticated;
+
+-- Borrado permanente de UN cliente propio. La confirmación se valida también
+-- en servidor; borrar auth.users cascada a perfil, semanas, días, sesiones,
+-- series, check-ins, comentarios, ficha privada y pagos.
+create or replace function public.delete_client_account(p_client uuid, p_confirmation text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  c record;
+begin
+  if auth.uid() is null or not public.is_trainer() then
+    raise exception 'No permitido';
+  end if;
+  if p_confirmation is distinct from 'ELIMINAR' then
+    raise exception 'Confirmación no válida';
+  end if;
+  if p_client is null or p_client = auth.uid() then
+    raise exception 'No permitido';
+  end if;
+
+  select id, email, role, trainer_id
+    into c
+    from public.profiles
+   where id = p_client
+   for update;
+
+  if not found or c.role <> 'CLIENT' or c.trainer_id is distinct from auth.uid() then
+    raise exception 'No permitido';
+  end if;
+
+  delete from public.invitations where used_by = p_client;
+
+  if to_regclass('public.access_requests') is not null and c.email is not null then
+    execute 'delete from public.access_requests where lower(email) = lower($1)'
+      using c.email;
+  end if;
+
+  delete from auth.users where id = p_client;
+end;
+$$;
+revoke execute on function public.delete_client_account(uuid, text) from public, anon;
+grant execute on function public.delete_client_account(uuid, text) to authenticated;
+
+-- Cuota mensual recurrente por cliente y aviso dentro de la app.
+-- La configuración y los pagos completos solo los ve el entrenador dueño.
+-- El cliente no lee estas tablas: solo recibe su aviso mínimo por RPC.
+create table if not exists public.trainer_client_fee_configs(
+  id uuid primary key default gen_random_uuid(),
+  trainer_id uuid not null references public.profiles(id) on delete cascade,
+  client_id uuid not null references public.profiles(id) on delete cascade,
+  amount_cents int not null check (amount_cents between 1 and 10000000),
+  due_day int not null check (due_day between 1 and 31),
+  start_month date not null check (extract(day from start_month) = 1),
+  next_month date not null check (extract(day from next_month) = 1),
+  active boolean not null default true,
+  notify_client boolean not null default true,
+  archived_pause boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(trainer_id, client_id)
+);
+create index if not exists trainer_client_fee_configs_trainer_idx
+  on public.trainer_client_fee_configs(trainer_id, active);
+create index if not exists trainer_client_fee_configs_client_idx
+  on public.trainer_client_fee_configs(client_id);
+alter table public.trainer_client_fee_configs enable row level security;
+drop policy if exists tffc_tr on public.trainer_client_fee_configs;
+create policy tffc_tr on public.trainer_client_fee_configs for all to authenticated
+  using (trainer_id = auth.uid() and public.is_trainer() and public.is_trainer_of(client_id))
+  with check (trainer_id = auth.uid() and public.is_trainer() and public.is_trainer_of(client_id));
+revoke all on public.trainer_client_fee_configs from anon;
+grant select, insert, update, delete on public.trainer_client_fee_configs to authenticated;
+
+-- Pagos: se crea si faltara y se añaden el enlace a la cuota generada y el
+-- aviso «Ya he pagado» del cliente. Ese aviso nunca marca el pago como hecho.
+create table if not exists public.trainer_payments(
+  id uuid primary key default gen_random_uuid(),
+  trainer_id uuid not null references public.profiles(id) on delete cascade,
+  client_id uuid not null references public.profiles(id) on delete cascade,
+  month date not null,
+  expected_cents int not null default 0 check (expected_cents between 0 and 10000000),
+  paid_cents int not null default 0 check (paid_cents between 0 and 10000000),
+  due_date date,
+  paid_at date,
+  method text check (method is null or length(method) <= 40),
+  note text check (note is null or length(note) <= 120),
+  fee_config_id uuid references public.trainer_client_fee_configs(id) on delete set null,
+  client_reported_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(trainer_id, client_id, month)
+);
+alter table public.trainer_payments
+  add column if not exists fee_config_id uuid references public.trainer_client_fee_configs(id) on delete set null;
+alter table public.trainer_payments
+  add column if not exists client_reported_at timestamptz;
+create index if not exists trainer_payments_trainer_month_idx
+  on public.trainer_payments(trainer_id, month desc);
+create index if not exists trainer_payments_client_month_idx
+  on public.trainer_payments(client_id, month);
+create index if not exists trainer_payments_reported_idx
+  on public.trainer_payments(trainer_id, client_reported_at)
+  where client_reported_at is not null;
+alter table public.trainer_payments enable row level security;
+drop policy if exists tp_tr on public.trainer_payments;
+create policy tp_tr on public.trainer_payments for all to authenticated
+  using (trainer_id = auth.uid() and public.is_trainer() and public.is_trainer_of(client_id))
+  with check (trainer_id = auth.uid() and public.is_trainer() and public.is_trainer_of(client_id));
+revoke all on public.trainer_payments from anon;
+grant select, insert, update, delete on public.trainer_payments to authenticated;
+
+-- Al archivar, la cuota se pausa y no se generan meses de archivo. Al
+-- restaurar una cuota pausada por archivo, vuelve activa desde el mes actual.
+create or replace function public.sync_fee_config_archive()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  cur_month date := date_trunc('month', (now() at time zone 'Europe/Madrid')::date)::date;
+begin
+  if old.archived_at is null and new.archived_at is not null then
+    update public.trainer_client_fee_configs
+       set active = false, archived_pause = true, updated_at = now()
+     where trainer_id = new.trainer_id and client_id = new.client_id and active;
+  elsif old.archived_at is not null and new.archived_at is null then
+    update public.trainer_client_fee_configs
+       set active = true, archived_pause = false,
+           next_month = greatest(next_month, cur_month), updated_at = now()
+     where trainer_id = new.trainer_id and client_id = new.client_id and archived_pause;
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.sync_fee_config_archive() from public, anon, authenticated;
+drop trigger if exists trainer_client_profiles_fee_archive on public.trainer_client_profiles;
+create trigger trainer_client_profiles_fee_archive
+  after update of archived_at on public.trainer_client_profiles
+  for each row execute function public.sync_fee_config_archive();
+
+-- Generación interna de meses. No pisa filas existentes: si Víctor apuntó
+-- un pago a mano, esa fila manda. Día 29-31 cae en el último día del mes.
+create or replace function public.ensure_fee_payments_for_client(p_client uuid)
+returns int
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  cfg record;
+  cur_month date := date_trunc('month', (now() at time zone 'Europe/Madrid')::date)::date;
+  m date;
+  due date;
+  inserted int := 0;
+  n int := 0;
+begin
+  select c.*
+    into cfg
+    from public.trainer_client_fee_configs c
+    join public.profiles p on p.id = c.client_id
+   where c.client_id = p_client
+     and c.trainer_id = p.trainer_id
+     and c.active
+     and p.role = 'CLIENT'
+     and not exists (
+       select 1 from public.trainer_client_profiles tcp
+        where tcp.trainer_id = c.trainer_id
+          and tcp.client_id = c.client_id
+          and tcp.archived_at is not null
+     )
+   for update of c;
+  if not found or cfg.start_month > cur_month then
+    return 0;
+  end if;
+
+  -- Si cambia importe/día, solo se actualizan cuotas generadas del mes
+  -- actual o futuras, sin pagar y sin aviso del cliente. Un mes editado a
+  -- mano pierde fee_config_id en la app y queda protegido.
+  update public.trainer_payments tp
+     set expected_cents = cfg.amount_cents,
+         due_date = make_date(
+           extract(year from tp.month)::int,
+           extract(month from tp.month)::int,
+           least(cfg.due_day, extract(day from (tp.month + interval '1 month - 1 day'))::int)
+         ),
+         updated_at = now()
+   where tp.fee_config_id = cfg.id
+     and tp.month >= cur_month
+     and tp.paid_cents = 0
+     and tp.client_reported_at is null;
+
+  m := greatest(cfg.start_month, cfg.next_month);
+  while m <= cur_month loop
+    due := make_date(
+      extract(year from m)::int,
+      extract(month from m)::int,
+      least(cfg.due_day, extract(day from (m + interval '1 month - 1 day'))::int)
+    );
+    insert into public.trainer_payments(
+      trainer_id, client_id, month, expected_cents, paid_cents, due_date, fee_config_id
+    ) values (
+      cfg.trainer_id, cfg.client_id, m, cfg.amount_cents, 0, due, cfg.id
+    )
+    on conflict (trainer_id, client_id, month) do nothing;
+    get diagnostics n = row_count;
+    inserted := inserted + n;
+    m := (m + interval '1 month')::date;
+  end loop;
+
+  update public.trainer_client_fee_configs
+     set next_month = (cur_month + interval '1 month')::date, updated_at = now()
+   where id = cfg.id;
+  return inserted;
+end;
+$$;
+revoke execute on function public.ensure_fee_payments_for_client(uuid) from public, anon, authenticated;
+
+-- El entrenador genera las cuotas de sus clientes activos al abrir Pagos,
+-- Clientes, Hoy o la ficha. Sin cron ni push en esta tanda.
+create or replace function public.ensure_recurring_fee_payments(p_client uuid default null)
+returns int
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r record;
+  total int := 0;
+begin
+  if auth.uid() is null or not public.is_trainer() then
+    raise exception 'No permitido';
+  end if;
+  if p_client is not null and not public.is_trainer_of(p_client) then
+    raise exception 'No permitido';
+  end if;
+  for r in
+    select c.client_id
+      from public.trainer_client_fee_configs c
+     where c.trainer_id = auth.uid()
+       and c.active
+       and (p_client is null or c.client_id = p_client)
+  loop
+    total := total + public.ensure_fee_payments_for_client(r.client_id);
+  end loop;
+  return total;
+end;
+$$;
+revoke execute on function public.ensure_recurring_fee_payments(uuid) from public, anon;
+grant execute on function public.ensure_recurring_fee_payments(uuid) to authenticated;
+
+-- Aviso mínimo del cliente: mes más antiguo vencido o que vence hoy,
+-- importe pendiente y resumen. Nunca nota, método ni datos de otros.
+create or replace function public.get_my_fee_notice()
+returns table(
+  month date,
+  expected_cents int,
+  paid_cents int,
+  pending_cents int,
+  due_date date,
+  client_reported_at timestamptz,
+  pending_months int,
+  total_pending_cents int
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  me_profile record;
+  today_madrid date := (now() at time zone 'Europe/Madrid')::date;
+begin
+  select id, role, trainer_id into me_profile
+    from public.profiles
+   where id = auth.uid();
+  if not found or me_profile.role <> 'CLIENT' or me_profile.trainer_id is null then
+    return;
+  end if;
+
+  perform public.ensure_fee_payments_for_client(auth.uid());
+
+  return query
+  with pending as (
+    select tp.month as p_month, tp.expected_cents as p_expected_cents,
+           tp.paid_cents as p_paid_cents,
+           greatest(tp.expected_cents - tp.paid_cents, 0) as p_pending_cents,
+           tp.due_date as p_due_date, tp.client_reported_at as p_reported_at
+      from public.trainer_payments tp
+      join public.trainer_client_fee_configs cfg
+        on cfg.trainer_id = tp.trainer_id and cfg.client_id = tp.client_id
+     where tp.client_id = auth.uid()
+       and tp.trainer_id = me_profile.trainer_id
+       and cfg.active
+       and cfg.notify_client
+       and tp.month >= cfg.start_month
+       and tp.expected_cents > tp.paid_cents
+       and tp.due_date is not null
+       and tp.due_date <= today_madrid
+       and not exists (
+         select 1 from public.trainer_client_profiles tcp
+          where tcp.trainer_id = tp.trainer_id
+            and tcp.client_id = tp.client_id
+            and tcp.archived_at is not null
+       )
+  ), summary as (
+    select count(*)::int as s_pending_months,
+           coalesce(sum(p_pending_cents), 0)::int as s_total_pending_cents
+      from pending
+  )
+  select p.p_month, p.p_expected_cents, p.p_paid_cents, p.p_pending_cents,
+         p.p_due_date, p.p_reported_at,
+         s.s_pending_months, s.s_total_pending_cents
+    from pending p cross join summary s
+   order by p.p_month asc
+   limit 1;
+end;
+$$;
+revoke execute on function public.get_my_fee_notice() from public, anon;
+grant execute on function public.get_my_fee_notice() to authenticated;
+
+-- «Ya he pagado»: registra el aviso para que Víctor lo confirme. El mes y
+-- el importe se derivan en servidor; no acepta importes del cliente.
+create or replace function public.report_my_fee_payment(p_month date)
+returns table(
+  month date,
+  expected_cents int,
+  paid_cents int,
+  pending_cents int,
+  due_date date,
+  client_reported_at timestamptz,
+  pending_months int,
+  total_pending_cents int
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  me_profile record;
+  oldest record;
+  today_madrid date := (now() at time zone 'Europe/Madrid')::date;
+begin
+  select id, role, trainer_id into me_profile
+    from public.profiles
+   where id = auth.uid();
+  if not found or me_profile.role <> 'CLIENT' or me_profile.trainer_id is null then
+    raise exception 'No permitido';
+  end if;
+
+  perform public.ensure_fee_payments_for_client(auth.uid());
+
+  select tp.id, tp.month, tp.client_reported_at
+    into oldest
+    from public.trainer_payments tp
+    join public.trainer_client_fee_configs cfg
+      on cfg.trainer_id = tp.trainer_id and cfg.client_id = tp.client_id
+   where tp.client_id = auth.uid()
+     and tp.trainer_id = me_profile.trainer_id
+     and cfg.active
+     and cfg.notify_client
+     and tp.month >= cfg.start_month
+     and tp.expected_cents > tp.paid_cents
+     and tp.due_date is not null
+     and tp.due_date <= today_madrid
+     and not exists (
+       select 1 from public.trainer_client_profiles tcp
+        where tcp.trainer_id = tp.trainer_id
+          and tcp.client_id = tp.client_id
+          and tcp.archived_at is not null
+     )
+   order by tp.month asc
+   limit 1
+   for update of tp;
+
+  if not found then
+    raise exception 'No hay cuota pendiente de avisar';
+  end if;
+  if date_trunc('month', p_month)::date is distinct from oldest.month then
+    raise exception 'La cuota pendiente es de otro mes';
+  end if;
+  if oldest.client_reported_at is null then
+    update public.trainer_payments
+       set client_reported_at = now(), updated_at = now()
+     where id = oldest.id;
+  end if;
+
+  return query select * from public.get_my_fee_notice();
+end;
+$$;
+revoke execute on function public.report_my_fee_payment(date) from public, anon;
+grant execute on function public.report_my_fee_payment(date) to authenticated;
+
+-- ============ v116 · BASES DE SEMANA ============
+-- Semana completa reutilizable del entrenador: snapshot de días y
+-- ejercicios. Aplicarla crea una semana nueva del cliente sin pisar una
+-- semana existente con días. Idempotente en lo razonable.
+create table if not exists public.week_templates(
+  id uuid primary key default gen_random_uuid(),
+  trainer_id uuid not null references public.profiles(id) on delete cascade,
+  name text not null check (length(trim(name)) between 1 and 80),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(trainer_id, name)
+);
+create index if not exists week_templates_trainer_idx
+  on public.week_templates(trainer_id, name);
+
+create table if not exists public.week_template_days(
+  id uuid primary key default gen_random_uuid(),
+  week_template_id uuid not null references public.week_templates(id) on delete cascade,
+  day_name text not null check (day_name in ('Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo')),
+  day_order int not null check (day_order between 1 and 7),
+  title text not null default '' check (length(title) <= 80),
+  session_type text not null default 'gym' check (session_type in ('gym','circuit')),
+  circuit_kind text check (circuit_kind is null or circuit_kind in ('hiit','movilidad')),
+  circuit_rounds int check (circuit_rounds is null or circuit_rounds between 1 and 12),
+  circuit_round_rest int check (circuit_round_rest is null or circuit_round_rest between 0 and 600),
+  unique(week_template_id, day_name),
+  unique(week_template_id, day_order)
+);
+create index if not exists week_template_days_template_idx
+  on public.week_template_days(week_template_id, day_order);
+
+create table if not exists public.week_template_exercises(
+  id uuid primary key default gen_random_uuid(),
+  week_template_day_id uuid not null references public.week_template_days(id) on delete cascade,
+  exercise_id uuid not null references public.exercises(id) on delete restrict,
+  exercise_order int not null check (exercise_order > 0),
+  sets int not null check (sets between 1 and 20),
+  reps_min int not null check (reps_min between 1 and 100),
+  reps_max int not null check (reps_max between 1 and 100),
+  rir_min int not null check (rir_min between 0 and 10),
+  rir_max int not null check (rir_max between 0 and 10),
+  trainer_notes text check (trainer_notes is null or length(trainer_notes) <= 1000),
+  track_mode text not null default 'reps' check (track_mode in ('reps','time')),
+  duration_target int check (duration_target is null or duration_target between 1 and 3600),
+  variant text,
+  target_weight numeric(6,2) check (target_weight is null or target_weight between 0 and 1000),
+  rest_seconds int check (rest_seconds is null or rest_seconds between 0 and 600),
+  check (reps_max >= reps_min),
+  check (rir_max >= rir_min)
+);
+create index if not exists week_template_exercises_day_idx
+  on public.week_template_exercises(week_template_day_id, exercise_order);
+create index if not exists week_template_exercises_exercise_idx
+  on public.week_template_exercises(exercise_id);
+
+alter table public.week_templates enable row level security;
+alter table public.week_template_days enable row level security;
+alter table public.week_template_exercises enable row level security;
+
+drop policy if exists wt_tr on public.week_templates;
+create policy wt_tr on public.week_templates for all to authenticated
+  using (trainer_id = auth.uid() and public.is_trainer())
+  with check (trainer_id = auth.uid() and public.is_trainer());
+
+drop policy if exists wtd_tr on public.week_template_days;
+create policy wtd_tr on public.week_template_days for all to authenticated
+  using (
+    public.is_trainer()
+    and exists (
+      select 1 from public.week_templates wt
+       where wt.id = week_template_id and wt.trainer_id = auth.uid()
+    )
+  )
+  with check (
+    public.is_trainer()
+    and exists (
+      select 1 from public.week_templates wt
+       where wt.id = week_template_id and wt.trainer_id = auth.uid()
+    )
+  );
+
+drop policy if exists wte_tr on public.week_template_exercises;
+create policy wte_tr on public.week_template_exercises for all to authenticated
+  using (
+    public.is_trainer()
+    and exists (
+      select 1
+        from public.week_template_days wtd
+        join public.week_templates wt on wt.id = wtd.week_template_id
+       where wtd.id = week_template_day_id and wt.trainer_id = auth.uid()
+    )
+  )
+  with check (
+    public.is_trainer()
+    and exists (
+      select 1
+        from public.week_template_days wtd
+        join public.week_templates wt on wt.id = wtd.week_template_id
+       where wtd.id = week_template_day_id and wt.trainer_id = auth.uid()
+    )
+    and exists (
+      select 1 from public.exercises e
+       where e.id = exercise_id and e.trainer_id = auth.uid()
+    )
+  );
+
+-- Aplicar una base de semana a un cliente, todo o nada. No pisa una semana
+-- existente con días: en ese caso falla y la app pide otro lunes.
+create or replace function public.apply_week_template(
+  p_template uuid,
+  p_client uuid,
+  p_week_start date
+) returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  tpl record;
+  client_profile record;
+  existing record;
+  new_week uuid;
+  d record;
+  new_day uuid;
+  day_title text;
+begin
+  if auth.uid() is null or not public.is_trainer() then
+    raise exception 'No permitido';
+  end if;
+  if p_week_start is null or extract(isodow from p_week_start) <> 1 then
+    raise exception 'La semana debe empezar en lunes';
+  end if;
+
+  select * into tpl
+    from public.week_templates
+   where id = p_template and trainer_id = auth.uid();
+  if not found then
+    raise exception 'No permitido';
+  end if;
+
+  select * into client_profile
+    from public.profiles
+   where id = p_client
+   for update;
+  if not found
+     or client_profile.role <> 'CLIENT'
+     or client_profile.trainer_id is distinct from auth.uid() then
+    raise exception 'No permitido';
+  end if;
+  if exists (
+    select 1 from public.trainer_client_profiles tcp
+     where tcp.trainer_id = auth.uid()
+       and tcp.client_id = p_client
+       and tcp.archived_at is not null
+  ) then
+    raise exception 'Cliente archivado';
+  end if;
+
+  select * into existing
+    from public.workout_weeks
+   where client_id = p_client and week_start = p_week_start
+   for update;
+  if found then
+    if exists (select 1 from public.workout_days where week_id = existing.id) then
+      raise exception 'Ya existe una semana con días programados en esa fecha';
+    end if;
+    new_week := existing.id;
+  else
+    insert into public.workout_weeks(client_id, week_number, week_start)
+    values (
+      p_client,
+      coalesce((select max(week_number) from public.workout_weeks where client_id = p_client), 0) + 1,
+      p_week_start
+    )
+    returning id into new_week;
+  end if;
+
+  for d in
+    select * from public.week_template_days
+     where week_template_id = p_template
+     order by day_order
+  loop
+    if coalesce(trim(d.title), '') = ''
+       and not exists (select 1 from public.week_template_exercises where week_template_day_id = d.id) then
+      continue;
+    end if;
+    day_title := coalesce(nullif(trim(d.title), ''), 'Entreno');
+    if d.session_type = 'circuit' then
+      day_title := day_title || ' [[VM-CIRCUIT:' || jsonb_build_object(
+        'type', 'circuit',
+        'kind', coalesce(d.circuit_kind, 'hiit'),
+        'rounds', coalesce(d.circuit_rounds, 1),
+        'roundRest', coalesce(d.circuit_round_rest, 60)
+      )::text || ']]';
+    end if;
+    insert into public.workout_days(week_id, day_name, title, day_order)
+    values (new_week, d.day_name, day_title, d.day_order)
+    returning id into new_day;
+
+    insert into public.workout_exercises(
+      workout_day_id, exercise_id, exercise_order, sets,
+      reps_min, reps_max, rir_min, rir_max, trainer_notes,
+      track_mode, duration_target, variant)
+    select new_day, exercise_id, exercise_order, sets,
+           reps_min, reps_max, rir_min, rir_max, trainer_notes,
+           track_mode, duration_target, variant
+      from public.week_template_exercises
+     where week_template_day_id = d.id
+     order by exercise_order;
+  end loop;
+
+  return new_week;
+end;
+$$;
+revoke execute on function public.apply_week_template(uuid, uuid, date) from public, anon;
+grant execute on function public.apply_week_template(uuid, uuid, date) to authenticated;
