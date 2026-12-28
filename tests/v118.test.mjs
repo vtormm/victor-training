@@ -1,13 +1,13 @@
-// v118: cargar una base de sesión en un día (semana base y semana de cliente)
+// v119: cargar una base de sesión en un día (semana base y semana de cliente)
 import fs from 'node:fs'; import assert from 'node:assert';
 const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const idx=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const sw=fs.readFileSync(new URL('../service-worker.js',import.meta.url),'utf8');
 const css=fs.readFileSync(new URL('../style.css',import.meta.url),'utf8');
-assert.match(app,/APP_VERSION = 118/);
-assert.equal(JSON.parse(fs.readFileSync(new URL('../version.json',import.meta.url),'utf8')).version,118);
-assert.ok(idx.includes('app.js?v=118')&&idx.includes('var MY=118'),'index v118');
-assert.ok(sw.includes('vm-v118')&&sw.includes('app.js?v=118'),'sw v118');
+assert.match(app,/APP_VERSION = 119/);
+assert.equal(JSON.parse(fs.readFileSync(new URL('../version.json',import.meta.url),'utf8')).version,119);
+assert.ok(idx.includes('app.js?v=119')&&idx.includes('var MY=119'),'index v119');
+assert.ok(sw.includes('vm-v119')&&sw.includes('app.js?v=119'),'sw v119');
 // selector compartido con buscador, favoritas y recientes
 for(const needle of ['Cargar desde una base','pickbaseq','data-btab="recent"','data-btab="fav"',
   'data-pickbase','data-pickfav','baseFavIds()','baseRecentIds()','pushBaseRecent(full.id)'])
@@ -27,5 +27,5 @@ assert.ok(app.includes('loadBaseIntoClientDay(d0, full, mode)'),'carga cliente')
 assert.ok(app.includes('session_type:cfg?\'circuit\':\'gym\''),'tipo circuito semana base');
 assert.ok(app.includes('circuit_round_rest:cfg?cfg.roundRest:null'),'descanso rondas semana base');
 assert.ok(app.includes('title:withCfg(tplTitle(full),cfg)'),'título+circuito cliente');
-assert.ok(css.includes('.basepick')&&css.includes('.loadbaseacts'),'css v118');
-console.log('v118 ok · cargar base en semana base y en semana de cliente');
+assert.ok(css.includes('.basepick')&&css.includes('.loadbaseacts'),'css v119');
+console.log('v119 ok · cargar base en semana base y en semana de cliente');

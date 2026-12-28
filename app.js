@@ -1,4 +1,4 @@
-const APP_VERSION = 118, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 119, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -847,7 +847,7 @@ const POSE_MAP=[
  [/abdominales/i,['plancha']],
  [/sentadilla con salto|jump squat/i,['sentadilla-salto']],
  [/sentadilla goblet/i,['sentadilla-arriba','sentadilla-abajo']],
- [/correr|carrera|run|sprint|skipping|talones/i,['correr-izquierda','correr-derecha']],
+ [/correr|carrera|\brun\b|sprint|skipping|talones/i,['correr-izquierda','correr-derecha']],
  [/flexi|push.?up|fondos/i,['flexiones-arriba','flexiones-abajo']],
  [/peso muerto|deadlift|bisagra/i,['peso-muerto-arriba','peso-muerto-abajo']],
  [/plancha|plank/i,['plancha']],
@@ -4087,7 +4087,7 @@ function circuitPlayer(d, ex, s, cfg, preview) {
   const saveDraft = () => { try { localStorage.setItem(key, JSON.stringify({ ...st, ts: Date.now() })); } catch (e) {} };
   const beep = soft => { try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const ac = new AC(), o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = soft ? 520 : 880; g.gain.value = soft ? .05 : .12; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + (soft ? .18 : .35)); } catch (e) {} try { navigator.vibrate?.(soft ? 60 : [200, 100, 200]); } catch (e) {} };
   const stop = () => { if (timer) clearInterval(timer); timer = null; };
-  const poseHtml = (name, cls) => { const p = poseFor(name); return p ? `<img class="cpose ${cls || ''}" data-poses="${p.join(',')}" src="${(window.POSES||{})[p[0]]||''}" alt="Avatar haciendo ${esc(name)}">` : ''; };
+  const poseHtml = (name, cls) => { const p = poseFor(name) || libPoseFor(name); return p ? `<img class="cpose ${cls || ''}" data-poses="${p.join(',')}" src="${(window.POSES||{})[p[0]]||''}" alt="Avatar haciendo ${esc(name)}">` : ''; };
   const nextWork = from => steps.slice(from + 1).find(x => x.kind === 'work');
   function shell(inner) {
     window.scrollTo(0, 0); /* v91: cada paso empieza arriba, título entero */
