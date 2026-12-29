@@ -1,4 +1,4 @@
-const APP_VERSION = 120, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 121, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -71,6 +71,16 @@ function modal(h, cls = '') {
 const weekStartOf = w => String(w?.week_start || '').slice(0, 10);
 const weekContaining = (ws, t = today()) => (ws || []).find(w => { const s0 = weekStartOf(w); return s0 && s0 <= t && t <= dAdd(s0, 6); }) || null;
 const curWeek = ws => weekContaining(ws);
+/* v121 · orden y número de semana por calendario, no por orden de creación.
+   El week_number guardado en BD se asignaba al crear (max+1): crear la del
+   4 y la del 18 y luego la del 11 dejaba Semana 1=4, 2=18, 3=11. Ahora el
+   número mostrado se deriva en memoria de la posición cronológica entre las
+   semanas existentes de ese cliente (huecos: numera 1,2,3 por posición).
+   No se reescribe ningún dato en BD; el guardado queda como histórico. */
+const chronoWeeks = ws => { const byClient = {}; (ws || []).forEach(w => { (byClient[w.client_id || ''] ??= []).push(w); });
+  Object.values(byClient).forEach(list => [...list].sort((a, b) => weekStartOf(a) < weekStartOf(b) ? -1 : weekStartOf(a) > weekStartOf(b) ? 1 : String(a.id) < String(b.id) ? -1 : 1)
+    .forEach((w, i) => { w.week_number = i + 1; }));
+  return ws; };
 const dOf = ts => new Date(ts).toLocaleDateString('sv-SE', { timeZone: tz });
 const fdShort = ts => new Date(ts).toLocaleDateString('es-ES', { timeZone: tz, day: 'numeric', month: 'numeric' });
 const adherence = (ws, ses) => {
@@ -1786,9 +1796,11 @@ const weekPdfBtnsHtml=`<div class="v74row weekpdfbtns"><button type="button" dat
 async function exportWeekPdf({client,weekId,goal='',mode='download'}){
  toast('Generando PDF…');
  if(!weekId)throw new Error('Sin semana');
- const [week,cks]=await Promise.all([
+ const [week,cks,allWks]=await Promise.all([
   ok(sb.from('workout_weeks').select('*,profiles(nombre,apellidos),workout_days(*,workout_exercises(*,exercises(name,muscle_group,description,video_url)))').eq('id',weekId).single()),
-  fetchCheckins(client.id).catch(()=>[])]);
+  fetchCheckins(client.id).catch(()=>[]),
+  ok(sb.from('workout_weeks').select('id,client_id,week_number,week_start').eq('client_id',client.id)).catch(()=>[])]);
+ chronoWeeks(allWks); const _found=(allWks||[]).find(w=>w.id===week.id); if(_found) week.week_number=_found.week_number;
  const profile={id:client.id,nombre:week.profiles?.nombre||client.nombre||'',apellidos:week.profiles?.apellidos||client.apellidos||''};
  const label=displayName(profile)||profile.nombre||'Cliente';
  const localGoal=readClientFileLocal(client.id).goal||'';
@@ -1812,7 +1824,7 @@ async function copyWeeksModal(srcClientId, srcWeeks) {
     ok(sb.from('profiles').select('id,nombre,apellidos').eq('trainer_id', me.id).order('nombre')),
     loadClientOrg()]);
   const clients = orgSortClients(orgActiveClients(allClients, org, srcClientId), org);
-  const sorted = [...srcWeeks].sort((a, b) => a.week_number - b.week_number);
+  const sorted = [...chronoWeeks(srcWeeks)].sort((a, b) => a.week_number - b.week_number);
   const m = modal(`<form id="cpf"><h3>Copiar semana / mesociclo</h3>
    <label class="flab">Semana de origen<select name="src">${sorted.map(w => `<option value="${w.id}">Semana ${w.week_number} · ${fdMes(w.week_start)}</option>`).join('')}</select></label>
    <label class="flab">Cliente destino<select name="dst">${clients.map(c => `<option value="${c.id}" ${c.id === srcClientId ? 'selected' : ''}>${esc(c.nombre + ' ' + c.apellidos)}${c.id === srcClientId ? ' (este cliente)' : ''}</option>`).join('')}</select></label>
@@ -2853,6 +2865,7 @@ const T = {
       ok(sb.from('workout_weeks').select('id,client_id,week_number,week_start,workout_days(id,day_name,title,day_order)')),
       allRows(() => sb.from('workout_sessions').select('client_id,workout_day_id,completed_at,rpe,workout_days(day_name,title)').eq('completed', true).order('completed_at', { ascending: false })),
       loadClientOrg()]);
+    chronoWeeks(ws);
     const nextMon = dAdd(monday(today()), 7);
     const active = orgActiveClients(cl, org), archived = cl.filter(c => orgIsArchived(org, c.id));
     const { fee, payRows } = await loadFeeState(cl, org);
@@ -2969,9 +2982,10 @@ const T = {
     const id = h[1]; if (h[2] === 'ej') return exView(id, '#/c/' + id + '/perfil'); const cmode = h[2] === 'perfil' ? 'perfil' : 'prog';
     const [p, ws, ses, org] = await Promise.all([
       ok(sb.from('profiles').select('*').eq('id', id).single()),
-      ok(sb.from('workout_weeks').select('*,workout_days(id,day_name,title,day_order)').eq('client_id', id).order('week_number', { ascending: false })),
+      ok(sb.from('workout_weeks').select('*,workout_days(id,day_name,title,day_order)').eq('client_id', id).order('week_start', { ascending: true })),
       allRows(() => sb.from('workout_sessions').select('id,workout_day_id,completed_at,rpe,observations,workout_days(day_name,title)').eq('client_id', id).eq('completed', true).order('completed_at', { ascending: false })),
       loadClientOrg()]);
+    chronoWeeks(ws); ws.sort((a, b) => a.week_number - b.week_number);
     const cks = await fetchCheckins(id);
     const vol = await allRows(() => sb.from('set_logs').select('weight,reps,duration_seconds,variant,workout_exercises(exercises(category,muscle_group)),workout_sessions!inner(client_id,completed,started_at,workout_day_id)').eq('workout_sessions.client_id', id).eq('workout_sessions.completed', true));
     const ad = adherence(ws, ses);
@@ -2985,7 +2999,7 @@ const T = {
     const feeCfg = feeConfigOf(fee, id);
     const payRow = feeEffectiveRow(feeCfg, feePayRows.find(r => r.client_id === id && feeMonthFirst(r.month) === monthFirst) || null, monthFirst);
     const feeSum = feePendingSummary(feeCfg, feePayRows.filter(r => r.client_id === id), today(), orgIsArchived(org, id));
-    const earliestWeek = ws.length ? String(ws[ws.length - 1].week_start).slice(0, 10) : '';
+    const earliestWeek = ws.length ? String(ws[0].week_start).slice(0, 10) : '';
     const latestCk = cks[0] || null;
     const file = mergeClientFile(p, manualFile, { days: st.days?.length || [...ws].sort((a,b)=>weekStartOf(a)<weekStartOf(b)?1:-1)[0]?.workout_days?.length || null, start: earliestWeek,
       limitations: latestCk?.discomfort && latestCk.discomfort !== 'Sin molestias' ? 'Molestias compartidas: ' + latestCk.discomfort : '' });
@@ -3054,7 +3068,7 @@ const T = {
      ${orgHtml}
      ${v102top}
      ${clientFileHtml}
-     <div class="wsel">${ws.slice().reverse().map(w => `<a class="wp ${w.id === st.w?.id ? 'on' : ''}" href="#/c/${id}/s/${w.week_number}">S${w.week_number}${w.id === cw?.id ? '<i></i>' : ''}</a>`).join('')}</div>${ws.length ? '<small class="muted">● semana actual · toca una semana para verla arriba</small>' : ''}
+     <div class="wsel">${ws.map(w => `<a class="wp ${w.id === st.w?.id ? 'on' : ''}" href="#/c/${id}/s/${w.week_number}">S${w.week_number}${w.id === cw?.id ? '<i></i>' : ''}</a>`).join('')}</div>${ws.length ? '<small class="muted">● semana actual · toca una semana para verla arriba</small>' : ''}
      <details class="card v102stats"><summary>Estadísticas de la semana</summary><div class="tiles"><div class="tile"><small>Semana${st.w && st.w.id === cw?.id ? ' · actual' : ''}</small><b>${st.w ? st.w.week_number : '—'}</b></div>
       <div class="tile"><small>Sesiones</small><b>${st.w ? st.done + '/' + st.days.length : '—'}</b><div class="bar"><i style="width:${pct}%"></i></div></div>
       <div class="tile" ${ra ? `style="background:${rc(ra)}"` : ''}><small>RPE reciente</small><b>${ra ? ra.toFixed(1) : '—'}</b></div>
@@ -3132,7 +3146,7 @@ const T = {
         if (a === 'new') {
           const mt = monday(today()), last = [...ws].sort((x, y) => x.week_start < y.week_start ? 1 : -1)[0], nx = last ? dAdd(monday(last.week_start), 7) : mt, v = nx < mt ? mt : nx;
           const m = modal(`<form id="nwf"><h3>Nueva semana</h3><p class="muted">Elige cualquier día: la semana se guardará desde su lunes. Si empieza un viernes, programa solo viernes-domingo o los días que toquen.</p><label class="flab">Fecha de inicio<input name="start" type="date" required value="${v}"></label><p class="err" id="nwe"></p><button>Crear semana</button></form>`);
-          m.querySelector('#nwf').onsubmit=async ev=>{ev.preventDefault();const start=monday(new FormData(ev.target).get('start'));if(ws.some(w=>String(w.week_start).slice(0,10)===start)){m.querySelector('#nwe').textContent='Ya existe una semana que empieza ese lunes.';unlockForm(ev.target);return}try{const nw=await ok(sb.from('workout_weeks').insert({client_id:id,week_number:(ws[0]?.week_number||0)+1,week_start:start}).select().single());m.remove();location.hash='#/w/'+nw.id}catch(er){console.error(er);unlockForm(ev.target);m.querySelector('#nwe').textContent='No se ha podido crear la semana.'}};
+          m.querySelector('#nwf').onsubmit=async ev=>{ev.preventDefault();const start=monday(new FormData(ev.target).get('start'));if(ws.some(w=>String(w.week_start).slice(0,10)===start)){m.querySelector('#nwe').textContent='Ya existe una semana que empieza ese lunes.';unlockForm(ev.target);return}try{const nw=await ok(sb.from('workout_weeks').insert({client_id:id,week_number:(Math.max(0,...ws.map(x=>x.week_number||0))+1),week_start:start}).select().single());m.remove();location.hash='#/w/'+nw.id}catch(er){console.error(er);unlockForm(ev.target);m.querySelector('#nwe').textContent='No se ha podido crear la semana.'}};
           return;
         }
         if (a === 'copy' || a === 'copynext') { const latest = [...ws].sort((x, y) => x.week_start < y.week_start ? 1 : -1)[0]; const nid = await ok(sb.rpc('copy_week', { p_week: latest.id })); toast('Semana copiada'); location.hash = '#/w/' + nid; }
@@ -3160,7 +3174,7 @@ const T = {
     const wsIdx = (new Date(w.week_start + 'T12:00:00').getDay() + 6) % 7, shortD = s => new Date(s + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', ''), dayDate = nm => { const k = wdIdx(nm); return k < 0 ? '' : dAdd(w.week_start, (k - wsIdx + 7) % 7); };
     const trSet = new Set(days.map(d => wdIdx(d.day_name))), wkStrip = `<div class="wfull">${Array.from({ length: 7 }, (_, n) => (wsIdx + n) % 7).map(k => { const dt = dAdd(w.week_start, (k - wsIdx + 7) % 7); return `<div class="wf ${trSet.has(k) ? 'tr' : ''} ${dt === today() ? 'td' : ''}"><small>${WDL[k]}</small><b>${new Date(dt + 'T12:00:00').getDate()}</b></div>`; }).join('')}</div>`;
     const monFix = wsIdx === 0 ? '' : `<div class="card"><small>Esta semana empieza en ${WDN[wsIdx].toLowerCase()}. Las semanas deben empezar en lunes.</small><br><button class="ghost sm" data-a="fixmon">Mover al lunes ${shortD(monday(w.week_start))}</button></div>`;
-    const wks = await ok(sb.from('workout_weeks').select('id,week_number').eq('client_id', w.client_id).order('week_number')), wi = wks.findIndex(x => x.id === id), pv = wks[wi - 1], nx = wks[wi + 1];
+    const wks = chronoWeeks(await ok(sb.from('workout_weeks').select('id,client_id,week_number,week_start').eq('client_id', w.client_id).order('week_start'))).sort((a, b) => a.week_number - b.week_number), wi = wks.findIndex(x => x.id === id), pv = wks[wi - 1], nx = wks[wi + 1]; if (wks[wi]) w.week_number = wks[wi].week_number;
     const patternW = readPattern(w.client_id);
     const openDayId = (days.find(d=>dayDate(d.day_name)===today()) || days.find(d=>dayDate(d.day_name)>=today() && !dnSet.has(d.id)) || days[0])?.id;
     const stepper=(x,d,field,label,val)=>`<div class="dosegroup"><span class="doselab">${label}</span><span class="stepper"><button type="button" style="color:var(--d)!important" data-step="${field}:-1" data-id="${x.id}" data-d="${d.id}" aria-label="Menos ${label.toLowerCase()}">−</button>${field==='reps'||field==='rir'?`<button type="button" class="doseval" data-doseedit="${field}" data-id="${x.id}" data-d="${d.id}" aria-label="Editar rango de ${label.toLowerCase()}: ${val}. Toca para cambiar mínimo y máximo"><b data-dose="${field}">${val}</b></button>`:`<b data-dose="${field}">${val}</b>`}<button type="button" style="color:var(--d)!important" data-step="${field}:1" data-id="${x.id}" data-d="${d.id}" aria-label="Más ${label.toLowerCase()}">+</button></span></div>`;
@@ -3491,6 +3505,7 @@ const T = {
         ok(sb.from('workout_weeks').select('id,client_id,week_number,week_start,workout_days(id,day_name,title,day_order)')),
         allRows(() => sb.from('set_logs').select('weight,reps,variant,workout_exercises(exercise_id,exercises(name)),workout_sessions!inner(client_id,completed,started_at)').eq('workout_sessions.completed', true)),
         fetchAllCheckins(), loadClientOrg()]);
+      chronoWeeks(wsAll);
       const cl = orgActiveClients(clAll, org);
       const manualPhones = {};
       const tcp = await safe(ok(sb.from('trainer_client_profiles').select('client_id,phone_manual').eq('trainer_id', me.id)), null);
@@ -4025,9 +4040,9 @@ const restCard = (i, isToday, date, RC) => { const can = date <= today(); return
 function dayCard(d, sidMap, isToday, pos) {
   const ex = [...(d.workout_exercises || [])].sort((a, b) => a.exercise_order - b.exercise_order), done = !!sidMap[d.id];
   const li = ex.slice(0, 3).map(x => `<li><span>${esc(x.exercises?.name || '')}</span><b>${x.sets}×${x.track_mode === 'time' ? fmtTime(x.duration_target) : x.reps_min + '–' + x.reps_max}</b></li>`).join('');
-  return `<div class="dc ${done ? 'done' : ''} ${isToday ? 'today' : ''}" id="dc_${d.id}"><div class="dct"><span>${esc(d.day_name)}</span>${done ? '<em class="ok">✓ Hecha</em>' : ''}</div><h3>${esc(cleanTitle(d))}</h3><p class="dcs dmeta">${esc(sessionMeta(d).txt)}</p><ul>${li}</ul>${ex.length > 3 ? `<small>+${ex.length - 3} más</small>` : ''}${done ? `<a class="btn" href="#/ver/${sidMap[d.id]}">Ver sesión</a>` : `<a class="btn" href="#/sesion/${d.id}">Empezar sesión</a><button type="button" class="btn ghost mvbtn" data-moveday="${d.id}">⇄ Mover de día</button>`}</div>`;
+  return `<div class="dc ${done ? 'done' : ''} ${isToday ? 'today' : ''}" id="dc_${d.id}"><div class="dct"><span>${esc(d.day_name)}</span>${done ? '<em class="ok">✓ Hecha</em>' : ''}</div><h3>${esc(cleanTitle(d))}</h3><p class="dcs dmeta">${esc(sessionMeta(d).txt)}</p><ul>${li}</ul>${ex.length > 3 ? `<small>+${ex.length - 3} más</small>` : ''}${done ? `<a class="btn" href="#/ver/${sidMap[d.id]}">Ver sesión</a>` : `<a class="btn" href="#/sesion/${d.id}">Empezar sesión</a>`}</div>`;
 }
-// ---------- v113 · MOVER SESIÓN DENTRO DE LA SEMANA ----------
+// ---------- v113 · MOVER SESIÓN DENTRO DE LA SEMANA (desde v121 solo entrenador) ----------
 // Solo cambia day_name/day_order de la fila workout_days: el id no cambia,
 // así que ejercicios, sesión registrada y series quedan intactos. Una sesión
 // completada no se mueve (su día es historial). Si el día destino tiene otra
@@ -4253,6 +4268,7 @@ const C = {
       ok(sb.from('rest_checks').select('check_date,activity').eq('client_id', me.id)).catch(() => []),
       fetchCheckins(me.id)]); try{localStorage.setItem('vm_home_'+me.id,JSON.stringify({ts:Date.now(),ws,ses,rc,cks}))}catch(e){}
     }catch(e){ const cached=(()=>{try{return JSON.parse(localStorage.getItem('vm_home_'+me.id)||'null')}catch(er){return null}})(); if(!cached)throw e; offline=true;ws=cached.ws;ses=cached.ses;vol=[];rc=cached.rc;cks=cached.cks; }
+    chronoWeeks(ws);
     const RC = new Set((rc || []).map(r => r.check_date + '|' + r.activity));
     const dOnly = v => String(v || '').slice(0, 10), cw = weekContaining(ws), wn = h && h[0] === 'sem' ? +h[1] : 0, sorted = [...ws].sort((a, b) => a.week_number - b.week_number), ad = adherence(ws, ses);
     /* v120 · Inicio: semana con % -> carrusel de días -> próximas sesiones -> volumen.
@@ -4282,7 +4298,7 @@ const C = {
     const wk3 = !st.w ? '' : `<section class="wkline wkprem" aria-label="Progreso de la semana"><div class="wkprem-top"><div><b>${isCur ? 'Esta semana' : 'Semana ' + st.w.week_number}</b><small>${st.done} de ${st.days.length} sesiones${ad.streak >= 2 ? ` · 🔥 racha ${ad.streak} días` : ''}</small></div><span class="wkpct">${pct}%</span></div><div class="wkprog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${pct}% de la semana"><i style="width:${pct}%"></i></div><div class="wkdots" aria-hidden="true">${st.days.map(d=>`<i class="${st.doneSet.has(d.id)?'on':''}"></i>`).join('')}</div></section>`;
     const pend = (st.days || []).filter(d => !st.doneSet.has(d.id)).sort((x, y) => { const p = wdIdx(x.day_name), q = wdIdx(y.day_name); return (p < 0 ? 9 : p) - (q < 0 ? 9 : q); });
     const rng = arr => arr.length ? (Math.min(...arr) === Math.max(...arr) ? `${Math.min(...arr)}` : `${Math.min(...arr)}–${Math.max(...arr)}`) : '';
-    const ps = pend.map(d => `<div class="psrow"><a class="ps" href="#/sesion/${d.id}"><span class="pd">${esc((d.day_name || '').slice(0, 3))}</span><div><b>${esc(cleanTitle(d))}</b><small>${esc(sessionMeta(d).txt)}</small></div></a><button type="button" class="psmv" data-moveday="${d.id}" aria-label="Mover «${esc(cleanTitle(d))}» a otro día">⇄<small>Mover</small></button></div>`).join('');
+    const ps = pend.map(d => `<div class="psrow"><a class="ps" href="#/sesion/${d.id}"><span class="pd">${esc((d.day_name || '').slice(0, 3))}</span><div><b>${esc(cleanTitle(d))}</b><small>${esc(sessionMeta(d).txt)}</small></div></a></div>`).join('');
     const qn = readQueue().length, feeNotice = offline ? null : await feeNoticePromise;
     const rangeTxt = fdMes(curMon) + ' – ' + fdMes(dAdd(curMon, 6));
     const newWeekHtml = `<section class="wkline wkprem" aria-label="Progreso de la semana"><div class="wkprem-top"><div><b>Esta semana</b><small>Sin sesiones programadas</small></div><span class="wkpct">0%</span></div><div class="wkprog" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" aria-label="0% de la semana"><i style="width:0%"></i></div></section>
@@ -4309,8 +4325,6 @@ const C = {
     }
     bindFeeNotice(feeNotice); bindReminder(); onboardingIfNew(ses.length);
     $app.onclick = async e => {
-      const mv = e.target.closest('[data-moveday]');
-      if (mv) { const d0 = (st.days || []).find(x => x.id === mv.dataset.moveday); if (d0) moveDayModal({ day: d0, days: st.days, doneSet: st.doneSet, weekStart: st.w?.week_start, onDone: () => route() }); return; }
       const rb = e.target.closest('[data-rest]');
       if (rb) {
         if (rb.disabled) return; rb.disabled = true;
@@ -4324,12 +4338,13 @@ const C = {
   },
   sem(h) { return C.home(h); },
   async hist() {
-    const s = await allRows(() => sb.from('workout_sessions').select('id,workout_day_id,completed_at,rpe,workout_days(day_name,title,workout_weeks(week_number))').eq('client_id', me.id).eq('completed', true).order('completed_at', { ascending: false }));
-    let statsHtml='';
+    const s = await allRows(() => sb.from('workout_sessions').select('id,workout_day_id,completed_at,rpe,workout_days(day_name,title,workout_weeks(id,week_number,week_start))').eq('client_id', me.id).eq('completed', true).order('completed_at', { ascending: false }));
+    let statsHtml=''; const histWkNum = {};
     try{
       const [wks,logs]=await Promise.all([
         allRows(()=>sb.from('workout_weeks').select('id,week_number,week_start,workout_days(id,day_name,day_order,title)').eq('client_id',me.id)).catch(()=>[]),
         allRows(()=>sb.from('set_logs').select('weight,reps,duration_seconds,variant,workout_exercises(exercise_id,exercises(name,category)),workout_sessions!inner(client_id,completed,started_at,completed_at,workout_day_id)').eq('workout_sessions.client_id',me.id).eq('workout_sessions.completed',true)).catch(()=>[])]);
+      chronoWeeks(wks); wks.forEach(w=>{histWkNum[w.id]=w.week_number});
       const ad=adherence(wks,s), prog=v105Progress(s,wks,logs);
       const now=new Date(), mes=s.filter(x=>{const d=new Date(x.completed_at);return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()}).length;
       const vol=prog.volume>=1000?((prog.volume/1000).toLocaleString('es-ES',{maximumFractionDigits:1})+' t'):(prog.volume.toLocaleString('es-ES')+' kg');
@@ -4356,7 +4371,7 @@ const C = {
         <div><span aria-hidden="true">▦</span><small>Volumen total</small><b>${vol}</b></div></div></div>${chart}${volChart}${marksHtml}`;
     }catch(e){console.error(e)}
     const rc = v => `hsl(${130 - (v - 1) * 13} 55% 85%)`, g = {};
-    s.forEach(x => { if (!x.workout_days) return; const wn = x.workout_days.workout_weeks?.week_number ?? '—'; (g[wn] ??= []).push(x); });
+    s.forEach(x => { if (!x.workout_days) return; const wn = histWkNum[x.workout_days.workout_weeks?.id] ?? x.workout_days.workout_weeks?.week_number ?? '—'; (g[wn] ??= []).push(x); });
     const weeks = Object.keys(g).sort((a, b) => b - a);
     html(`<h2 class="histtitle">Tu progreso</h2><p class="muted histsub">Resumen de tu entrenamiento. Tus sesiones, por semanas: toca una para verla.</p>${statsHtml}<div class="card v74card histexport"><h3>Exportar mi historial</h3>${exportBtnsHtml}</div>${weeks.map(wn => `<section class="histgroup"><h3 class="histweek">${wn==='—'?'Sin semana asignada':'Semana '+wn}<span>${g[wn].length} sesión${g[wn].length === 1 ? '' : 'es'}</span></h3><div class="histlist">${g[wn].map(x => `<a class="card link histcard" href="#/ver/${x.id}"><span class="rpe-dot" style="--rpebg:${rc(x.rpe ?? 5)}" aria-label="Esfuerzo ${x.rpe ?? 'sin apuntar'} de 10">${x.rpe ?? '–'}</span><span class="histmain"><b>${esc(cleanTitle(x.workout_days) || x.workout_days.day_name)}</b><small>${esc(x.workout_days.day_name)} · ${fd(x.completed_at)}</small></span><span class="histchev" aria-hidden="true">›</span></a>`).join('')}</div></section>`).join('') || '<div class="card empty histempty"><b>Aún no has completado sesiones</b><span>Cuando finalices la primera, aparecerá aquí.</span></div>'}`);
     bindExport(me.id, me.nombre + ' ' + me.apellidos);
