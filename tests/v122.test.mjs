@@ -4,9 +4,9 @@ const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const css=fs.readFileSync(new URL('../style.css',import.meta.url),'utf8');
 const idx=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const sw=fs.readFileSync(new URL('../service-worker.js',import.meta.url),'utf8');
-assert.match(app,/APP_VERSION = 12[234]/);
+assert.match(app,/APP_VERSION = 12[2345]/);
 assert.ok(JSON.parse(fs.readFileSync(new URL('../version.json',import.meta.url),'utf8')).version>=122);
-assert.ok(/app\.js\?v=12[234]/.test(idx)&&/var MY=12[234]/.test(idx)&&/vm-v12[234]/.test(sw),'versión coherente');
+assert.ok(/app\.js\?v=12[2345]/.test(idx)&&/var MY=12[2345]/.test(idx)&&/vm-v12[2345]/.test(sw),'versión coherente');
 // Sin fill forwards: transform permanente tapaba restbar fixed y menús
 assert.ok(!css.includes('animation:v107in .28s ease both'),'sin both en main>*');
 assert.ok(css.includes('animation:v107in .28s ease backwards'));

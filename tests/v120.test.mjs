@@ -4,9 +4,9 @@ const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const idx=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const sw=fs.readFileSync(new URL('../service-worker.js',import.meta.url),'utf8');
 const css=fs.readFileSync(new URL('../style.css',import.meta.url),'utf8');
-assert.match(app,/APP_VERSION = 1(20|21|22|23|24)/);
+assert.match(app,/APP_VERSION = 1(20|21|22|23|24|25)/);
 assert.ok(JSON.parse(fs.readFileSync(new URL('../version.json',import.meta.url),'utf8')).version>=120);
-assert.ok(/app\.js\?v=12[0-4]/.test(idx)&&/var MY=12[0-4]/.test(idx)&&/vm-v12[0-4]/.test(sw),'versión >=120 coherente');
+assert.ok(/app\.js\?v=12[0-5]/.test(idx)&&/var MY=12[0-5]/.test(idx)&&/vm-v12[0-5]/.test(sw),'versión >=120 coherente');
 // hitos reales y pesos
 for(const m of ["html:10","assets:30","poses:45","app:55","session:70","data:85","render:100"])
   assert.ok(idx.includes(m),'hito '+m);
