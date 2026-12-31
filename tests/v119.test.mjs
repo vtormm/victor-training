@@ -4,10 +4,10 @@ const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const idx=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const sw=fs.readFileSync(new URL('../service-worker.js',import.meta.url),'utf8');
 const css=fs.readFileSync(new URL('../style.css',import.meta.url),'utf8');
-assert.match(app,/APP_VERSION = 1(16|17|18|19|20|21|22|23)/);
-assert.ok([119,120,121,122,123].includes(JSON.parse(fs.readFileSync(new URL('../version.json',import.meta.url),'utf8')).version));
-assert.ok(/app\.js\?v=1(19|20|21|22|23)/.test(idx)&&/var MY=1(19|20|21|22|23)/.test(idx),'index v119+');
-assert.ok(/vm-v1(19|20|21|22|23)/.test(sw)&&/app\.js\?v=1(19|20|21|22|23)/.test(sw),'sw v119+');
+assert.match(app,/APP_VERSION = 1(16|17|18|19|20|21|22|23|24)/);
+assert.ok([119,120,121,122,123,124].includes(JSON.parse(fs.readFileSync(new URL('../version.json',import.meta.url),'utf8')).version));
+assert.ok(/app\.js\?v=1(19|20|21|22|23|24)/.test(idx)&&/var MY=1(19|20|21|22|23|24)/.test(idx),'index v119+');
+assert.ok(/vm-v1(19|20|21|22|23|24)/.test(sw)&&/app\.js\?v=1(19|20|21|22|23|24)/.test(sw),'sw v119+');
 // circuito: pose de biblioteca como respaldo (elíptica, crunch en máquina…)
 assert.ok(app.includes('poseFor(name) || libPoseFor(name)'),'fallback pose circuito');
 // «crunch» ya no casa con correr por contener «run»

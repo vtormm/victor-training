@@ -8,13 +8,13 @@ const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8')
 const sw = fs.readFileSync(new URL('../service-worker.js', import.meta.url), 'utf8');
 const migration = fs.readFileSync(new URL('../../migracion-v116-clientes.sql', import.meta.url), 'utf8');
 
-assert.match(app, /APP_VERSION = 1(16|17|18|19|20|21|22|23)/);
+assert.match(app, /APP_VERSION = 1(16|17|18|19|20|21|22|23|24)/);
 assert.equal(JSON.parse(fs.readFileSync(new URL('../version.json', import.meta.url), 'utf8' )).version>=116,true);
-assert.match(index, /style\.css\?v=1(16|17|18|19|20|21|22|23)/);
-assert.match(index, /app\.js\?v=1(16|17|18|19|20|21|22|23)/);
-assert.match(index, /var MY=1(16|17|18|19|20|21|22|23)/);
-assert.match(sw, /vm-v1(16|17|18|19|20|21|22|23)/);
-assert.match(sw, /app\.js\?v=1(16|17|18|19|20|21|22|23)/);
+assert.match(index, /style\.css\?v=1(16|17|18|19|20|21|22|23|24)/);
+assert.match(index, /app\.js\?v=1(16|17|18|19|20|21|22|23|24)/);
+assert.match(index, /var MY=1(16|17|18|19|20|21|22|23|24)/);
+assert.match(sw, /vm-v1(16|17|18|19|20|21|22|23|24)/);
+assert.match(sw, /app\.js\?v=1(16|17|18|19|20|21|22|23|24)/);
 
 // Lógica pura de prioridad/orden/archivados extraída del código real.
 const start = app.indexOf('const ORG_PRIORITY = {');
