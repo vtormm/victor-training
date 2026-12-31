@@ -2580,9 +2580,9 @@ details.card.it .exsum{gap:12px}
 .empty,.hoyempty{position:relative;overflow:hidden;text-align:center;padding:30px 20px;border:1.5px dashed var(--themelin)!important;background:radial-gradient(300px 160px at 50% -40px,color-mix(in srgb,var(--p3) 30%,transparent),transparent 70%),var(--surface)!important}
 .empty::before{content:'✦';display:grid;place-items:center;width:52px;height:52px;margin:0 auto 12px;border-radius:50%;font-size:24px;color:#fff;background:linear-gradient(150deg,var(--p3),var(--accent-fill,var(--b)));box-shadow:0 10px 24px #0005}
 .empty b,.hoyempty b{font-size:19px}
-main>*{animation:v107in .28s ease both}main>*:nth-child(2){animation-delay:.03s}main>*:nth-child(3){animation-delay:.06s}main>*:nth-child(4){animation-delay:.09s}
+main>*{animation:v107in .28s ease backwards}main>*:nth-child(2){animation-delay:.03s}main>*:nth-child(3){animation-delay:.06s}main>*:nth-child(4){animation-delay:.09s}
 @keyframes v107in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.mod{animation:v107in .22s ease both}details[open]>*:not(summary){animation:v107in .2s ease both}
+.mod{animation:v107in .22s ease backwards}details[open]>*:not(summary){animation:v107in .2s ease backwards}
 button:active,.btn:active{transform:scale(.97)}
 @media(prefers-reduced-motion:reduce){main>*,.mod,details[open]>*:not(summary){animation:none}button:active,.btn:active,.clientcard:active{transform:none}}
 
@@ -3034,3 +3034,26 @@ button:active,.btn:active{transform:scale(.97)}
 .modal .rangein .rangebtn{color:var(--d)!important}
 @media(max-width:400px){.stepper button[data-step]{width:40px!important;min-width:40px!important}}
 .card.mod .rangeed-ctl button,.card.mod .rangein .rangebtn{color:var(--d)!important;background:var(--surface)!important}
+
+/* ===== v122 auditoria completa: contraste, tap targets, menus ===== */
+.dmenu-list{z-index:80!important}
+.dmenu{position:relative;z-index:90}
+.stepper .doseval{min-height:44px!important;min-width:56px;padding:6px 4px!important}
+.avedit{width:40px!important;height:40px!important;min-width:40px;min-height:40px}
+.mvbtn,.psmv,.dragh{min-width:40px!important;min-height:44px}
+.favbtn{min-width:44px!important;width:44px!important}
+.ibtn{min-width:40px;min-height:40px}
+.wdi{min-width:40px}
+nav a{font-size:11px!important}
+.ccard .cstart-top,.circuit .cstart-top{background:#166534!important}
+.wabtn{background:#15803d!important}
+.tag,.chip.done,.dst.ok{background:#166534!important;color:#fff!important}
+.vchev{color:var(--oncard)!important;min-width:44px;min-height:44px}
+input::placeholder,textarea::placeholder{color:#475569;opacity:1}
+:root[data-mode="dark"] input::placeholder,:root[data-mode="dark"] textarea::placeholder{color:#a8b3c2}
+.batchbar{flex-wrap:wrap;row-gap:6px}
+.batchbar .bbcount{white-space:normal}
+.mod label.radio,.mod .radio{flex-wrap:wrap;min-width:0}
+.toast{top:calc(72px + env(safe-area-inset-top))!important}
+a.linklike,.histlink{min-height:40px;display:inline-flex;align-items:center;padding:4px 2px}
+.card .progact>button[data-a="add"],.card .progact>button[data-a="addex"]{color:var(--oncard)!important}

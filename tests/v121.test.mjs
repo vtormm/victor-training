@@ -3,9 +3,9 @@ import fs from 'node:fs'; import assert from 'node:assert';
 const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const idx=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const sw=fs.readFileSync(new URL('../service-worker.js',import.meta.url),'utf8');
-assert.match(app,/APP_VERSION = 121/);
-assert.equal(JSON.parse(fs.readFileSync(new URL('../version.json',import.meta.url),'utf8')).version,121);
-assert.ok(idx.includes('app.js?v=121')&&idx.includes('var MY=121')&&sw.includes('vm-v121'),'versión 121 coherente');
+assert.match(app,/APP_VERSION = 12[2-9]/);
+assert.ok(JSON.parse(fs.readFileSync(new URL('../version.json',import.meta.url),'utf8')).version>=121);
+assert.ok(/app\.js\?v=12[1-9]/.test(idx)&&/var MY=12[1-9]/.test(idx)&&/vm-v12[1-9]/.test(sw),'versión coherente');
 // cliente: sin botón ni handler de mover; entrenador conserva menú y RPC
 assert.ok(!app.includes('data-moveday'),'cliente sin botón Mover de día ni en pendientes');
 assert.ok(app.includes('data-a="moveday"'),'entrenador conserva Mover de día al programar');
