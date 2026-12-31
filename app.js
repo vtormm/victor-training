@@ -1,4 +1,4 @@
-const APP_VERSION = 122, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 123, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -940,7 +940,8 @@ const LIB_POSE_MAP=[
  [/curl de b[ií]ceps.*polea|curl.*polea baja/i,['curl-biceps-polea']],
  [/elevaciones laterales.*polea/i,['elevaciones-laterales-polea']],
  [/extensi[oó]n de cu[aá]driceps/i,['extension-cuadriceps']],
- [/curl femoral/i,['curl-femoral-tumbado']],
+ [/curl femoral.*tumbado/i,['curl-femoral-tumbado']],
+ [/curl femoral/i,['curl-femoral-sentado']],
  [/jal[oó]n neutro/i,['jalon-neutro']],
  [/jal[oó]n al pecho|^jal[oó]n(\s*\(.*\))?$/i,['jalon-pecho']],
  [/remo.*en m[aá]quina/i,['remo-maquina']],

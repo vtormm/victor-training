@@ -4,10 +4,10 @@ const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const idx=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const sw=fs.readFileSync(new URL('../service-worker.js',import.meta.url),'utf8');
 const css=fs.readFileSync(new URL('../style.css',import.meta.url),'utf8');
-assert.match(app,/APP_VERSION = 1(16|17|18|19|20|21|22)/);
-assert.ok([119,120,121,122].includes(JSON.parse(fs.readFileSync(new URL('../version.json',import.meta.url),'utf8')).version));
-assert.ok(/app\.js\?v=1(19|20|21|22)/.test(idx)&&/var MY=1(19|20|21|22)/.test(idx),'index v119+');
-assert.ok(/vm-v1(19|20|21|22)/.test(sw)&&/app\.js\?v=1(19|20|21|22)/.test(sw),'sw v119+');
+assert.match(app,/APP_VERSION = 1(16|17|18|19|20|21|22|23)/);
+assert.ok([119,120,121,122,123].includes(JSON.parse(fs.readFileSync(new URL('../version.json',import.meta.url),'utf8')).version));
+assert.ok(/app\.js\?v=1(19|20|21|22|23)/.test(idx)&&/var MY=1(19|20|21|22|23)/.test(idx),'index v119+');
+assert.ok(/vm-v1(19|20|21|22|23)/.test(sw)&&/app\.js\?v=1(19|20|21|22|23)/.test(sw),'sw v119+');
 // circuito: pose de biblioteca como respaldo (elíptica, crunch en máquina…)
 assert.ok(app.includes('poseFor(name) || libPoseFor(name)'),'fallback pose circuito');
 // «crunch» ya no casa con correr por contener «run»
@@ -32,9 +32,9 @@ assert.ok(idx.includes('sp-disc')&&idx.includes('5&nbsp;kg')&&!idx.includes('sp-
 assert.ok(css.includes('left:calc((100% - 46px) * var(--sp-p,4) / 100)'),'disco por % de carga (v120)');
 assert.ok(css.includes('.sp-disc{transform:none!important}'),'disco sin giro en reduced-motion, posición por %');
 // v3: nueva pose abajo generada desde la de arriba (mismo perfil), sin V en ninguna pose
-// biblioteca: nueva pose peso-muerto-abajo en poses.js (104 claves) y en poses/
+// biblioteca: nueva pose peso-muerto-abajo en poses.js (105 claves) y en poses/
 const posesJs=fs.readFileSync(new URL('../poses.js',import.meta.url),'utf8');
-assert.equal((posesJs.match(/"data:image\/webp;base64,/g)||[]).length,104,'poses.js 104 claves');
+assert.equal((posesJs.match(/"data:image\/webp;base64,/g)||[]).length,105,'poses.js 105 claves');
 assert.ok(posesJs.includes('"peso-muerto-abajo": "data:image/webp;base64,'),'pose nueva en poses.js');
 assert.ok(fs.statSync(new URL('../poses/peso-muerto-abajo.webp',import.meta.url)).size>10000,'pose nueva en poses/');
 console.log('v119 splash ok · claro/oscuro, disco 5 kg rodando, poses sin V, pose nueva en biblioteca');
