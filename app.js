@@ -1,4 +1,4 @@
-const APP_VERSION = 128, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const APP_VERSION = 129, CFG = window.APP_CONFIG, sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const $app = document.getElementById('app'), tz = 'Europe/Madrid';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const normTxt = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -841,6 +841,13 @@ function bindFeeNotice(n) {
 }
 
 const POSE_MAP=[
+ [/prensa( de piernas)?/i,['prensa-piernas-inicio','prensa-piernas-final']],
+ [/remo.*en m[aá]quina/i,['remo-maquina-inicio','remo-maquina-final']],
+ [/press de pecho en m[aá]quina|press pecho.*m[aá]quina/i,['press-pecho-maquina-inicio','press-pecho-maquina-final']],
+ [/aperturas.*(m[aá]quina|pecho)/i,['aperturas-maquina-inicio','aperturas-maquina-final']],
+ [/abductores/i,['abductores-maquina-inicio','abductores-maquina-final']],
+ [/aductores/i,['aductores-maquina-inicio','aductores-maquina-final']],
+ [/extensi[oó]n de cu[aá]driceps|patada de cu[aá]driceps/i,['extension-cuadriceps-inicio','extension-cuadriceps-final']],
  [/apertura tor[aá]cica|rotaci[oó]n tor[aá]cica|tor[aá]cica/i,['movilidad-rotacion-toracica-inicio','movilidad-rotacion-toracica-final']],
  [/gato[-\s]?(camello|vaca)/i,['movilidad-gato-vaca-inicio','movilidad-gato-vaca-final']],
  [/movilidad de tobillo|tobillo/i,['movilidad-tobillo-pared-inicio','movilidad-tobillo-pared-final']],
@@ -890,7 +897,7 @@ const LIB_POSE_MAP=[
  [/gluteo en maquina/i,['gluteo-maquina-inicio','gluteo-maquina-final']],
  [/abduccion.*polea/i,['abduccion-polea-inicio','abduccion-polea-final']],
  [/patada de gl[uú]teo/i,['patada-gluteo-polea-inicio','patada-gluteo-polea-final']],
- [/patada de cu[aá]driceps/i,['extension-cuadriceps']],
+ [/patada de cu[aá]driceps/i,['extension-cuadriceps-inicio','extension-cuadriceps-final']],
  [/hiperextensi[oó]n|banco romano/i,['hiperextension-banco-romano']],
  [/caminar en cinta|cinta de correr/i,['caminar-en-cinta']],
  [/subi\w* (de )?escaleras|m[aá]quina de escaleras|stair/i,['subir-escaleras']],
@@ -918,8 +925,8 @@ const LIB_POSE_MAP=[
  [/hip thrust/i,['hip-thrust']],
  [/face pull/i,['face-pull']],
  [/tras (la )?nuca/i,['triceps-tras-nuca']],
- [/abductores/i,['abductores-maquina']],
- [/aductores/i,['aductores-maquina']],
+ [/abductores/i,['abductores-maquina-inicio','abductores-maquina-final']],
+ [/aductores/i,['aductores-maquina-inicio','aductores-maquina-final']],
  [/gemelo/i,['gemelo-pie']],
  [/peso muerto rumano/i,['peso-muerto-rumano-mancuernas']],
  [/dominadas/i,['dominadas']],
@@ -933,20 +940,20 @@ const LIB_POSE_MAP=[
  [/press (de )?hombro.*m[aá]quina|press militar.*m[aá]quina/i,['press-hombro-maquina']],
  [/pallof/i,['pallof-inicio','pallof-final']],
  [/crunch.*m[aá]quina/i,['crunch-maquina']],
- [/aperturas.*(m[aá]quina|pecho)/i,['aperturas-maquina']],
+ [/aperturas.*(m[aá]quina|pecho)/i,['aperturas-maquina-inicio','aperturas-maquina-final']],
  [/extensi[oó]n de tr[ií]ceps.*polea|tr[ií]ceps en polea/i,['triceps-polea-inicio','triceps-polea-final']],
  [/curl.*cabeza corta/i,['curl-cabeza-corta-polea']],
  [/curl.*cabeza larga/i,['curl-cabeza-larga-polea']],
  [/curl de b[ií]ceps.*polea|curl.*polea baja/i,['curl-biceps-polea-inicio','curl-biceps-polea-final']],
  [/elevaciones laterales.*polea/i,['elevaciones-laterales-polea-inicio','elevaciones-laterales-polea-final']],
- [/extensi[oó]n de cu[aá]driceps/i,['extension-cuadriceps']],
+ [/extensi[oó]n de cu[aá]driceps/i,['extension-cuadriceps-inicio','extension-cuadriceps-final']],
  [/curl femoral.*tumbado/i,['curl-femoral-tumbado']],
  [/curl femoral/i,['curl-femoral-sentado']],
  [/jal[oó]n neutro/i,['jalon-neutro']],
  [/jal[oó]n al pecho|^jal[oó]n(\s*\(.*\))?$/i,['jalon-pecho-inicio','jalon-pecho-final']],
- [/remo.*en m[aá]quina/i,['remo-maquina']],
- [/press de pecho en m[aá]quina|press pecho.*m[aá]quina/i,['press-pecho-maquina']],
- [/^prensa( de piernas)?(\s+en m[aá]quina)?(\s*\(.*\))?$/i,['prensa-piernas']],
+ [/remo.*en m[aá]quina/i,['remo-maquina-inicio','remo-maquina-final']],
+ [/press de pecho en m[aá]quina|press pecho.*m[aá]quina/i,['press-pecho-maquina-inicio','press-pecho-maquina-final']],
+ [/^prensa( de piernas)?(\s+en m[aá]quina)?(\s*\(.*\))?$/i,['prensa-piernas-inicio','prensa-piernas-final']],
  [/el[ií]ptica/i,['eliptica']],
  [/bicicleta est[aá]tica|bici est[aá]tica|^(bici|bicicleta)$/i,['bici-estatica']],
  [/apertura tor[aá]cica|rotaci[oó]n tor[aá]cica/i,['movilidad-rotacion-toracica-final']],
